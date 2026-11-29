@@ -12,9 +12,11 @@ from f1_predictor import cli
 from f1_predictor.evaluation.history import (
     evaluate_predictions,
     format_history,
+    format_race,
     score_prediction,
     write_prediction_history,
 )
+from f1_predictor.evaluation.metrics import position_score
 from f1_predictor.output import write_json
 
 RUN = {"git_commit": "abc"}
@@ -49,14 +51,23 @@ def _prediction(
     }
 
 
-def _result(season: int, round_: int, order: list[str]) -> pd.DataFrame:
+def _result(
+    season: int,
+    round_: int,
+    order: list[str],
+    texts: list[str] | None = None,
+    statuses: list[str] | None = None,
+) -> pd.DataFrame:
+    """Een uitslag in officiële volgorde; standaard is iedereen geklasseerd ("Finished")."""
+    positions = range(1, len(order) + 1)
     return pd.DataFrame(
         {
             "season": season,
             "round": round_,
             "driver_id": order,
-            "finish_position": range(1, len(order) + 1),
-            "position_text": [str(position) for position in range(1, len(order) + 1)],
+            "finish_position": positions,
+            "position_text": texts or [str(position) for position in positions],
+            "status": statuses or ["Finished"] * len(order),
         }
     )
 
@@ -95,10 +106,76 @@ def test_score_prediction_uses_only_drivers_in_prediction_and_result():
     assert reference["mae_positions"] == pytest.approx(2 / 3)
     assert reference["spearman"] == pytest.approx(0.5)
     assert (reference["winner_hit"], reference["podium_overlap"]) == (0, 3)
-    # De rijen tonen de echte posities, niet de hernummerde.
+    # Positiescore: MAE 0 voor het model, 2/3 tegen MAE_willekeurig 8/9 voor de kwalificatie.
+    assert model["position_score"] == pytest.approx(100.0)
+    assert reference["position_score"] == pytest.approx(25.0)
+    assert scored["not_classified"] == []
+    # De rijen tonen de echte posities, niet de hernummerde, plus de rang binnen de
+    # geklasseerde coureurs.
     rows = {row["driver_id"]: row for row in scored["drivers"]}
     assert rows["c"]["finish_position"] == 4
+    assert (
+        rows["c"]["classified_predicted_rank"],
+        rows["c"]["classified_finish_rank"],
+        rows["c"]["classified_error"],
+    ) == (3, 3, 0)
     assert [row["driver_id"] for row in scored["drivers"]] == ["b", "a", "c"]
+
+
+def test_score_prediction_scores_only_classified_finishers():
+    # Voorspeld a, c, b, d (kwalificatie a, b, c, d); a viel uit en staat als laatste in de
+    # uitslag ("R"). De positiescore telt alleen b, c en d: uitslag b, c, d.
+    prediction = _prediction(2026, 1, ["a", "c", "b", "d"], QUALI)
+    result = _result(
+        2026, 1, ["b", "c", "d", "a"], texts=["1", "2", "3", "R"],
+        statuses=["Finished", "Finished", "Lapped", "Retired"],
+    )  # fmt: skip
+
+    scored = score_prediction(prediction, result)
+
+    assert scored["not_classified"] == ["a"]
+    model = scored["scores"]["prediction"]
+    reference = scored["scores"]["qualifying_position"]
+    # Model: c, b, d tegen b, c, d -> afwijkingen 1, 1, 0. Kwalificatie: b, c, d -> perfect.
+    assert model["position_score"] == pytest.approx(position_score(2 / 3, 3))
+    assert model["position_score"] == pytest.approx(25.0)
+    assert reference["position_score"] == pytest.approx(100.0)
+    # De gewone metrics tellen de uitvaller wel, op zijn officiële positie.
+    assert model["mae_positions"] == pytest.approx(1.5)
+    assert reference["mae_positions"] == pytest.approx(1.5)
+    rows = {row["driver_id"]: row for row in scored["drivers"]}
+    assert rows["a"]["classified_predicted_rank"] is None
+    assert rows["a"]["classified_error"] is None
+    assert rows["a"]["status"] == "Retired"
+    assert (rows["c"]["classified_predicted_rank"], rows["c"]["classified_finish_rank"]) == (1, 2)
+    assert rows["c"]["classified_error"] == 1
+    errors = [abs(row["classified_error"]) for row in scored["drivers"] if row["driver_id"] != "a"]
+    assert position_score(sum(errors) / len(errors), len(errors)) == model["position_score"]
+
+
+def test_score_prediction_excludes_a_disqualification_with_a_numeric_position_text():
+    # d werd als 4e geklasseerd en daarna gediskwalificeerd; de bron houdt "4" als tekst.
+    prediction = _prediction(2026, 1, ["d", "a", "b", "c"], QUALI)
+    result = _result(
+        2026, 1, ["a", "b", "c", "d"],
+        statuses=["Finished", "Finished", "Finished", "Disqualified"],
+    )  # fmt: skip
+
+    scored = score_prediction(prediction, result)
+
+    assert scored["not_classified"] == ["d"]
+    assert scored["scores"]["prediction"]["position_score"] == pytest.approx(100.0)
+
+
+def test_score_prediction_with_mostly_retirements_has_no_position_score():
+    prediction = _prediction(2026, 1, ["a", "b", "c"], QUALI)
+    result = _result(2026, 1, ["a", "b", "c"], texts=["1", "R", "R"])
+
+    scored = score_prediction(prediction, result)
+
+    assert scored["scores"]["prediction"]["position_score"] is None
+    assert scored["scores"]["qualifying_position"]["position_score"] is None
+    assert scored["not_classified"] == ["b", "c"]
 
 
 def test_score_prediction_without_common_drivers_returns_none(caplog):
@@ -182,9 +259,63 @@ def test_format_history_lists_each_race_and_the_average(tmp_path):
 
     lines = format_history(evaluate_predictions(predictions_dir, raw_dir, run=RUN)).splitlines()
 
-    assert lines[0] == "Voorspellingen vooraf tegen de uitslag (1 races)"
-    assert lines[2].split() == ["2026", "R1", "Race", "1", "0.00", "0.67", "goed", "3/3"]
-    assert lines[-1].startswith("Gemiddeld: MAE 0.00 tegen 0.67")
+    assert lines[0] == "Voorspellingen vooraf tegen de uitslag (1 race)"
+    assert lines[2].split() == [
+        "2026", "R1", "Race", "1", "0.00", "0.67", "100", "25", "goed", "3/3"
+    ]  # fmt: skip
+    assert lines[-2].startswith("Gemiddeld: MAE 0.00 tegen 0.67")
+    assert lines[-1] == (
+        "Gemiddeld: positiescore 100 tegen 25 voor de kwalificatievolgorde (1 race met een score)"
+    )
+
+
+def test_summary_averages_position_score_only_over_races_with_a_score(tmp_path):
+    raw_dir = _raw_dir(
+        tmp_path,
+        [
+            _result(2026, 1, ["a", "b", "c"], texts=["1", "R", "R"]),  # k = 1: geen score
+            _result(2026, 2, ["b", "a", "c"]),
+        ],
+    )
+    predictions_dir = tmp_path / "predictions"
+    _save(predictions_dir, _prediction(2026, 1, ["a", "b", "c"], QUALI))
+    _save(predictions_dir, _prediction(2026, 2, ["b", "a", "c"], QUALI))
+
+    payload = evaluate_predictions(predictions_dir, raw_dir, run=RUN)
+
+    summary = {row["model"]: row for row in payload["summary"]}
+    assert summary["prediction"]["races"] == 2
+    assert summary["prediction"]["position_score"] == pytest.approx(100.0)
+    assert summary["qualifying_position"]["position_score"] == pytest.approx(25.0)
+    lines = format_history(payload).splitlines()
+    assert lines[2].split()[6:8] == ["-", "-"]
+    assert lines[-1].endswith("(1 race met een score)")
+
+
+def test_format_race_shows_each_classified_driver_and_the_score():
+    prediction = _prediction(2026, 1, ["a", "c", "b", "d"], QUALI)
+    result = _result(2026, 1, ["b", "c", "d", "a"], texts=["1", "2", "3", "R"])
+    entry = {"race": prediction["race"], **score_prediction(prediction, result)}
+
+    lines = format_race(entry).splitlines()
+
+    assert lines[0] == "2026 R1 Race 1: positiescore 25 tegen 100 voor de kwalificatievolgorde"
+    assert lines[1].startswith("Plaatsen binnen de 3 geklasseerde coureurs")
+    assert lines[2].split() == ["Coureur", "Voorspeld", "Uitslag", "Verschil"]
+    assert [line.split() for line in lines[3:6]] == [
+        ["C", "1", "2", "+1"],
+        ["B", "2", "1", "-1"],
+        ["D", "3", "3", "0"],
+    ]
+    assert lines[6] == "Niet geklasseerd, telt niet mee: A (R)"
+
+
+def test_format_race_without_retirements_has_no_not_classified_line():
+    prediction = _prediction(2026, 1, ["a", "b"], QUALI)
+    result = _result(2026, 1, ["a", "b"])
+    entry = {"race": prediction["race"], **score_prediction(prediction, result)}
+
+    assert "Niet geklasseerd" not in format_race(entry)
 
 
 def test_cli_evaluate_writes_history_and_prints_table(tmp_path, monkeypatch):
@@ -204,6 +335,8 @@ def test_cli_evaluate_writes_history_and_prints_table(tmp_path, monkeypatch):
     result = CliRunner().invoke(cli.app, ["evaluate"])
 
     assert result.exit_code == 0, result.output
-    assert result.stdout.startswith("Voorspellingen vooraf tegen de uitslag (1 races)")
+    assert result.stdout.startswith("Voorspellingen vooraf tegen de uitslag (1 race)")
+    assert "Gemiddeld: positiescore 100 tegen 100" in result.stdout
+    assert "Coureur  Voorspeld  Uitslag  Verschil" in result.stdout
     saved = json.loads(output_path.read_text(encoding="utf-8"))
     assert saved["run"]["config"]["model"]["final"] == "xgb_ranker"

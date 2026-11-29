@@ -84,6 +84,7 @@ def _results(model: str, maes: list[float], winners: list[int]) -> pd.DataFrame:
             "winner_hit": winners,
             "podium_overlap": 2,
             "top10_overlap": 8,
+            "position_score": 50.0,
         }
     )
 
@@ -130,6 +131,20 @@ def test_summarize_backtest_requires_identical_races():
         summarize_backtest(results)
     with pytest.raises(ValueError, match="Referentiemodel"):
         summarize_backtest(results, reference="championship_points")
+
+
+def test_summarize_backtest_averages_position_score_only_over_races_with_a_score():
+    model = _results("model", [1.0, 3.5], [1, 1]).assign(position_score=[None, 40.0])
+    empty = _results("empty", [1.0, 3.5], [1, 1]).assign(position_score=[None, None])
+    results = pd.concat(
+        [_results("qualifying_position", [2.0, 3.0], [1, 0]), model, empty], ignore_index=True
+    )
+
+    summary = summarize_backtest(results).set_index("model")
+
+    assert summary.loc["model", "position_score"] == pytest.approx(40.0)
+    assert summary.loc["model", "races"] == 2
+    assert np.isnan(summary.loc["empty", "position_score"])
 
 
 # --- Modelspecificaties en tuningrooster ---
