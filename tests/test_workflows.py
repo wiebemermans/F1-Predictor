@@ -45,7 +45,7 @@ def test_workflows_only_call_existing_cli_commands_and_options():
                 for flag in re.findall(r"(?<!\S)(--?[\w-]+)", match["args"]):
                     assert flag in options, f"{path.name}: onbekende optie {flag} in {match[0]}"
 
-    assert {"fetch", "predict", "backtest", "evaluate"} <= set(calls)
+    assert {"fetch", "predict", "backtest", "evaluate", "readme"} <= set(calls)
 
 
 @pytest.mark.parametrize("name", AUTOMATION)
@@ -68,11 +68,18 @@ def test_automation_workflows_are_scheduled_and_commit_only_from_main(name):
     assert checkout["with"]["ref"] == "${{ github.ref }}"
 
 
-def test_predict_workflow_updates_and_commits_the_readme():
-    runs = [step.get("run", "") for step in _steps(_workflow("predict.yml"))]
-    predict = next(i for i, run in enumerate(runs) if "f1 predict" in run)
+@pytest.mark.parametrize(
+    ("name", "source"),
+    [
+        ("predict.yml", "f1 predict"),  # de top 3 na een nieuwe voorspelling
+        ("post-race.yml", "f1 evaluate"),  # de positiescore na een nieuwe uitslag
+    ],
+)
+def test_automation_workflows_update_and_commit_the_readme(name, source):
+    runs = [step.get("run", "") for step in _steps(_workflow(name))]
+    produce = next(i for i, run in enumerate(runs) if source in run)
     readme = next(i for i, run in enumerate(runs) if "f1 readme" in run)
     commit = next(i for i, run in enumerate(runs) if "git push" in run)
 
-    assert predict < readme < commit
+    assert produce < readme < commit
     assert "git add output/ README.md" in runs[commit]

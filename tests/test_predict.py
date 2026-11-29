@@ -16,7 +16,7 @@ from f1_predictor.data.fetch import QualifyingNotAvailableError, fetch_race_entr
 from f1_predictor.data.jolpica import JolpicaClient, JolpicaError
 from f1_predictor.data.parse import flatten_race_entry
 from f1_predictor.evaluation.backtest import run_backtest
-from f1_predictor.evaluation.metrics import score_race
+from f1_predictor.evaluation.metrics import METRIC_COLUMNS, score_race
 from f1_predictor.features.build import build_features
 from f1_predictor.models.predict import (
     PredictionError,
@@ -35,7 +35,6 @@ SMALL_PARAMS = {
     "xgb_regressor": {"max_depth": 2, "n_estimators": 5},
     "xgb_ranker": {"max_depth": 2, "n_estimators": 5},
 }
-METRICS = ["mae_positions", "spearman", "winner_hit", "podium_overlap", "top10_overlap"]
 
 
 def _project(family: str = "xgb_ranker", min_train_races: int = 2) -> ProjectConfig:
@@ -262,7 +261,7 @@ def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
     assert _ranks(payload) == dict(zip(race["driver_id"], fold.tolist(), strict=True))
 
     backtest = run_backtest(data, {"model": project.final_spec.factory(project.features)}, 2)
-    expected = backtest.set_index(["season", "round"]).loc[(2023, 3), METRICS]
+    expected = backtest.set_index(["season", "round"]).loc[(2023, 3), METRIC_COLUMNS]
     scores = score_race(race, race["driver_id"].map(_ranks(payload)))
     assert scores == pytest.approx(expected.to_dict())
 

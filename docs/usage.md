@@ -72,8 +72,8 @@ race om te voorspellen is geen fout (exitcode 0).
 | `f1 train` | traint het eindmodel op alle races en schrijft model, metadata en featurebelang | seconden |
 | `f1 predict --season J --round R` | voorspelt één race na de kwalificatie | seconden |
 | `f1 predict --next` | voorspelt de volgende race volgens de kalender, zodra de kwalificatie in Jolpica staat; anders niets | seconden |
-| `f1 evaluate` | zet elke voorspelling van vóór de race naast de uitslag en schrijft `output/prediction_history.json` | seconden |
-| `f1 readme` | zet de top 3 van de laatste voorspelling van vóór de race in `README.md` | seconden |
+| `f1 evaluate` | zet elke voorspelling van vóór de race naast de uitslag (met de positiescore), schrijft `output/prediction_history.json` en toont een tabel per coureur van de laatste race | seconden |
+| `f1 readme` | werkt de twee blokken in `README.md` bij: de top 3 van de laatste voorspelling vooraf en de positiescore van de vorige race met het gemiddelde | seconden |
 
 Voorbeelden:
 
@@ -85,7 +85,7 @@ uv run f1 backtest --suite features        # fase 6: output/backtest_features.cs
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # de volgende race, als de kwalificatie verwerkt is
 uv run f1 evaluate                         # voorspellingen vooraf tegen de uitslag
-uv run f1 readme                           # top 3 van de laatste voorspelling in README.md
+uv run f1 readme                           # top 3 en positiescore in README.md
 ```
 
 ### Hoe `f1 predict` werkt
@@ -125,21 +125,72 @@ Beperkingen:
 - Voor ronde 1 van een nieuw seizoen kan `f1 predict` niet controleren of het vorige seizoen
   lokaal compleet is. Voer na de laatste race van het jaar dus `f1 fetch` uit.
 
-### Top 3 in de README (`f1 readme`)
+### Wat `f1 evaluate` toont
 
-`f1 readme` zoekt in `output/predictions/` de chronologisch laatste voorspelling van vóór de
-race (`result_known: false`; retrospectieve voorspellingen tellen niet mee). Het zet daarvan de
-racenaam, het model en de top 3 (coureur, team, kwalificatiepositie) met een link naar de JSON
-tussen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->` in `README.md`. De rest van
-de README blijft ongemoeid, net als de regeleinden.
+Na het schrijven van `output/prediction_history.json` toont `f1 evaluate` eerst één regel per
+gescoorde race (MAE en positiescore van de voorspelling en van de kwalificatievolgorde, winnaar
+en podium) met de gemiddelden. Daarna volgt een tabel per coureur van **alleen de laatst
+gescoorde race**; de andere races staan volledig in de JSON. Ingekort voorbeeld (verzonnen
+cijfers):
 
-- Het bestand wordt alleen herschreven als het blok verandert: bij een nieuwe GP, of als een
-  gecorrigeerde kwalificatie vóór de race een andere top 3 geeft. Een run zonder nieuws
-  verandert niets.
-- Zonder voorspelling van vóór de race blijft de README zoals ze is (exitcode 0).
-- Staan de markeringen niet precies één keer in de README, dan volgt een fout (exitcode 1).
+```text
+Voorspellingen vooraf tegen de uitslag (1 race)
+Race                                 MAE  Kwal.  Score  Kwal.  Winnaar  Podium
+2026 R22 Qatar Grand Prix           3.12   3.40     59     51     goed     2/3
+Gemiddeld: MAE 3.12 tegen 3.40 voor de kwalificatievolgorde (ΔMAE -0.28)
+Gemiddeld: positiescore 59 tegen 51 voor de kwalificatievolgorde (1 race met een score)
 
-De workflow `predict.yml` draait het na elke `f1 predict --next`
+2026 R22 Qatar Grand Prix: positiescore 59 tegen 51 voor de kwalificatievolgorde
+Plaatsen binnen de 20 geklasseerde coureurs; verschil = uitslag − voorspeld
+Coureur  Voorspeld  Uitslag  Verschil
+ANT              1        2        +1
+RUS              2        1        -1
+NOR              3        3         0
+Niet geklasseerd, telt niet mee: ALB (R), HAM (R)
+```
+
+De plaatsen in de tabel zijn die binnen de geklasseerde coureurs, precies wat de positiescore
+telt ([phase5_baselines.md](phase5_baselines.md#positiescore)). Een positief verschil betekent
+dat de coureur verder achteraan eindigde dan voorspeld. Een race zonder score toont `-`.
+
+### README-blokken (`f1 readme`)
+
+`f1 readme` werkt twee blokken in `README.md` bij. De rest van de README blijft ongemoeid, net
+als de regeleinden.
+
+**Voorspelling** (tussen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->`): de
+chronologisch laatste voorspelling van vóór de race in `output/predictions/`
+(`result_known: false`; retrospectieve voorspellingen tellen niet mee), met racenaam, model en
+top 3 (coureur, team, kwalificatiepositie) en een link naar de JSON.
+
+**Positiescore** (tussen `<!-- score:start -->` en `<!-- score:end -->`), uit
+`output/prediction_history.json`:
+
+```markdown
+| Positiescore | Voorspelling | Kwalificatievolgorde |
+|---|---:|---:|
+| Vorige race: Qatar Grand Prix 2026 (ronde 22) | 59 | 51 |
+| Gemiddelde (3 races) | 55 | 50 |
+
+[Alle scores per race](output/prediction_history.json)
+```
+
+- "Vorige race" is de laatste race met een positiescore. Het gemiddelde en het aantal races
+  tussen haakjes tellen alleen races met een score (in de praktijk alle gescoorde races).
+- De scores zijn afgerond op een geheel getal; er staat geen tijdstip in het blok.
+
+Voor beide blokken:
+
+- Het bestand wordt alleen herschreven als een blok verandert: een nieuwe GP, een
+  gecorrigeerde kwalificatie vóór de race met een andere top 3, of een nieuwe gescoorde race.
+  Een run zonder nieuws verandert niets.
+- Een blok zonder bron blijft zoals het is (exitcode 0): zonder voorspelling van vóór de race
+  het voorspellingsblok; zonder historiek, met een onleesbare historiek of zonder race met een
+  positiescore het scoreblok.
+- Staan de markeringen van een blok niet precies één keer in de README, of overlappen de twee
+  blokken, dan volgt een fout (exitcode 1).
+
+`predict.yml` draait het na elke `f1 predict --next`, `post-race.yml` na elke `f1 evaluate`
 ([automation.md](automation.md#wat-de-workflows-doen)).
 
 ## Uitvoerbestanden
@@ -159,7 +210,7 @@ De workflow `predict.yml` draait het na elke `f1 predict --next`
 | `output/predictions/{seizoen}-{ronde}.json` | `predict` | ja | voorspelling per race |
 | `output/predictions/latest.json` | `predict` | ja | kopie van de laatste voorspelde race |
 | `output/prediction_history.json` | `evaluate` | ja | voorspellingen van vóór de race naast de uitslag |
-| `README.md` (blok tussen de markeringen) | `readme` | ja | top 3 van de laatste voorspelling van vóór de race |
+| `README.md` (twee blokken tussen markeringen) | `readme` | ja | top 3 van de laatste voorspelling van vóór de race; positiescore van de vorige race en het gemiddelde |
 
 Alle bestanden worden atomisch geschreven: eerst naar een tijdelijk bestand, daarna hernoemd.
 JSON-bestanden worden alleen herschreven als hun inhoud verandert; tijdstip en `run`-blok tellen
@@ -226,7 +277,7 @@ Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–20
   "reference": "qualifying_position",
   "periods": {
     "holdout": [
-      {"model": "qualifying_position", "family": "baseline", "races": 113, "mae_positions": 3.388, "spearman": 0.655, "winner_hit": 0.593, "podium_overlap": 1.929, "top10_overlap": 7.788, "delta_mae": 0.0, "delta_mae_se": 0.0, "better_share": 0.0, "worse_share": 0.0}
+      {"model": "qualifying_position", "family": "baseline", "races": 113, "mae_positions": 3.388, "spearman": 0.655, "winner_hit": 0.593, "podium_overlap": 1.929, "top10_overlap": 7.788, "position_score": 58.284, "delta_mae": 0.0, "delta_mae_se": 0.0, "better_share": 0.0, "worse_share": 0.0}
     ]
   },
   "run": {}
@@ -234,7 +285,8 @@ Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–20
 ```
 
 De metrics staan in [phase5_baselines.md](phase5_baselines.md); `delta_mae` en de andere
-vergelijkingskolommen in [model.md](model.md). `family` is `baseline` voor de baselines.
+vergelijkingskolommen in [model.md](model.md). `position_score` is het gemiddelde over de races
+met een score; `races` telt alle races. `family` is `baseline` voor de baselines.
 `final_model` is de naam van het eindmodel, zodat een website dat kan uitlichten.
 
 ### Historiek: `output/prediction_history.json`
@@ -249,8 +301,8 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
   "generated_at": "2026-11-30T06:43:10+00:00",
   "reference": "qualifying_position",
   "summary": [
-    {"model": "prediction", "races": 1, "mae_positions": 2.9, "spearman": 0.81, "winner_hit": 1.0, "podium_overlap": 2.0, "top10_overlap": 8.0, "delta_mae": -0.3, "delta_mae_se": null, "better_share": 1.0, "worse_share": 0.0},
-    {"model": "qualifying_position", "races": 1, "mae_positions": 3.2, "spearman": 0.77, "winner_hit": 1.0, "podium_overlap": 2.0, "top10_overlap": 8.0, "delta_mae": 0.0, "delta_mae_se": null, "better_share": 0.0, "worse_share": 0.0}
+    {"model": "prediction", "races": 1, "mae_positions": 2.9, "spearman": 0.81, "winner_hit": 1.0, "podium_overlap": 2.0, "top10_overlap": 8.0, "position_score": 59.0, "delta_mae": -0.3, "delta_mae_se": null, "better_share": 1.0, "worse_share": 0.0},
+    {"model": "qualifying_position", "races": 1, "mae_positions": 3.2, "spearman": 0.77, "winner_hit": 1.0, "podium_overlap": 2.0, "top10_overlap": 8.0, "position_score": 51.0, "delta_mae": 0.0, "delta_mae_se": null, "better_share": 0.0, "worse_share": 0.0}
   ],
   "races": [
     {
@@ -260,12 +312,14 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
       "drivers_scored": 22,
       "not_in_result": [],
       "not_in_prediction": [],
+      "not_classified": ["albon", "hamilton"],
       "scores": {
-        "prediction": {"mae_positions": 2.9, "spearman": 0.81, "winner_hit": 1, "podium_overlap": 2, "top10_overlap": 8},
-        "qualifying_position": {"mae_positions": 3.2, "spearman": 0.77, "winner_hit": 1, "podium_overlap": 2, "top10_overlap": 8}
+        "prediction": {"mae_positions": 2.9, "spearman": 0.81, "winner_hit": 1, "podium_overlap": 2, "top10_overlap": 8, "position_score": 59.0},
+        "qualifying_position": {"mae_positions": 3.2, "spearman": 0.77, "winner_hit": 1, "podium_overlap": 2, "top10_overlap": 8, "position_score": 51.0}
       },
       "drivers": [
-        {"driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 1, "predicted_position": 1, "finish_position": 1, "position_text": "1"}
+        {"driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 1, "predicted_position": 1, "finish_position": 1, "position_text": "1", "status": "Finished", "classified_predicted_rank": 1, "classified_finish_rank": 1, "classified_error": 0},
+        {"driver_id": "hamilton", "driver_code": "HAM", "constructor_id": "ferrari", "quali_position": 5, "predicted_position": 4, "finish_position": 21, "position_text": "R", "status": "Retired", "classified_predicted_rank": null, "classified_finish_rank": null, "classified_error": null}
       ]
     }
   ],
@@ -283,15 +337,25 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
 | `model` | het model dat die voorspelling maakte |
 | `drivers_scored` | het aantal coureurs dat zowel in de voorspelling als in de uitslag staat |
 | `not_in_result` / `not_in_prediction` | coureurs die voorspeld werden maar niet in de uitslag staan (bv. niet gestart na een vervanging), en omgekeerd (bv. een reserve zonder kwalificatie) |
-| `scores` | de metrics van [phase5_baselines.md](phase5_baselines.md) voor de voorspelling en voor de kwalificatievolgorde |
-| `drivers` | per gescoorde coureur de voorspelde en de officiële positie, in voorspelde volgorde |
+| `not_classified` | `driver_id`'s van de gescoorde coureurs die niet geklasseerd zijn (uitvaller, niet-starter, diskwalificatie) en dus niet in de positiescore tellen |
+| `scores` | de metrics van [phase5_baselines.md](phase5_baselines.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
+| `drivers` | per gescoorde coureur, in voorspelde volgorde: de voorspelde en de officiële positie, `position_text` en `status` uit de uitslag |
+| `classified_predicted_rank` / `classified_finish_rank` | voorspelde en echte plaats binnen de geklasseerde coureurs (1..k); `null` als de coureur niet geklasseerd is |
+| `classified_error` | `classified_finish_rank − classified_predicted_rank`: positief is verder achteraan dan voorspeld; het gemiddelde van de absolute waarden is de MAE achter `position_score` |
 
 De scores tellen alleen de coureurs in beide lijsten; binnen die groep worden de voorspelde en de
 officiële volgorde allebei hernummerd tot 1..k. Meestal zijn beide lijsten gelijk en verandert er
-niets. `drivers` toont de echte posities; wie daaruit zelf een MAE berekent, kan dan licht
-afwijken. De kwalificatievolgorde gebruikt de `quali_position` uit de voorspelling, precies de
-informatie van het voorspelmoment. Uitvallers houden hun officiële finishpositie, zoals in de
-backtest. Zonder gescoorde races bestaat het bestand wel, met lege `summary` en `races`.
+niets. `drivers` toont de echte posities; wie daaruit zelf `mae_positions` berekent, kan dan
+licht afwijken. De kwalificatievolgorde gebruikt de `quali_position` uit de voorspelling, precies
+de informatie van het voorspelmoment. Voor `mae_positions` en de andere metrics houden
+uitvallers hun officiële finishpositie, zoals in de backtest. `position_score` telt alleen de
+geklasseerde coureurs, binnen die groep opnieuw hernummerd; dat zijn de `classified_*`-velden.
+Zonder gescoorde races bestaat het bestand wel, met lege `summary` en `races`.
+
+De historiek is `schema_version` 1 gebleven: `position_score`, `not_classified`, `status` en de
+`classified_*`-velden zijn toegevoegd, er is niets hernoemd. Een historiek die vóór de
+positiescore geschreven werd, heeft die velden nog niet; de eerstvolgende `f1 evaluate`
+herschrijft hem volledig.
 
 ## Herkomst en reproduceerbaarheid
 

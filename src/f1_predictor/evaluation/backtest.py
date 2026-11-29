@@ -18,19 +18,9 @@ from f1_predictor.models.baselines import (
 from f1_predictor.models.linear import RidgeFeaturePredictor
 from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
 
-from .metrics import score_race
+from .metrics import METRIC_COLUMNS, score_race
 
-BACKTEST_COLUMNS = [
-    "model",
-    "season",
-    "round",
-    "race_name",
-    "mae_positions",
-    "spearman",
-    "winner_hit",
-    "podium_overlap",
-    "top10_overlap",
-]
+BACKTEST_COLUMNS = ["model", "season", "round", "race_name", *METRIC_COLUMNS]
 
 BASELINE_FACTORIES: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,

@@ -1,8 +1,9 @@
 name: Na de race
 
-# Haalt de uitslag op, werkt de drie backtests bij en vergelijkt de voorspellingen van vóór de
-# race met de uitslag (output/prediction_history.json); commit de wijzigingen in output/ naar
-# main. Zonder nieuwe race verandert er niets en volgt er geen commit. Zie docs/automation.md.
+# Haalt de uitslag op, werkt de drie backtests bij, vergelijkt de voorspellingen van vóór de
+# race met de uitslag (output/prediction_history.json) en zet de positiescore in README.md;
+# commit de wijzigingen in output/ en README.md naar main. Zonder nieuwe race verandert er
+# niets en volgt er geen commit. Zie docs/automation.md.
 on:
   schedule:
     # Maandag en dinsdag (UTC) elke 3 uur, want GitHub slaat geplande runs soms over. Zonder
@@ -77,17 +78,22 @@ jobs:
       - name: Voorspellingen vooraf tegen de uitslag
         run: uv run f1 evaluate
 
+      # Ook zonder nieuwe uitslag: het scoreblok volgt output/prediction_history.json en
+      # verandert alleen na een nieuwe gescoorde race.
+      - name: Score in de README
+        run: uv run f1 readme
+
       - name: Committen naar main
         if: github.ref == 'refs/heads/main'
         run: |
-          git add output/
+          git add output/ README.md
           if git diff --cached --quiet; then
             echo "Geen nieuwe uitslag verwerkt; niets te committen."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "update backtests and prediction history"
+          git commit -m "update backtests, prediction history and README score"
           git pull --rebase origin main
           git push origin HEAD:main
 
@@ -96,4 +102,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: output
-          path: output/
+          path: |
+            output/
+            README.md

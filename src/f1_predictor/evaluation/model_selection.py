@@ -24,6 +24,7 @@ from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
 from f1_predictor.runinfo import utc_now
 
 from .backtest import BASELINE_FACTORIES, _load_raw_results, _write_csv, run_backtest
+from .metrics import METRIC_COLUMNS
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +37,6 @@ RIDGE_ALPHAS = (0.1, 1.0, 10.0, 100.0)
 XGB_MAX_DEPTHS = (1, 2, 3, 4)
 XGB_N_ESTIMATORS = (50, 100, 300)
 
-METRIC_COLUMNS = ["mae_positions", "spearman", "winner_hit", "podium_overlap", "top10_overlap"]
 SUMMARY_COLUMNS = [
     "model",
     "races",
@@ -56,7 +56,9 @@ def summarize_backtest(
     `delta_mae` is het gemiddelde per race van (MAE model − MAE referentie); negatief is beter.
     `delta_mae_se` is de standaardfout van dat gemiddelde. `better_share` en `worse_share` zijn
     de aandelen races waarin het model een lagere of hogere MAE heeft dan de referentie.
-    Elk model moet op exact dezelfde races gescoord zijn als de referentie.
+    Lege scores (`spearman` of `position_score` bij te weinig coureurs) tellen niet mee in het
+    gemiddelde van die metric; `races` telt alle races. Elk model moet op exact dezelfde races
+    gescoord zijn als de referentie.
     """
     missing = {"model", "season", "round", *METRIC_COLUMNS}.difference(results.columns)
     if missing:

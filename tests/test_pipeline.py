@@ -33,12 +33,19 @@ from f1_predictor.features.build import feature_columns, write_feature_table
 from f1_predictor.models.predict import predict_race, race_to_predict, write_prediction
 from f1_predictor.models.train import train_final_model
 from f1_predictor.paths import ROOT
-from f1_predictor.readme import README_END, README_START, update_readme
+from f1_predictor.readme import (
+    README_END,
+    README_START,
+    SCORE_END,
+    SCORE_START,
+    update_readme,
+)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "jolpica_mini.json"
 # Vangnet: mist er een omleiding, dan schrijft de pipeline in de repo en faalt de test.
 REPO_PATHS = (ROOT / "data", ROOT / "output", ROOT / "README.md")
 README_PLACEHOLDER = "Nog geen voorspelling."
+SCORE_PLACEHOLDER = "Nog geen gescoorde race."
 CONFIG = {
     "data": {"start_season": 2023, "end_season": 2024},
     "model": {
@@ -127,7 +134,9 @@ def _strict_json(path: Path) -> dict:
 
 def _write_readme(path: Path) -> None:
     path.write_text(
-        f"# Test\n\n{README_START}\n{README_PLACEHOLDER}\n{README_END}\n", encoding="utf-8"
+        f"# Test\n\n{README_START}\n{README_PLACEHOLDER}\n{README_END}\n\n"
+        f"{SCORE_START}\n{SCORE_PLACEHOLDER}\n{SCORE_END}\n",
+        encoding="utf-8",
     )
 
 
@@ -173,6 +182,7 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
             update_readme,
             readme_path=output_dir.parent / "README.md",
             predictions_dir=output_dir / "predictions",
+            history_path=output_dir / "prediction_history.json",
         ),
     }
 
@@ -351,6 +361,8 @@ def test_readme_shows_the_upcoming_race_not_the_retrospective_one(pipeline):
     assert "**Bravo Grand Prix 2024** (ronde 2" in text
     assert "ronde 1" not in text
     assert README_PLACEHOLDER not in text
+    # De historiek heeft nog geen gescoorde race: het scoreblok blijft staan.
+    assert SCORE_PLACEHOLDER in text
 
 
 # --- Een raceweekend zoals de workflows het doorlopen (docs/automation.md) ---
@@ -430,6 +442,8 @@ def weekend(tmp_path_factory) -> WeekendRun:
         run("backtest features", ["backtest", "--suite", "features"])
         run("backtest", ["backtest"])
         run("evaluate", ["evaluate"])
+        # Zoals post-race.yml: na `evaluate` werkt `readme` het scoreblok bij.
+        run("evaluate: readme", ["readme"])
 
     return WeekendRun(
         output_dir=output_dir,
@@ -518,7 +532,31 @@ def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
     assert reference["spearman"] == pytest.approx(0.9)
     assert (reference["winner_hit"], reference["podium_overlap"]) == (0, 3)
     assert {row["model"] for row in history["summary"]} == {"prediction", "qualifying_position"}
-    assert weekend.stdout["evaluate"].startswith("Voorspellingen vooraf tegen de uitslag (1 races)")
+    # Positiescore: eli viel uit ("R") en telt niet; kwalificatie ada, gus, cora, ben tegen
+    # gus, ada, cora, ben -> MAE 0.5 tegen MAE_willekeurig 1.25 bij k = 4.
+    assert entry["not_classified"] == ["eli"]
+    assert reference["position_score"] == pytest.approx(60.0)
+    stdout = weekend.stdout["evaluate"]
+    assert stdout.startswith("Voorspellingen vooraf tegen de uitslag (1 race)")
+    assert "Gemiddeld: positiescore" in stdout
+    assert "Niet geklasseerd, telt niet mee: ELI (R)" in stdout
     # De backtests tellen de nieuwe race mee, net als in de workflow na de race.
     models = pd.read_csv(weekend.output_dir / "backtest_models.csv")
     assert (2024, 2) in set(zip(models["season"], models["round"], strict=True))
+    assert models["position_score"].notna().all()
+
+
+def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
+    history = _strict_json(weekend.output_dir / "prediction_history.json")
+    model_score = history["races"][0]["scores"]["prediction"]["position_score"]
+    before = weekend.readme["evaluate"]
+    after = weekend.readme["evaluate: readme"]
+
+    # Tot `evaluate` gaf er geen gescoorde race; het voorspellingsblok verandert niet.
+    assert SCORE_PLACEHOLDER in before
+    assert after.split(SCORE_START)[0] == before.split(SCORE_START)[0]
+    block = after[after.index(SCORE_START) : after.index(SCORE_END)]
+    assert SCORE_PLACEHOLDER not in block
+    assert f"| Vorige race: Bravo Grand Prix 2024 (ronde 2) | {round(model_score)} | 60 |" in block
+    assert f"| Gemiddelde (1 race) | {round(model_score)} | 60 |" in block
+    assert "[Alle scores per race](output/prediction_history.json)" in block
