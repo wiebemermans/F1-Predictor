@@ -9,7 +9,15 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 ## Laatste voorspelling
 
 <!-- voorspelling:start -->
-Nog geen voorspelling. Na de volgende kwalificatie verschijnt hier de voorspelde top 3.
+**Qatar Grand Prix 2026** (ronde 22, race op 2026-11-29), voorspeld na de kwalificatie met model `xgb_ranker_d2_n50_all`:
+
+| Pos | Coureur | Team | Kwalificatie |
+|---:|---|---|---:|
+| 1 | ANT | mercedes | P2 |
+| 2 | RUS | mercedes | P1 |
+| 3 | NOR | mclaren | P3 |
+
+[Volledige voorspelling](output/predictions/2026-22.json)
 <!-- voorspelling:end -->
 
 Dit blok wordt automatisch bijgewerkt na elke kwalificatie ([docs/automation.md](docs/automation.md)).
