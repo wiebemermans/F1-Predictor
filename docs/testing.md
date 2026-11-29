@@ -30,7 +30,7 @@ Coverage wordt gemeten met `pytest-cov`. De instellingen staan in `pyproject.tom
   bestanden over;
 - onder **90%** faalt de run (`fail_under`), lokaal met `--cov` en in CI.
 
-Bij het afronden van fase 9 was de dekking 96,8%, na fase 10 97,0%. Wat overblijft zijn vooral verdedigende
+Bij het afronden van fase 9 was de dekking 96,8%, na fase 10 97,0% en na de positiescore 97,3%. Wat overblijft zijn vooral verdedigende
 invoercontroles en het hoofdscript van het fase 4-rapport (`explore.py`). Een test die zo'n
 regel alleen uitvoert zonder gedrag te controleren voegt weinig toe, dus 100% is geen doel. De
 ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder tests
@@ -43,14 +43,14 @@ ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder 
 | `test_smoke.py` | Het package laadt. |
 | `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen) en de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache). |
 | `test_explore.py` | Het fase 4-rapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
-| `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer), baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
+| `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer). De positiescore: 100 bij perfect, gemiddeld 0 over alle volgordes van vier coureurs, randgevallen k = 0, 1 en 2, een uitgevallen voorspelde winnaar telt niet, geklasseerde late uitvallers wel, diskwalificaties (ook met een getal als `position_text`) niet, ontbrekende `position_text`, elke metric aanwezig. Verder baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
 | `test_features.py` | Elke featuregroep, `FeatureConfig`, de leakage-tests, de featuretabel, `f1 features` en de featurebacktest. |
 | `test_models.py` | Het contract van elke `RacePredictor` (zie [Leakage bewaken](#leakage-bewaken)), de XGBoost-modellen (signaal volgen, determinisme, groepen per race, ontbrekende waarden, parameters) en featurebelang. |
-| `test_model_selection.py` | `summarize_backtest` met gepaarde ΔMAE, `ModelSpec`, de tuninggrid en selectieregels, de controle dat `config/config.yaml` uit de vastgelegde tuningrun volgt, tuning alleen op validatieseizoenen, de modelbacktest, het eindmodel, `model_comparison.json` (alleen herschreven bij een inhoudelijke wijziging) en `f1 backtest`, `f1 tune` en `f1 train`. |
+| `test_model_selection.py` | `summarize_backtest` met gepaarde ΔMAE en een positiescore die lege races overslaat, `ModelSpec`, de tuninggrid en selectieregels, de controle dat `config/config.yaml` uit de vastgelegde tuningrun volgt, tuning alleen op validatieseizoenen, de modelbacktest, het eindmodel, `model_comparison.json` (alleen herschreven bij een inhoudelijke wijziging) en `f1 backtest`, `f1 tune` en `f1 train`. |
 | `test_predict.py` | Deelnemerslijst uit de kwalificatie, de volgende race volgens de kalender (`next_race` en `race_to_predict` met een vaste klok: vóór, tijdens en na de kwalificatie, op de starttijd, na de laatste race), `predict_race` (retrospectief gelijk aan de backtestfold, negeert de eigen uitslag, live kwalificatie met nieuwe coureurs, te weinig historie), het JSON-contract, `latest.json`, de schrijfregels (alleen bij een inhoudelijke wijziging, een voorspelling vooraf blijft staan), het `run`-blok en `f1 predict` met `--season`/`--round` of `--next`. |
-| `test_history.py` | `f1 evaluate`: met de hand gecontroleerde scores van een voorspelling vooraf tegen de uitslag (ook als beide coureurslijsten verschillen), alleen voorspellingen vooraf met een uitslag, de modelnaam per race, een lege historiek, niet herschrijven zonder wijziging en de tabel. |
-| `test_readme.py` | `f1 readme`: de top 3 in voorspelde volgorde met een link naar de JSON, niet herschrijven zonder nieuwe top 3, een nieuwe GP of een gecorrigeerde top 3, retrospectieve voorspellingen overslaan, geen voorspelling, CRLF-regeleinden behouden, een ontbrekend of dubbel blok, en het blok in de echte `README.md`. |
-| `test_workflows.py` | De workflows in `.github/workflows/`: elke `uv run f1 ...` noemt een bestaand commando met bestaande opties, de twee automatische workflows zijn gepland, delen de concurrency-groep en committen alleen vanaf `main`, en `predict.yml` werkt na `predict` de README bij en commit die mee. |
+| `test_history.py` | `f1 evaluate`: met de hand gecontroleerde scores van een voorspelling vooraf tegen de uitslag (ook als beide coureurslijsten verschillen), de positiescore alleen op geklasseerde coureurs (uitvaller, diskwalificatie met een getal, vooral uitvallers) met rang en verschil per coureur, alleen voorspellingen vooraf met een uitslag, de modelnaam per race, een gemiddelde zonder races zonder score, een lege historiek, niet herschrijven zonder wijziging, de tabel per race en de tabel per coureur. |
+| `test_readme.py` | `f1 readme`: de top 3 in voorspelde volgorde met een link naar de JSON, niet herschrijven zonder nieuws, een nieuwe GP of een gecorrigeerde top 3, retrospectieve voorspellingen overslaan, geen voorspelling, CRLF-regeleinden behouden. Het scoreblok: vorige race en gemiddelde met het aantal races, races zonder score overslaan, ongemoeid zonder (bruikbare) historiek of in het oude formaat, bijgewerkt zonder voorspelling vooraf, afronding. Een ontbrekend, dubbel of overlappend blok, en beide blokken in de echte `README.md`. Elke test geeft een tijdelijke historiek mee, zodat de echte niet gelezen wordt. |
+| `test_workflows.py` | De workflows in `.github/workflows/`: elke `uv run f1 ...` noemt een bestaand commando met bestaande opties, de twee automatische workflows zijn gepland, delen de concurrency-groep en committen alleen vanaf `main`, en beide werken de README bij en committen die mee: `predict.yml` na `predict`, `post-race.yml` na `evaluate`. |
 | `test_config.py` | Config inlezen, defaults en validatie, `--config`, de opties van `f1 fetch` en de hint naar `f1 fetch` bij ontbrekende data voor elk commando. |
 | `test_pipeline.py` | De integratietest en het raceweekend hieronder. |
 
@@ -74,7 +74,7 @@ twee seizoenen en één race met alleen een kwalificatie:
 | 2023-1 | Pitlane-start (`grid` 0 na P6 in de kwalificatie); statussen `+1 Lap` en `Engine` (oud vocabulaire); uitvaller met `R`. |
 | 2023-2 | Sprintweekend; een coureur zonder kwalificatie. |
 | 2024-1 | Zelfde circuit als 2023-1 (circuithistoriek over de seizoensgrens); statussen `Lapped` en `Retired` (nieuw vocabulaire). |
-| 2024-2 | Alleen kwalificatie: de race is nog niet gereden. Een rookie zonder historie vervangt een coureur. De uitslag (`_uitslag_2024_2`, geen API-pad) komt pas in het raceweekend binnen; daarin vervangt een reserve zonder kwalificatie een coureur die wel kwalificeerde. |
+| 2024-2 | Alleen kwalificatie: de race is nog niet gereden. Een rookie zonder historie vervangt een coureur. De uitslag (`_uitslag_2024_2`, geen API-pad) komt pas in het raceweekend binnen; daarin vervangt een reserve zonder kwalificatie een coureur die wel kwalificeerde, en valt één coureur uit (`R`, niet geklasseerd voor de positiescore). |
 
 **Wat echt is en wat niet.** Alleen `JolpicaClient.get` is vervangen door een client die
 pagina's uit de fixture teruggeeft; paginering, parsing en alles daarna is de echte code. De
@@ -95,7 +95,8 @@ tijdelijke map mee.
   uit de kwalificatie (inclusief de rookie), en `latest.json` wijst naar die race.
 - `evaluate`: zonder voorspelling vooraf met een uitslag is de historiek leeg, maar het bestand
   bestaat.
-- `readme`: de README toont de komende race, niet de retrospectief voorspelde.
+- `readme`: de README toont de komende race, niet de retrospectief voorspelde; het scoreblok
+  blijft leeg zolang er geen gescoorde race is.
 
 **Vangnet.** Vóór en na de pipeline wordt een momentopname gemaakt van alle bestanden in de
 `data/`- en `output/`-map van de repository en van `README.md` (grootte en wijzigingstijd). Verschillen die, dan
@@ -119,7 +120,11 @@ Zoals in `predict.yml` volgt op elke `predict --next` een `readme`:
    en de README staan.
 6. De drie backtestsuites en `evaluate`: de historiek scoort de voorspelling vooraf tegen de
    uitslag, met de coureurs die in beide lijsten staan; de kwalificatiebaseline is met de hand
-   gecontroleerd.
+   gecontroleerd. De uitvaller (`R`) telt niet in de positiescore: de kwalificatievolgorde haalt
+   60 (MAE 0,5 bij vier geklasseerde coureurs). De backtest-CSV's hebben de kolom
+   `position_score`.
+7. Zoals in `post-race.yml` volgt `readme`: het scoreblok toont de vorige race en het gemiddelde
+   over één race; het voorspellingsblok verandert niet.
 
 Ook hier faalt de test als er iets in de `data/`- of `output/`-map of in `README.md` van de
 repository verandert.

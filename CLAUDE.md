@@ -43,8 +43,8 @@ uv run f1 backtest                        # baselines + model.tuned -> backtest_
 uv run f1 train                           # model.final -> output/models/ + output/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
 uv run f1 predict --next                  # next race from the calendar; exit 0 with "niets te voorspellen" before qualifying
-uv run f1 evaluate                        # pre-race predictions vs. results -> output/prediction_history.json
-uv run f1 readme                          # top 3 of the latest pre-race prediction -> block in README.md
+uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
+uv run f1 readme                          # top 3 of the latest pre-race prediction + position score -> two blocks in README.md
 uv run python -m f1_predictor.evaluation.explore   # phase 4 report -> output/ + docs/phase4_exploration.md
 ```
 
@@ -73,12 +73,14 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
   qualifying), `write_prediction` (JSON + `latest.json`; rewrites only on a content change and
   never replaces a pre-race prediction with a retrospective one), `next_race` /
   `race_to_predict` (calendar decision for `--next`, injectable `now`), `saved_predictions`.
-- `src/f1_predictor/evaluation/` – `metrics.py` (`score_race`), `backtest.py` (`run_backtest`,
+- `src/f1_predictor/evaluation/` – `metrics.py` (`score_race`, `METRIC_COLUMNS`, the position
+  score: `classified_mask`, `classified_ranks`, `position_score`), `backtest.py` (`run_backtest`,
   walk-forward over `(season, round)`; `run_feature_backtest` for cumulative feature groups),
   `model_selection.py` (`summarize_backtest` with paired ΔMAE, tuning grid, `run_model_tuning`
   on validation seasons only, `run_model_backtest`, `write_comparison_json`), `history.py`
   (`f1 evaluate`: scores stored pre-race predictions against results on the drivers in both
-  lists, vs. the qualifying baseline), `explore.py` (phase 4 analysis + report).
+  lists, vs. the qualifying baseline; `format_history`, `format_race` for the terminal,
+  `average_position_score`), `explore.py` (phase 4 analysis + report).
 - `src/f1_predictor/features/` – `groups.py` (one function per feature group, plus the shared
   `retirement_mask`), `build.py` (`FeatureConfig`, `build_features`, `feature_columns`,
   `write_feature_table`). Models read only `feature_columns(config)`; the leakage tests in
@@ -91,15 +93,18 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
   ignores `generated_at` and `run` so scheduled runs without new data commit nothing). Bump
   `schema_version` when a JSON field is removed or renamed (contract in `docs/usage.md`).
   `readme.py` – `update_readme` (`f1 readme`): writes the top 3 of the latest pre-race
-  prediction between `<!-- voorspelling:start -->` / `<!-- voorspelling:end -->` in
-  `README.md`, only when that block changes; keeps the file's line endings.
+  prediction between `<!-- voorspelling:start -->` / `<!-- voorspelling:end -->` and the
+  position score of the last scored race + the average (from `prediction_history.json`) between
+  `<!-- score:start -->` / `<!-- score:end -->` in `README.md`; a block without a source stays
+  as it is, the file is only written when a block changes, line endings are kept.
 - `.github/workflows/` – `ci.yml` (lint + tests), `predict.yml` (every 1.5 h Fri–Sun, two cron
   lines at :17 and :47: `fetch` + `predict --next` + `readme`) and `post-race.yml` (Mon/Tue every 3 h:
-  `fetch`, three backtest suites, `evaluate`). The two automation workflows push only
-  `output/` (and `predict.yml` the README block) to `main` as github-actions[bot];
+  `fetch`, three backtest suites, `evaluate` + `readme`). The two automation workflows push
+  only `output/` and `README.md` (its two blocks) to `main` as github-actions[bot];
   `tests/test_workflows.py` checks that every `uv run f1 ...` in them exists.
 - `src/f1_predictor/paths.py` – all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`,
-  `PROCESSED_DIR`, `OUTPUT_DIR`, `PREDICTIONS_DIR`). Use these instead of relative paths.
+  `PROCESSED_DIR`, `OUTPUT_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these instead of
+  relative paths.
   Library defaults like `data_dir=RAW_DIR` are bound at import, so tests pass explicit paths.
 - `tests/` – one file per module area; `test_models.py` holds the contract test every
   `RacePredictor` (both baselines + each family in `MODEL_FAMILIES`) must pass.
@@ -123,6 +128,10 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 - `status` values changed in the source around 2023-2024: older seasons use `"+1 Lap"`,
   `"Engine"`, etc.; newer ones use `"Lapped"`, `"Retired"`, `"Did not start"`, `"Disqualified"`.
   Any retirement/DNF logic must handle both vocabularies.
+- `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified drivers:
+  numeric `position_text` and status not `Disqualified`/`Excluded` (3 DSQs have a numeric
+  `position_text`), renumbered 1..k within that group. All other metrics keep the official
+  position of retirements. Definition in `docs/phase5_baselines.md#positiescore`.
 - Compare models only via `run_backtest` on identical races with the same `min_train_races`.
 - Hyperparameters and model choice are made on validation races (≤ 2021) only; the holdout
   (≥ 2022) is for reporting. Don't tune on holdout scores. Rules: hyperparameters per family by

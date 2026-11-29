@@ -45,7 +45,7 @@ f1-predictor/
 ├── .github/workflows/
 │   ├── ci.yml              # tests + linting bij elke push en pull request
 │   ├── predict.yml         # elk anderhalf uur vr-zo: data ophalen + volgende race voorspellen + top 3 in README
-│   └── post-race.yml       # na de race: uitslag, backtests, voorspelling vs. realiteit
+│   └── post-race.yml       # na de race: uitslag, backtests, voorspelling vs. realiteit + positiescore in README
 ├── config/
 │   └── config.yaml         # seizoenen, features, gekozen modellen, backtest
 ├── src/f1_predictor/
@@ -64,7 +64,7 @@ f1-predictor/
 │   └── prediction_history.json
 ├── docs/                   # documentatie per onderwerp
 ├── pyproject.toml
-├── README.md               # met de voorspelde top 3 van de laatste race (bijgewerkt door de bot)
+├── README.md               # met de voorspelde top 3 en de positiescore van de vorige race (bijgewerkt door de bot)
 └── .gitignore
 ```
 
@@ -328,7 +328,7 @@ backtest:
 
 - [x] `predict.yml` met `schedule` (cron) en `workflow_dispatch`: data ophalen, volgende race voorspellen, naar `output/` schrijven en committen (`f1 fetch` + `f1 predict --next`; de bot commit alleen `output/` naar `main`, en alleen bij een inhoudelijke wijziging; sinds november 2026 zet `f1 readme` ook de voorspelde top 3 in de README)
 - [x] Slim plannen: kwalificatie is meestal zaterdag, dus cron op zaterdagavond en zondagochtend; bepaal de "volgende race" via de F1-kalender (de kwalificatie valt tussen zaterdag 04:00 en 21:00 UTC en soms op vrijdag, dus draait de cron van vrijdag tot en met zondag, sinds november 2026 elk anderhalf uur omdat GitHub veel geplande runs wegliet; de Jolpica-kalender beslist of de kwalificatie al begonnen en verwerkt is)
-- [x] Tweede workflow na de race (maandag): echte uitslag ophalen, backtest bijwerken, voorspelling vs. realiteit vergelijken (`post-race.yml` op maandag, dinsdag als herkansing: de drie backtestsuites en `f1 evaluate` naar `output/prediction_history.json`; een voorspelling van vooraf wordt nooit door een retrospectieve vervangen)
+- [x] Tweede workflow na de race (maandag): echte uitslag ophalen, backtest bijwerken, voorspelling vs. realiteit vergelijken (`post-race.yml` op maandag, dinsdag als herkansing: de drie backtestsuites en `f1 evaluate` naar `output/prediction_history.json`; een voorspelling van vooraf wordt nooit door een retrospectieve vervangen; sinds november 2026 elke 3 uur op maandag en dinsdag, en zet `f1 readme` daarna de positiescore in de README)
 - [x] Dependencies en FastF1-cache cachen in Actions (uv-cache via `setup-uv`; FastF1 wordt niet gebruikt, dus in de plaats daarvan de ruwe Jolpica-data `data/raw/`, per jaar in de Actions-cache)
 - [x] Onthoud: geplande workflows kunnen vertraagd of overgeslagen worden en worden na 60 dagen inactiviteit uitgeschakeld (een twaalftal geplande pogingen per kwalificatie-tot-race-venster, maar geen garantie: bij twijfel handmatig starten; na de winterstop weer aanzetten met `gh workflow enable`)
 - [x] Houd de berekening hier, ook als er later een eigen (thuis)server is: die server haalt dan alleen de nieuwste JSON op (`git pull` of raw-URL) en hoeft geen Python/ML te draaien. Alternatief: dezelfde CLI via cron op de server (`uv run f1 fetch && uv run f1 predict --next`)
@@ -397,6 +397,17 @@ validatieseizoenen (≤ 2021), de holdout (≥ 2022) alleen om te rapporteren.
 - [ ] K-factor en terugval naar het gemiddelde tussen seizoenen kiezen op de validatieseizoenen
 - [ ] Als featuregroep (aan/uit via `FeatureConfig`, gedekt door de leakage-tests) én als losse `RacePredictor` die de contracttest haalt
 - [ ] Meten met `run_backtest` en de feature-backtest; conclusie in het experimentenlogboek, ook als het niets oplevert
+
+**Positiescore per race** (november 2026, vóór de rest van deze fase: `post-race.yml` levert hem na elke race)
+
+- [x] Positiescore gedefinieerd en geïmplementeerd in `score_race`: `100 × (1 − MAE / MAE_willekeurig)` met `MAE_willekeurig = (k² − 1) / (3k)`, alleen op geklasseerde coureurs (numerieke `position_text`, geen diskwalificatie), binnen die groep hernummerd tot 1..k; leeg bij k < 2; met de hand gecontroleerd (100 bij perfect, gemiddeld 0 over alle volgordes, randgevallen k = 1 en k = 2)
+- [x] In de walk-forward backtest: kolom `position_score` in de backtest-CSV's, `model_comparison.csv` en `model_comparison.json`, met de holdoutscores in [`docs/model.md`](docs/model.md) (eindmodel 61.5, kwalificatievolgorde 58.3); de bestaande metrics, met uitvallers, blijven ongewijzigd. De gecommitte CSV's en JSON krijgen de kolom bij de eerste run van `post-race.yml` na de merge; `model_tuning.csv` bij de volgende `f1 tune`
+- [x] In `output/prediction_history.json`: per race de positiescore van de voorspelling en van de kwalificatievolgorde op dezelfde coureurs, `not_classified`, per coureur `status`, rang en verschil binnen de geklasseerde coureurs, en het gemiddelde in `summary` (nieuwe velden, geen nieuwe `schema_version`)
+- [x] `f1 evaluate` toont de score per race en een tabel per coureur (voorspeld, uitslag, verschil) voor de laatst gescoorde race
+- [x] README-blok met de score van de vorige race (voorspelling tegen kwalificatievolgorde) en het gemiddelde over alle gescoorde races, met het aantal races tussen haakjes; alleen herschreven als het blok verandert
+- [x] `post-race.yml` werkt na `f1 evaluate` de README bij en commit `README.md` mee; `test_workflows.py` controleert dat voor beide automatiseringsworkflows
+- [x] Tests met de hand gecontroleerd (uitgevallen voorspelde winnaar, diskwalificatie met een getal, geklasseerde late uitvaller, vooral uitvallers), het README-blok en het raceweekend in `test_pipeline.py`; coverage 97,3%
+- [x] **Documentatie bijgewerkt:** definitie en motivatie in [`docs/phase5_baselines.md`](docs/phase5_baselines.md#positiescore); JSON-velden, `f1 evaluate` en de README-blokken in [`docs/usage.md`](docs/usage.md); workflows in [`docs/automation.md`](docs/automation.md); tests in [`docs/testing.md`](docs/testing.md); scorekolom in [`docs/model.md`](docs/model.md); README en `CLAUDE.md`
 
 **Historiek van voorspellingen**
 

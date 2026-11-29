@@ -183,17 +183,25 @@ Alle modellen en baselines komen uit één `run_model_backtest`-aanroep, dus op 
 races; de baselinescores zijn identiek aan fase 5. ΔMAE is het gemiddelde verschil per race met
 de kwalificatiebaseline (gepaard), met de standaardfout tussen haakjes; negatief is beter.
 "Beter/slechter" is het aandeel races met een lagere of hogere MAE dan de kwalificatiebaseline.
+De positiescore (0–100, hoger is beter) telt alleen geklasseerde coureurs; zie
+[phase5_baselines.md](phase5_baselines.md#positiescore). Die kolom is later toegevoegd (november
+2026), berekend op dezelfde 253 races met dezelfde code en data: de andere kolommen kwamen bij
+die run exact terug.
 
 **Holdout 2022–2026 (113 races): de eerlijke vergelijking**
 
-| Model | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | ΔMAE (SE) | Beter/slechter |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline kwalificatiepositie | 3.388 | 0.655 | 59.3% | 1.929 | 7.788 | – | – |
-| Baseline kampioenschapspunten | 3.971 | 0.573 | 44.2% | 1.637 | 7.451 | +0.583 (0.105) | 27% / 69% |
-| Ridge | 3.260 | 0.680 | 58.4% | 1.991 | 7.920 | −0.128 (0.047) | 50% / 37% |
-| XGBoost-regressie | 3.300 | 0.674 | 52.2% | 2.035 | 7.885 | −0.088 (0.050) | 50% / 44% |
-| XGBoost-ranker pairwise (eindmodel) | 3.306 | 0.672 | 54.0% | 2.018 | 7.876 | −0.082 (0.051) | 50% / 41% |
-| XGBoost-ranker ndcg | 3.381 | 0.660 | 58.4% | 2.035 | 7.841 | −0.007 (0.060) | 49% / 47% |
+| Model | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | Positiescore | ΔMAE (SE) | Beter/slechter |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline kwalificatiepositie | 3.388 | 0.655 | 59.3% | 1.929 | 7.788 | 58.3 | – | – |
+| Baseline kampioenschapspunten | 3.971 | 0.573 | 44.2% | 1.637 | 7.451 | 49.4 | +0.583 (0.105) | 27% / 69% |
+| Ridge | 3.260 | 0.680 | 58.4% | 1.991 | 7.920 | 61.7 | −0.128 (0.047) | 50% / 37% |
+| XGBoost-regressie | 3.300 | 0.674 | 52.2% | 2.035 | 7.885 | 61.6 | −0.088 (0.050) | 50% / 44% |
+| XGBoost-ranker pairwise (eindmodel) | 3.306 | 0.672 | 54.0% | 2.018 | 7.876 | 61.5 | −0.082 (0.051) | 50% / 41% |
+| XGBoost-ranker ndcg | 3.381 | 0.660 | 58.4% | 2.035 | 7.841 | 59.9 | −0.007 (0.060) | 49% / 47% |
+
+Ter vergelijking voor het scoreblok in de README: op de holdout haalt het eindmodel gemiddeld
+61.5 punten en de kwalificatievolgorde 58.3. Eén race wijkt daar sterk van af; pas over een
+seizoen zegt het gemiddelde iets.
 
 Gepaard ten opzichte van Ridge op de holdout:
 
@@ -205,16 +213,18 @@ Gepaard ten opzichte van Ridge op de holdout:
 
 **Alle 253 testraces (2015–2026), vergelijkbaar met fase 5 en 6**
 
-| Model | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | ΔMAE (SE) | Beter/slechter |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline kwalificatiepositie | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | – | – |
-| Baseline kampioenschapspunten | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | +0.489 (0.067) | 31% / 66% |
-| Ridge | 3.433 | 0.656 | 53.4% | 2.043 | 7.798 | −0.084 (0.029) | 50% / 39% |
-| XGBoost-regressie | 3.445 | 0.655 | 51.4% | 2.032 | 7.783 | −0.072 (0.032) | 49% / 45% |
-| XGBoost-ranker pairwise (eindmodel) | 3.432 | 0.656 | 53.8% | 2.055 | 7.775 | −0.085 (0.031) | 50% / 42% |
-| XGBoost-ranker ndcg | 3.490 | 0.645 | 55.3% | 2.055 | 7.711 | −0.028 (0.037) | 51% / 44% |
+| Model | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | Positiescore | ΔMAE (SE) | Beter/slechter |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline kwalificatiepositie | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | 59.7 | – | – |
+| Baseline kampioenschapspunten | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | 51.2 | +0.489 (0.067) | 31% / 66% |
+| Ridge | 3.433 | 0.656 | 53.4% | 2.043 | 7.798 | 62.3 | −0.084 (0.029) | 50% / 39% |
+| XGBoost-regressie | 3.445 | 0.655 | 51.4% | 2.032 | 7.783 | 62.4 | −0.072 (0.032) | 49% / 45% |
+| XGBoost-ranker pairwise (eindmodel) | 3.432 | 0.656 | 53.8% | 2.055 | 7.775 | 62.6 | −0.085 (0.031) | 50% / 42% |
+| XGBoost-ranker ndcg | 3.490 | 0.645 | 55.3% | 2.055 | 7.711 | 60.4 | −0.028 (0.037) | 51% / 44% |
 
 De validatieperiode afzonderlijk staat in `output/model_comparison.csv` (`period = validation`).
+`output/model_tuning.csv` heeft nog geen kolom `position_score`: die komt er pas bij de
+volgende `f1 tune`. De keuzeregels gebruiken de positiescore niet.
 
 ## Winnaar versus polesitter
 
