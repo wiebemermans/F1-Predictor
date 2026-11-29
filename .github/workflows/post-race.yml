@@ -5,8 +5,9 @@ name: Na de race
 # main. Zonder nieuwe race verandert er niets en volgt er geen commit. Zie docs/automation.md.
 on:
   schedule:
-    # Maandagochtend (UTC); dinsdag als herkansing als Jolpica de uitslag laat verwerkt.
-    - cron: "41 6 * * 1,2"
+    # Maandag en dinsdag (UTC) elke 3 uur, want GitHub slaat geplande runs soms over. Zonder
+    # nieuwe uitslag verandert er niets en volgt er geen commit.
+    - cron: "41 */3 * * 1,2"
   workflow_dispatch:
   pull_request:
     # Een wijziging aan deze workflow draait eerst op de PR zelf; daar wordt nooit gecommit.

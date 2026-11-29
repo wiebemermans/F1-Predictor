@@ -94,7 +94,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
   prediction between `<!-- voorspelling:start -->` / `<!-- voorspelling:end -->` in
   `README.md`, only when that block changes; keeps the file's line endings.
 - `.github/workflows/` – `ci.yml` (lint + tests), `predict.yml` (every 1.5 h Fri–Sun, two cron
-  lines at :17 and :47: `fetch` + `predict --next` + `readme`) and `post-race.yml` (Mon/Tue:
+  lines at :17 and :47: `fetch` + `predict --next` + `readme`) and `post-race.yml` (Mon/Tue every 3 h:
   `fetch`, three backtest suites, `evaluate`). The two automation workflows push only
   `output/` (and `predict.yml` the README block) to `main` as github-actions[bot];
   `tests/test_workflows.py` checks that every `uv run f1 ...` in them exists.

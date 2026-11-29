@@ -12,7 +12,7 @@ te lezen.
 | Workflow | Wanneer | Wat | Commit naar `main` |
 |---|---|---|---|
 | [`predict.yml`](../.github/workflows/predict.yml) ("Voorspelling") | elk anderhalf uur van vrijdag tot en met zondag (UTC, op :17 en :47); handmatig; op een PR die deze workflow wijzigt | `f1 fetch`, `f1 predict --next`, daarna `f1 readme` | `output/predictions/{seizoen}-{ronde}.json`, `latest.json` en de top 3 in `README.md` |
-| [`post-race.yml`](../.github/workflows/post-race.yml) ("Na de race") | maandag en dinsdag 06:41 UTC; handmatig; op een PR die deze workflow wijzigt | `f1 fetch`, de drie backtestsuites, `f1 evaluate` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` |
+| [`post-race.yml`](../.github/workflows/post-race.yml) ("Na de race") | maandag en dinsdag elke 3 uur (:41 UTC); handmatig; op een PR die deze workflow wijzigt | `f1 fetch`, de drie backtestsuites, `f1 evaluate` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` |
 | [`ci.yml`](../.github/workflows/ci.yml) | elke push naar `main` en elke PR | lint en tests ([testing.md](testing.md#ci)) | nooit |
 
 Komt er niets nieuws bij, dan verandert er geen bestand en volgt er geen commit. Er zijn dus veel
@@ -44,8 +44,9 @@ publieke repository heeft onbeperkt Actions-minuten).
 
 Staat de uitslag dan nog niet in Jolpica, dan probeert de volgende run het opnieuw.
 
-`post-race.yml` draait maandagochtend, als de uitslag van zondag zeker in Jolpica staat. De run
-van dinsdag is een herkansing; als maandag gelukt is, verandert er niets en volgt er geen commit.
+`post-race.yml` draait maandag en dinsdag elke 3 uur (00:41, 03:41, ... 21:41 UTC), omdat GitHub
+geplande runs niet garandeert. De eerste run na de verwerking van de uitslag in Jolpica commit de
+update; de latere runs veranderen niets en committen niets.
 
 ## Hoe `f1 predict --next` beslist
 
