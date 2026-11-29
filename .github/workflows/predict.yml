@@ -93,8 +93,8 @@ jobs:
           fi
 
       # Ook als er nu niets te voorspellen was: de README volgt de laatste voorspelling vooraf
-      # en verandert alleen bij een nieuwe top 3.
-      - name: Top 3 in de README
+      # en de historiek, en verandert alleen bij een nieuwe top 3 of een nieuwe gescoorde race.
+      - name: README bijwerken (top 3 en score)
         run: uv run f1 readme
 
       - name: Committen naar main

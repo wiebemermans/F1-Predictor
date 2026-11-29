@@ -22,6 +22,14 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 
 Dit blok wordt automatisch bijgewerkt na elke kwalificatie ([docs/automation.md](docs/automation.md)).
 
+## Score van de voorspellingen
+
+<!-- score:start -->
+Nog geen gescoorde race.
+<!-- score:end -->
+
+De positiescore vergelijkt de voorspelde volgorde met de uitslag: 100 is perfect, 0 is even goed als een willekeurige volgorde, en elke plaats ernaast kost punten. Alleen geklasseerde coureurs tellen (ook wie laat uitviel maar toch geklasseerd werd); niet-geklasseerde uitvallers, niet-starters en diskwalificaties niet. De kwalificatievolgorde op dezelfde coureurs is de referentie. Uitleg: [docs/phase5_baselines.md](docs/phase5_baselines.md#positiescore); de scores van de backtest staan in [docs/model.md](docs/model.md). Dit blok wordt na elke race automatisch bijgewerkt.
+
 ## Transparantie
 
 Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM). De code en resultaten worden waar mogelijk gecontroleerd met tests, linting en reproduceerbare analyses; LLM-gebruik vervangt die controles of menselijke beoordeling niet.
@@ -60,8 +68,9 @@ commando's, configuratievelden en het JSON-formaat staan in [docs/usage.md](docs
 Elk raceweekend gebeurt dat ook automatisch: een GitHub Actions-workflow voorspelt de volgende
 race zodra de kwalificatie verwerkt is (`f1 predict --next`), commit de JSON in
 `output/predictions/` en zet de top 3 bovenaan deze README (`f1 readme`). Na de race worden
-de backtests bijgewerkt en zet `output/prediction_history.json` elke voorspelling van vooraf
-naast de uitslag. Zie [docs/automation.md](docs/automation.md).
+de backtests bijgewerkt, zet `output/prediction_history.json` elke voorspelling van vooraf
+naast de uitslag (`f1 evaluate`) en komt de positiescore in deze README. Zie
+[docs/automation.md](docs/automation.md).
 
 ## Backtests en model
 

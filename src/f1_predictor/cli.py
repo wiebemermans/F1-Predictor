@@ -19,6 +19,7 @@ from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_
 from f1_predictor.evaluation.history import (
     evaluate_predictions,
     format_history,
+    format_race,
     write_prediction_history,
 )
 from f1_predictor.evaluation.model_selection import (
@@ -234,7 +235,7 @@ def predict(
 
 @app.command()
 def readme() -> None:
-    """Zet de top 3 van de laatste voorspelling van vóór de race in README.md."""
+    """Werk de twee blokken in README.md bij: de voorspelde top 3 en de positiescore."""
     try:
         update_readme()
     except ReadmeError as error:
@@ -243,7 +244,10 @@ def readme() -> None:
 
 @app.command()
 def evaluate(ctx: typer.Context) -> None:
-    """Vergelijk de voorspellingen van vóór de race met de uitslag; schrijft de historiek."""
+    """Vergelijk de voorspellingen van vóór de race met de uitslag; schrijft de historiek.
+
+    Toont de scores per race en een tabel per coureur voor de laatst gescoorde race.
+    """
     project = _project(ctx)
     try:
         payload = evaluate_predictions(run=run_metadata(project))
@@ -251,3 +255,6 @@ def evaluate(ctx: typer.Context) -> None:
         _fail(f"{error}. {MISSING_DATA_HINT}")
     write_prediction_history(payload)
     typer.echo(format_history(payload))
+    if payload["races"]:
+        typer.echo("")
+        typer.echo(format_race(payload["races"][-1]))
