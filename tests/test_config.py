@@ -35,7 +35,7 @@ def _write(tmp_path, raw) -> str:
     return str(path)
 
 
-# --- Inlezen en defaults ---
+# --- Loading and defaults ---
 
 
 def test_committed_config_loads_with_tuned_choices():
@@ -71,7 +71,7 @@ def test_end_season_defaults_to_current_year():
     assert DataConfig(end_season=2025).resolved_end_season(today=date(2027, 2, 1)) == 2025
 
 
-# --- Validatie ---
+# --- Validation ---
 
 
 @pytest.mark.parametrize(

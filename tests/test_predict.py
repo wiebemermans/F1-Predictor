@@ -118,7 +118,7 @@ class UnusedClient(JolpicaClient):
         pass
 
     def races(self, path: str):
-        raise AssertionError(f"Onverwachte API-call: {path}")
+        raise AssertionError(f"Unexpected API call: {path}")
 
 
 def _ranks(payload: dict) -> dict[str, int]:
@@ -423,7 +423,7 @@ def test_format_prediction_lists_drivers_in_predicted_order(tmp_path):
     assert lines[-1].startswith("Retrospective")
 
 
-# --- Herkomst ---
+# --- Provenance ---
 
 
 def test_run_metadata_records_config_and_survives_missing_git(monkeypatch):

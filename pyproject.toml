@@ -43,7 +43,7 @@ select = [
     "E",   # pycodestyle errors
     "F",   # pyflakes (unused imports/variables)
     "I",   # import sorting
-    "UP",  # modernise syntax for your Python version
+    "UP",  # modernize syntax for your Python version
     "B",   # common bugs
 ]
 

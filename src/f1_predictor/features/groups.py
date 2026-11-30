@@ -103,7 +103,7 @@ def driver_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     """Recent form of the team, as a measure of the strength of the car.
 
-    First summarise per (team, race) and only then shift: a `shift(1)` on
+    First summarize per (team, race) and only then shift: a `shift(1)` on
     driver rows would let the result of the teammate in the same race count.
     A new `constructor_id` (also after a name change) starts without history.
     """

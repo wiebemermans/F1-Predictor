@@ -273,7 +273,7 @@ def test_load_all_results_without_files_names_the_folder(tmp_path):
     assert str(tmp_path) in str(error.value)
 
 
-# --- Racekalender ---
+# --- Race calendar ---
 
 
 def _calendar_race(round_: str, date_: str, time: str | None, qualifying: dict | None) -> dict:

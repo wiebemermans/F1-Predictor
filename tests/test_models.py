@@ -217,7 +217,7 @@ def test_xgboost_parameters_override_defaults():
     assert "subsample" not in predictor.params
 
 
-# --- Interpretatie ---
+# --- Interpretation ---
 
 
 @pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)

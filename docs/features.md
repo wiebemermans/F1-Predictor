@@ -75,8 +75,8 @@ Each group is one function in [`groups.py`](../src/f1_predictor/features/groups.
 | Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
 | `driver_finish_mean_{w}` | average finishing position in the previous w races | `finish_position` | before race N | empty at a driver's first race |
-| `driver_points_mean_{w}` | average race points (without sprint) in the previous w races | `points` | before race N | idem |
-| `driver_retirement_rate_{r}` | share of retirements (DNF or DNS) in the previous r races | `status` | before race N | idem |
+| `driver_points_mean_{w}` | average race points (without sprint) in the previous w races | `points` | before race N | same |
+| `driver_retirement_rate_{r}` | share of retirements (DNF or DNS) in the previous r races | `status` | before race N | same |
 
 Retirement follows the same definition as in the [data exploration](exploration.md): everything
 except finished (`Finished`, `+N Lap(s)` in older seasons, `Lapped` in more recent ones) and
@@ -87,14 +87,14 @@ disqualified. The finishing position is the official classification, so also for
 | Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
 | `team_finish_mean_{w}` | average of the average team finish per race, over the previous w team races | `finish_position`, `constructor_id` | before race N | empty at the first race of a `constructor_id` |
-| `team_points_mean_{w}` | average race points of the team (all drivers together) per race, over the previous w team races | `points`, `constructor_id` | before race N | idem |
+| `team_points_mean_{w}` | average race points of the team (all drivers together) per race, over the previous w team races | `points`, `constructor_id` | before race N | same |
 
 ### `championship`
 
 | Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
 | `champ_points_before` | race plus sprint points from earlier rounds of the same season | `points`, `sprint_points`, `season` | before race N | 0 in round 1 and for new drivers |
-| `champ_position_before` | rank of those points among the participants of race N; most points = 1, equal points share the best rank | idem | before race N | in round 1 everyone has rank 1 |
+| `champ_position_before` | rank of those points among the participants of race N; most points = 1, equal points share the best rank | same | before race N | in round 1 everyone has rank 1 |
 
 The sprint of race N does not count, even though it is run before the race: `sprint_points` is
 an outcome in the [data schema](data_schema.md). This is the same as
@@ -142,7 +142,7 @@ with two seasons, six races, two circuits, varying statuses and a sprint:
    must remain identical. As a control that the test measures something, the features of later
    races must change.
 2. **Leaving out the future.** The features of race N are equal, whether or not the races after
-   N are in the data. This also catches global normalisation and centred windows.
+   N are in the data. This also catches global normalization and centered windows.
 3. **Teammate in the same race.** Other results in race N do not change the team form of race N.
 
 How leakage is tested in addition for the predictors and the backtest is described in
@@ -156,7 +156,7 @@ without `shift(1)` and a `shift(1)` on driver rows for team form. Both were caug
 
 The final model is described in [model.md](model.md). To measure feature groups, this research
 uses `RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py)): median
-imputation, standardisation and Ridge regression (`alpha = 1.0`) on `finish_position`, retrained
+imputation, standardization and Ridge regression (`alpha = 1.0`) on `finish_position`, retrained
 in each walk-forward fold on only earlier races. The predicted finish is converted into a ranking;
 equal predictions are sorted by `driver_id`. The groups are added cumulatively in the fixed order
 of `FeatureConfig`. All experiments and both baselines run in a single `run_backtest` call with
@@ -206,13 +206,13 @@ is better.
 7. Overall: the best combination (up to and including `championship`) improves the MAE by 0.080
    positions compared with the qualifying baseline (about 2.8 standard errors) and is better in
    51% of the races and worse in 39%. The share of correct winners does drop, from 56.1% (the
-   qualifying baseline) to 53.8%. A likely explanation is that Ridge minimises the error over the
+   qualifying baseline) to 53.8%. A likely explanation is that Ridge minimizes the error over the
    whole field and sometimes pushes the pole sitter back because of the form features.
    [model.md](model.md) examines this again with ranking models.
 
 The differences are small, and these are historical backtest scores, not a guarantee for future
 races. All groups stay enabled by default in the feature table. The feature choice per model was
-made on the validation races (2015–2021); see [model.md](model.md).
+made as part of the model choice, on the validation races (2015–2021); see [model.md](model.md).
 
 ## Limitations
 
@@ -224,6 +224,6 @@ made on the validation races (2015–2021); see [model.md](model.md).
   comparable across seasons.
 - Form windows run across season boundaries and regulation changes (2022, 2026).
 - The circuit feature does not correct for team strength: a driver who switches teams compares
-  his circuit results with an average over different cars.
-- Finishing positions are not normalised for the field size (18–22 participants).
-- Qualifying times, weather, tyre strategy and practice data are not in the data and are not used.
+  their circuit results with an average over different cars.
+- Finishing positions are not normalized for the field size (18–22 participants).
+- Qualifying times, weather, tire strategy and practice data are not in the data and are not used.

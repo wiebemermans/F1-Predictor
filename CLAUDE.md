@@ -87,7 +87,7 @@ Rules for agents that are easy to miss in it:
 - `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified drivers:
   numeric `position_text` and status not `Disqualified`/`Excluded` (3 DSQs have a numeric
   `position_text`), renumbered 1..k within that group. All other metrics keep the official
-  position of retirements. Definition in `docs/evaluation.md#positiescore`.
+  position of retirements. Definition in `docs/evaluation.md#position-score`.
 - Compare models only via `run_backtest` on identical races with the same `min_train_races`.
 - Hyperparameters and model choice are made on validation races (≤ 2021) only; the holdout
   (≥ 2022) is for reporting. Don't tune on holdout scores. Rules: hyperparameters per family by

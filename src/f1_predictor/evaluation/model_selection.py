@@ -122,7 +122,7 @@ def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> di
     """Selection rule: per family the lowest mean MAE; on a tie the simplest.
 
     "Simpler" means: fewer features, then shallower trees, fewer trees and stronger
-    Ridge regularisation. Returns the name of the chosen configuration per family.
+    Ridge regularization. Returns the name of the chosen configuration per family.
     """
     mae = summary.set_index("model")["mae_positions"]
     chosen: dict[str, tuple[tuple[float, ...], str]] = {}

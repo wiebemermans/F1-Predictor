@@ -113,7 +113,7 @@ sets:
    were best, at the edge of the grid. Therefore depth 1 and 50 trees were added and the whole
    grid was run again; this used validation races only.
 2. In that second run the best pairwise ranker is again on an edge (50 trees). The grid was
-   nevertheless not expanded further. The neighbours (depth 2 with 100 trees, depth 1 with 300
+   nevertheless not expanded further. The neighbors (depth 2 with 100 trees, depth 1 with 300
    trees) are only about 0.02 positions worse, much less than the standard error. Searching even
    more on the same 140 races would mostly fit noise.
 3. The ndcg ranker was then added as a fourth family on the same grid, and the whole grid was run

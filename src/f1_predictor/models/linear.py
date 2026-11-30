@@ -51,7 +51,7 @@ class RidgeFeaturePredictor:
         )
 
     def feature_importance(self, data: pd.DataFrame | None = None) -> pd.DataFrame:
-        """Standardised coefficients (predicted finish per standard deviation).
+        """Standardized coefficients (predicted finish per standard deviation).
 
         Positive means that a higher feature value predicts a worse (higher) finish.
         `data` is not used; the parameter exists for the same call as with XGBoost.

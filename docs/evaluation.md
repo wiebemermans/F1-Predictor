@@ -9,8 +9,8 @@ prediction moment and is not mixed with the qualifying baseline.
 
 The result of the test race is used only as an evaluation label (`finish_position`). The
 championship baseline uses exclusively `points` and `sprint_points` from earlier races of the same
-season. The standings are rebuilt from scratch at the start of each season. Points are not
-recounted with the official countback rules.
+season. The standings are rebuilt from scratch at the start of each season. Ties on points are not
+broken with the official countback rules.
 
 ## Baselines and tie-breaks
 
@@ -61,8 +61,8 @@ MAE_random      = (k² − 1) / (3k)
   with more or fewer retirements.
 - **Scale:** 100 is a perfect prediction, 0 is as good as guessing, negative is worse than
   guessing. The reversed order gives about −50 (−100 with two drivers). With fewer than two
-  classified drivers there is nothing to order and the score stays empty (`None`); this did not
-  occur in the data (at least 11 classified drivers per race).
+  classified drivers there is nothing to order and the score stays empty (`None`); this has not
+  occurred in the data yet (at least 11 classified drivers per race).
 - **Example:** an MAE of 3.0 with 18 classified drivers gives `100 × (1 − 3.0 / 5.98) ≈ 50`.
 
 | k (classified) | 10 | 15 | 18 | 20 | 22 |
@@ -71,7 +71,7 @@ MAE_random      = (k² − 1) / (3k)
 
 ### Who counts: only classified drivers
 
-A driver is classified if `position_text` is a number and his `status` is not a disqualification
+A driver is classified if `position_text` is a number and the `status` is not a disqualification
 (`Disqualified` or `Excluded`):
 
 - Not classified are retirements (`R`), non-starters (`W`) and disqualifications (`D`). Three
@@ -121,7 +121,7 @@ called directly with a DataFrame and predictor factories.
 
 The scores of both baselines are shown next to those of the models, on exactly the same races, in
 [model.md](model.md#comparison-with-the-baselines). `output/backtest_baselines.csv` has the scores
-per race and baseline; `output/model_comparison.json` and `.csv` summarise them and are updated
+per race and baseline; `output/model_comparison.json` and `.csv` summarize them and are updated
 after every race.
 
 These are aggregated historical scores, not a guarantee for future races or independently held-out
