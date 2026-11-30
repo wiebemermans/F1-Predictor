@@ -421,6 +421,7 @@ validatieseizoenen (≤ 2021), de holdout (≥ 2022) alleen om te rapporteren.
 **Historiek van voorspellingen**
 
 - [ ] Controleren of `output/prediction_history.json` na de laatste races van 2026 genoeg bevat om te tonen (aantal races, gemiddelde scores vs. de kwalificatiebaseline); zo nodig velden toevoegen die de website nodig heeft
+- [ ] In het README-blok "Laatste voorspelling" na de race de werkelijke uitslag naast de voorspelling zetten (bv. een extra kolom "Uitslag" met de echte positie van elke voorspelde coureur, of de echte top 3 eronder); vóór de race blijft het blok zoals nu. De uitslag komt uit `output/prediction_history.json` (via `f1 readme`, zonder nieuwe bron), het blok wordt alleen herschreven als het verandert, en `tests/test_readme.py` en het raceweekend in `tests/test_pipeline.py` dekken beide toestanden af; beschrijving bijwerken in [`docs/usage.md`](docs/usage.md#readme-blokken-f1-readme)
 
 - [ ] **Documentatie bijgewerkt:** methode, kalibratie en beperkingen van de kansen; definitie, parameters en resultaten van Elo; nieuwe JSON-velden in [`docs/usage.md`](docs/usage.md) en de nieuwe tests in [`docs/testing.md`](docs/testing.md).
 
