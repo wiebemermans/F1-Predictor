@@ -177,14 +177,13 @@ kolommen als `output/backtest_baselines.csv`.
 ## Experimentenlogboek
 
 Run van 2026-11-24 op 13 seizoenen (2014 tot en met ronde 21 van 2026): 273 races, waarvan 253
-testraces per model. De baselines geven exact dezelfde scores als in de baselinebacktest
-([evaluation.md](evaluation.md)). ΔMAE is het gemiddelde verschil per race met de vorige regel
-(gepaard over dezelfde races), met de standaardfout tussen haakjes; negatief is beter.
+testraces per model. De scores van de baselines op dezelfde races staan in
+[model.md](model.md#vergelijking-met-de-baselines). ΔMAE is het gemiddelde verschil per race
+met de vorige regel (gepaard over dezelfde races), met de standaardfout tussen haakjes;
+negatief is beter.
 
 | Experiment | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | ΔMAE (SE) |
 |---|---:|---:|---:|---:|---:|---:|
-| Baseline kwalificatiepositie | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | – |
-| Baseline kampioenschapspunten | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | – |
 | `starting_position` | 3.527 | 0.635 | 56.1% | 2.024 | 7.648 | +0.010 (0.005)* |
 | + `driver_form` | 3.467 | 0.650 | 54.5% | 1.988 | 7.771 | −0.059 (0.023) |
 | + `team_form` | 3.454 | 0.653 | 54.5% | 2.028 | 7.767 | −0.014 (0.013) |
@@ -212,10 +211,10 @@ testraces per model. De baselines geven exact dezelfde scores als in de baseline
    waarschijnlijk al grotendeels.
 7. Over alles: de beste combinatie (t/m `championship`) verbetert de MAE met 0.080 posities ten
    opzichte van de kwalificatiebaseline (ongeveer 2.8 standaardfouten) en is in 51% van de races
-   beter en in 39% slechter. Het aandeel juiste winnaars daalt wel van 56.1% naar 53.8%. Een
-   waarschijnlijke verklaring is dat Ridge de fout over het hele veld minimaliseert en de
-   polesitter door vormfeatures soms terugzet. [model.md](model.md) bekijkt dit opnieuw met
-   rangschikkingsmodellen.
+   beter en in 39% slechter. Het aandeel juiste winnaars daalt wel van 56.1% (de
+   kwalificatiebaseline) naar 53.8%. Een waarschijnlijke verklaring is dat Ridge de fout over het
+   hele veld minimaliseert en de polesitter door vormfeatures soms terugzet.
+   [model.md](model.md) bekijkt dit opnieuw met rangschikkingsmodellen.
 
 De verschillen zijn klein, en dit zijn historische backtestscores, geen garantie voor
 toekomstige races. Alle groepen blijven standaard aan in de featuretabel. De featurekeuze per

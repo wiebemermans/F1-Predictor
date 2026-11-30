@@ -136,25 +136,16 @@ test-race. De data wordt atomisch weggeschreven. Om de testfolds op een kleine
 synthetische dataset te inspecteren, kan `run_backtest` rechtstreeks worden
 aangeroepen met een DataFrame en predictor factories.
 
-## Resultaten van de huidige run
+## Resultaten
 
-Op de aanwezige 13 seizoenen (2014 tot en met ronde 21 van 2026, run van
-2026-11-24) staan 273 races. Na de eerste twintig trainingsraces zijn 253 races
-gescoord voor elk van de twee baselines (506 rijen totaal); alle scorevelden
-zijn gevuld.
+De scores van beide baselines staan naast die van de modellen, op exact dezelfde races, in
+[model.md](model.md#vergelijking-met-de-baselines). `output/backtest_baselines.csv` heeft de
+scores per race en baseline; `output/model_comparison.json` en `.csv` vatten ze samen en worden
+na elke race bijgewerkt.
 
-| Baseline | MAE (lager beter) | Spearman (hoger beter) | Winnaar juist | Podiumoverlap | Top-10-overlap | Positiescore (hoger beter) |
-|---|---:|---:|---:|---:|---:|---:|
-| Kwalificatiepositie | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | 59.7 |
-| Kampioenschapspunten | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | 51.2 |
-
-De positiescore is later toegevoegd (november 2026), op dezelfde 253 races; de andere kolommen
-kwamen bij die run exact terug. Op de holdout (2022 en later) haalt de kwalificatievolgorde
-58.3; de modellen staan in [model.md](model.md#vergelijking-met-de-baselines).
-
-Dit zijn geaggregeerde historische scores, geen garantie voor toekomstige
-races of onafhankelijk gehouden testdata. Ze vormen de reproduceerbare
-referentie voor het eerste model. De implementatiedetails staan in
+Dit zijn geaggregeerde historische scores, geen garantie voor toekomstige races of
+onafhankelijk gehouden testdata. Ze vormen de reproduceerbare referentie voor de modellen. De
+implementatiedetails staan in
 [`metrics.py`](../src/f1_predictor/evaluation/metrics.py),
 [`baselines.py`](../src/f1_predictor/models/baselines.py) en
 [`backtest.py`](../src/f1_predictor/evaluation/backtest.py).
