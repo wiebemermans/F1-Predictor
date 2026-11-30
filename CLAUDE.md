@@ -58,7 +58,9 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 - `src/f1_predictor/data/` – `jolpica.py` (paged, cached, retrying client), `parse.py` (API JSON ->
   rows), `fetch.py` (per-season table, atomic parquet write; `fetch_race_entry` gets the
   qualifying entry list of one race, uncached, for `predict`; `fetch_schedule` gets a season's
-  calendar with race/qualifying start in UTC, uncached).
+  calendar with race/qualifying start in UTC, uncached), `load.py` (`load_all_results`: all
+  `results_*.parquet` as one sorted frame, the only loader) and `calendar.py` (`next_race` /
+  `race_to_predict`: calendar decision for `--next`, injectable `now`).
 - `src/f1_predictor/models/baselines.py` – `RacePredictor` protocol: `fit(train_df) -> self`,
   `predict(race_df) -> pd.Series` of unique ranks 1..n with the same index as `race_df`.
   Every future model must implement this interface. `models/linear.py` – `RidgeFeaturePredictor`
@@ -71,8 +73,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
   `models/predict.py` – `predict_race` (retrains `model.final` on all races before the target
   race, so it equals that race's backtest fold; upcoming races get their field from live
   qualifying), `write_prediction` (JSON + `latest.json`; rewrites only on a content change and
-  never replaces a pre-race prediction with a retrospective one), `next_race` /
-  `race_to_predict` (calendar decision for `--next`, injectable `now`), `saved_predictions`.
+  never replaces a pre-race prediction with a retrospective one), `saved_predictions`.
 - `src/f1_predictor/evaluation/` – `metrics.py` (`score_race`, `METRIC_COLUMNS`, the position
   score: `classified_mask`, `classified_ranks`, `position_score`), `backtest.py` (`run_backtest`,
   walk-forward over `(season, round)`; `run_feature_backtest` for cumulative feature groups),

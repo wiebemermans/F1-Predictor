@@ -13,6 +13,7 @@ import requests
 import typer
 
 from f1_predictor.config import ConfigError, ProjectConfig, load_config
+from f1_predictor.data.calendar import race_to_predict
 from f1_predictor.data.fetch import QualifyingNotAvailableError, fetch_seasons
 from f1_predictor.data.jolpica import JolpicaError
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
@@ -36,7 +37,6 @@ from f1_predictor.models.predict import (
     PredictionError,
     format_prediction,
     predict_race,
-    race_to_predict,
     write_prediction,
 )
 from f1_predictor.models.train import train_final_model
