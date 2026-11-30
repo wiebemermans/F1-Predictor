@@ -22,7 +22,7 @@ import pandas as pd
 from f1_predictor.config import ProjectConfig
 from f1_predictor.data.fetch import fetch_race_entry, fetch_schedule
 from f1_predictor.data.jolpica import JolpicaClient
-from f1_predictor.evaluation.backtest import _load_raw_results
+from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import build_features
 from f1_predictor.output import json_ready, read_json, write_atomic, write_json_if_changed
 from f1_predictor.paths import PREDICTIONS_DIR, RAW_DIR
@@ -141,7 +141,7 @@ def predict_race(
     telt alleen de historie ervóór: een retrospectieve voorspelling. Anders komen deelnemers,
     teams en kwalificatieposities live van Jolpica; vóór de kwalificatie lukt dat niet.
     """
-    history = _load_raw_results(data_dir)
+    history = load_all_results(data_dir)
     earlier = _races_before(history, season, round_number, project.backtest.min_train_races)
     is_target = (history["season"] == season) & (history["round"] == round_number)
     result_known = bool(is_target.any())

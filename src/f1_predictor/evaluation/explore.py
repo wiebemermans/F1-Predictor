@@ -6,8 +6,9 @@ from typing import TypedDict
 
 import pandas as pd
 
+from f1_predictor.data.load import load_all_results
 from f1_predictor.features.groups import retirement_mask
-from f1_predictor.paths import OUTPUT_DIR, RAW_DIR, ROOT
+from f1_predictor.paths import OUTPUT_DIR, ROOT
 
 log = logging.getLogger(__name__)
 
@@ -31,18 +32,6 @@ class QualitySummary(TypedDict):
     max_finish_position: int
     numeric_ranges: dict[str, tuple[float, float]]
     invalid_domain_values: dict[str, int]
-
-
-def load_all_results(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Laad alle seizoensbestanden in één DataFrame."""
-    files = sorted(raw_dir.glob("results_*.parquet"))
-    if not files:
-        raise FileNotFoundError(f"Geen parquet-bestanden gevonden in {raw_dir}")
-
-    frames = [pd.read_parquet(path) for path in files]
-    df = pd.concat(frames, ignore_index=True)
-    df = df.sort_values(["season", "round", "finish_position"]).reset_index(drop=True)
-    return df
 
 
 def _start_position(df: pd.DataFrame) -> pd.Series:
