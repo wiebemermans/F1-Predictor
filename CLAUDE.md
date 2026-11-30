@@ -6,7 +6,8 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
 
 ## Required reading
 
-- Working rules for LLMs (Dutch, binding): @.github/agent-instructions.md
+- Working rules for LLMs (Dutch, binding; language, branches, commits, co-author lines):
+  @.github/agent-instructions.md
 - Phased plan with checkboxes (Dutch): `F1-voorspelmodel-stappenplan.md`. Check which phase is
   active before starting work, and tick boxes / update the phase's docs when a task is done.
 - Project layout and quality checks: `docs/development.md` (imported under Layout).
@@ -21,11 +22,6 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
   tests: `docs/testing.md`.
 - GitHub Actions automation (schedule, `predict --next` decisions, bot commits to `main`,
   caching, troubleshooting): `docs/automation.md`.
-
-## Language
-
-Docs, docstrings, comments, error messages, and log messages are written in **Dutch**. Keep that
-convention in new code and docs. Identifiers are English.
 
 ## Commands (run with `uv`, from the repo root; shell is PowerShell on Windows)
 
@@ -103,10 +99,5 @@ Rules for agents that are easy to miss in it:
 
 ## Git
 
-- Feature branches named `feat/...`, `docs/...`, `chore/...`, `fix/...`; merge via PR into `main`.
-  Never push to `main` unless explicitly asked. Remote: `origin`
-  (github.com/wiebemermans/F1-Predictor). The automation bot pushing `output/` (and the README
-  block) to `main` is the user's explicit choice (see `docs/automation.md`); this rule is for agents. Pull before
-  working on `output/` or `README.md` locally: the bot commits there on race weekends.
-- The agent instructions mention a Copilot co-author line; that applies to Copilot's commits.
-  Commits made by Claude use Claude's own co-author line.
+- Remote: `origin` (github.com/wiebemermans/F1-Predictor). Branches, commits, co-author lines and
+  pushing are covered by the agent instructions above.

@@ -7,6 +7,10 @@
 - Als requirements onduidelijk zijn of een wijziging de architectuur of het zichtbare gedrag wezenlijk beïnvloedt, vraag eerst om verduidelijking. Benoem aannames als je veilig met redelijke defaults kunt doorgaan.
 - Houd namen en functies duidelijk en doelgericht. Voeg alleen commentaar toe voor niet-vanzelfsprekende keuzes; werk verouderde documentatie bij wanneer gedrag verandert.
 
+## Taal
+
+- Documentatie, docstrings, commentaar, foutmeldingen en logberichten zijn Nederlands. Identifiers (functies, variabelen, kolommen, bestandsnamen) en testnamen zijn Engels.
+
 ## Python, tests en fouten
 
 - Respecteer de Python-versie en tooling in `pyproject.toml`; voer tests en Ruff uit met `uv run`.
@@ -24,7 +28,11 @@
 ## Git-branches en commits
 
 - Controleer vóór wijzigingen, commits of pushes de huidige branch, remote en werkboomstatus; behoud bestaande wijzigingen van de gebruiker.
-- Controleer of de actieve branch past bij de volledige scope. Gebruik voor nieuw werk een beschrijvende branchnaam, bijvoorbeeld `feat/phase5-backtest` of `docs/phase5-documentation`; commit niet automatisch op een bestaande branch met een niet-passende naam.
+- Controleer of de actieve branch past bij de volledige scope. Werk op een feature-branch met een van de voorvoegsels `feat/`, `docs/`, `chore/` of `fix/` en een beschrijvende naam, bijvoorbeeld `feat/position-score` of `docs/automation`, en merge via een pull request in `main`; commit niet automatisch op een bestaande branch met een niet-passende naam.
 - Hernoem of verlaat nooit stilzwijgend een bestaande branch. Als wisselen wijzigingen kan verplaatsen of overschrijven, stop en vraag om bevestiging.
 - Commit alleen bestanden die bij de afgesproken wijziging horen, met een beknopte, beschrijvende boodschap. Push alleen naar de geverifieerde remote en branch; push niet naar `main` tenzij de gebruiker dat expliciet vraagt.
-- Voeg bij commits de afgesproken Copilot-co-auteursvermelding toe. Commit nooit secrets, credentials, caches of gegenereerde bestanden tenzij het project die output bewust versiebeheert.
+- Zet onder elke commit de co-auteursregel van de tool die de wijziging maakte, letterlijk:
+  - Copilot: `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+  - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`; de modelnaam achter `Claude` (bijvoorbeeld `Claude Sonnet 5.5`) is optioneel
+- Commit nooit secrets, credentials, caches of gegenereerde bestanden tenzij het project die output bewust versiebeheert (zoals `output/`).
+- De automatiseringsbot (`github-actions[bot]`) pusht `output/` en de twee automatische blokken in `README.md` rechtstreeks naar `main`. Dat is een bewuste keuze van de gebruiker en geldt niet voor agents. Doe eerst `git pull` voordat je lokaal aan `output/` of `README.md` werkt: de bot commit daar op raceweekenden.
