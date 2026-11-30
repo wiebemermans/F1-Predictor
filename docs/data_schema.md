@@ -36,8 +36,8 @@ featuretabel staat in `data/processed/features.parquet` (`uv run f1 features`).
 
 Jolpica geeft elk request terug als een blok `MRData` met `limit`, `offset` en `total`, en
 daarbinnen `RaceTable.Races`: één blok per race met `season`, `round`, `raceName`, `Circuit`,
-`date` en `time`, plus de rijen in `Results`, `QualifyingResults` of `SprintResults`, naar
-gelang het pad. Een resultaatrij heeft onder meer `position`, `positionText`, `points`, `grid`,
+`date` en `time`, plus de rijen in `Results`, `QualifyingResults` of `SprintResults`,
+naargelang het pad. Een resultaatrij heeft onder meer `position`, `positionText`, `points`, `grid`,
 `laps`, `status`, `Driver` en `Constructor`. Een kwalificatierij heeft `position`, `Driver`,
 `Constructor` en de tijden `Q1`, `Q2` en `Q3`.
 

@@ -10,7 +10,7 @@ een pauze; HTTP 429- en 5xx-responses krijgen maximaal vijf pogingen. De cache
 verloopt standaard na één uur.
 
 De paginering telt rijen, geen races: `limit=100` geeft 100 resultaatrijen, bij 20 coureurs dus
-5 races (zonder `limit` levert de API er 30). Een seizoen met 440 rijen kost daarom vijf
+5 races (zonder `limit` levert de API 30 rijen). Een seizoen met 440 rijen kost daarom vijf
 pagina's, en een race kan over twee pagina's gesplitst zijn. De client geeft de race-blokken per
 pagina terug en het parsen leest per blok, zodat er geen rijen verloren gaan. Hoe een respons
 eruitziet staat in [data_schema.md](./data_schema.md#van-api-respons-naar-tabel).
