@@ -36,16 +36,16 @@ uv run ruff check .              # lint
 uv run ruff format --check .     # format check (CI runs all three)
 uv run f1 fetch                           # data -> data/raw/results_{season}.parquet (config: data)
 uv run f1 features                        # feature table -> data/processed/features.parquet
-uv run f1 backtest --suite baselines      # phase 5 -> output/backtest_baselines.csv
-uv run f1 backtest --suite features       # phase 6 -> output/backtest_features.csv
-uv run f1 tune                            # phase 7 grid on validation seasons -> output/model_tuning.csv (~45 min)
+uv run f1 backtest --suite baselines      # baselines -> output/backtest_baselines.csv
+uv run f1 backtest --suite features       # feature groups -> output/backtest_features.csv
+uv run f1 tune                            # grid on validation seasons -> output/model_tuning.csv (~45 min)
 uv run f1 backtest                        # baselines + model.tuned -> backtest_models.csv, model_comparison.csv/.json
 uv run f1 train                           # model.final -> output/models/ + output/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
 uv run f1 predict --next                  # next race from the calendar; exit 0 with "niets te voorspellen" before qualifying
 uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
 uv run f1 readme                          # top 3 of the latest pre-race prediction + position score -> two blocks in README.md
-uv run python -m f1_predictor.evaluation.explore   # phase 4 report -> output/ + docs/exploration.md
+uv run python -m f1_predictor.evaluation.explore   # exploration report -> output/ + docs/exploration.md
 ```
 
 Every `f1` command reads `config/config.yaml` (`--config PATH` for another file). Library functions
@@ -64,7 +64,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 - `src/f1_predictor/models/baselines.py` – `RacePredictor` protocol: `fit(train_df) -> self`,
   `predict(race_df) -> pd.Series` of unique ranks 1..n with the same index as `race_df`.
   Every future model must implement this interface. `models/linear.py` – `RidgeFeaturePredictor`
-  (phase 6 measuring tool, phase 7 linear model). `models/boosting.py` – `XGBRegressorPredictor`,
+  (measuring tool for feature groups, also the linear model). `models/boosting.py` – `XGBRegressorPredictor`,
   `XGBRankerPredictor` (`rank:pairwise`, one group per race), `XGBNDCGRankerPredictor`
   (`rank:ndcg`), `DEFAULT_XGB_PARAMS`.
   `models/common.py` – shared feature-input checks. `models/train.py` – `ModelSpec`
@@ -81,14 +81,14 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
   on validation seasons only, `run_model_backtest`, `write_comparison_json`), `history.py`
   (`f1 evaluate`: scores stored pre-race predictions against results on the drivers in both
   lists, vs. the qualifying baseline; `format_history`, `format_race` for the terminal,
-  `average_position_score`), `explore.py` (phase 4 analysis + report).
+  `average_position_score`), `explore.py` (data exploration + report).
 - `src/f1_predictor/features/` – `groups.py` (one function per feature group, plus the shared
   `retirement_mask`), `build.py` (`FeatureConfig`, `build_features`, `feature_columns`,
   `write_feature_table`). Models read only `feature_columns(config)`; the leakage tests in
   `tests/test_features.py` run with all groups enabled, so new groups are covered.
 - `src/f1_predictor/config.py` – `load_config` -> `ProjectConfig` (data, features as
   `FeatureConfig`, model with `tuned` per family and `final`, backtest); unknown keys are
-  rejected. `config/config.yaml` holds the phase 7 choice. `cli.py` – Typer commands.
+  rejected. `config/config.yaml` holds the chosen models. `cli.py` – Typer commands.
 - `src/f1_predictor/runinfo.py` (git commit/dirty, versions, config for the `run` block) and
   `output.py` (atomic writes, `write_json` with NaN -> null, `write_json_if_changed` which
   ignores `generated_at` and `run` so scheduled runs without new data commit nothing). Bump
@@ -147,7 +147,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 - Feature branches named `feat/...`, `docs/...`, `chore/...`, `fix/...`; merge via PR into `main`.
   Never push to `main` unless explicitly asked. Remote: `origin`
   (github.com/wiebemermans/F1-Predictor). The automation bot pushing `output/` (and the README
-  block) to `main` is the user's explicit choice (phase 10); this rule is for agents. Pull before
+  block) to `main` is the user's explicit choice (see `docs/automation.md`); this rule is for agents. Pull before
   working on `output/` or `README.md` locally: the bot commits there on race weekends.
 - The agent instructions mention a Copilot co-author line; that applies to Copilot's commits.
   Commits made by Claude use Claude's own co-author line.

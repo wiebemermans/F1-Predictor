@@ -44,13 +44,13 @@ Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM
 - [Ontwikkelomgeving en kwaliteitscontroles](docs/development.md)
 - [Datapipeline en data ophalen](docs/data_pipeline.md)
 - [Dataschema en leakagegrenzen](docs/data_schema.md)
-- [Fase 4: data-exploratie](docs/exploration.md)
-- [Fase 5: baselines en backtestmethode](docs/evaluation.md)
-- [Fase 6: features, leakage-tests en experimentenlogboek](docs/features.md)
-- [Fase 7: model, tuning en vergelijking met de baselines](docs/model.md)
+- [Data verkennen](docs/exploration.md)
+- [Baselines, metrics en backtestmethode](docs/evaluation.md)
+- [Features, leakage-tests en experimentenlogboek](docs/features.md)
+- [Model, tuning en vergelijking met de baselines](docs/model.md)
 - [Gebruik: configuratie, CLI-commando's en JSON-uitvoer](docs/usage.md)
-- [Fase 9: tests, coverage, integratietest en CI](docs/testing.md)
-- [Fase 10: automatisering met GitHub Actions](docs/automation.md)
+- [Tests, coverage, integratietest en CI](docs/testing.md)
+- [Automatisering met GitHub Actions](docs/automation.md)
 - [Volledig stappenplan](F1-voorspelmodel-stappenplan.md)
 
 ## Snel starten
@@ -80,12 +80,12 @@ naast de uitslag (`f1 evaluate`) en komt de positiescore in deze README. Zie
 ## Backtests en model
 
 ```powershell
-uv run f1 backtest --suite baselines   # fase 5: kwalificatie- en kampioenschapsbaseline
-uv run f1 features                     # fase 6: featuretabel -> data/processed/features.parquet
-uv run f1 backtest --suite features    # fase 6: featuregroepen één voor één
-uv run f1 tune                         # fase 7: hyperparameters op 2015-2021 (~45 min)
-uv run f1 backtest                     # fase 7: gekozen modellen tegen de baselines
-uv run f1 train                        # fase 7: eindmodel opslaan en interpreteren
+uv run f1 backtest --suite baselines   # kwalificatie- en kampioenschapsbaseline
+uv run f1 features                     # featuretabel -> data/processed/features.parquet
+uv run f1 backtest --suite features    # featuregroepen één voor één
+uv run f1 tune                         # hyperparameters op 2015-2021 (~45 min)
+uv run f1 backtest                     # gekozen modellen tegen de baselines
+uv run f1 train                        # eindmodel opslaan en interpreteren
 ```
 
 De backtest is walk-forward: elke race wordt voorspeld met alleen eerdere races als training,

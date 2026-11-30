@@ -122,8 +122,8 @@ def backtest(
     suite: Annotated[
         Suite,
         typer.Option(
-            help="models: baselines en de gekozen modellen; features: de featuregroepen "
-            "(fase 6); baselines: alleen de baselines (fase 5)"
+            help="models: baselines en de gekozen modellen; features: de featuregroepen; "
+            "baselines: alleen de baselines"
         ),
     ] = Suite.models,
 ) -> None:

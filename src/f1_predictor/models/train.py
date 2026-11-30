@@ -37,8 +37,8 @@ MODEL_FAMILIES: dict[str, Callable[..., RacePredictor]] = {
     "xgb_ranker_ndcg": XGBNDCGRankerPredictor,
 }
 
-# Featuresets die in de tuning worden vergeleken: alle groepen, of de groepen die in fase 6
-# de Ridge-backtest verbeterden.
+# Featuresets die in de tuning worden vergeleken: alle groepen, of de groepen die in de
+# feature-backtest de Ridge-backtest verbeterden (zie docs/features.md).
 FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "all": tuple(FEATURE_GROUPS),
     "upto_championship": ("starting_position", "driver_form", "team_form", "championship"),

@@ -1,4 +1,4 @@
-# Fase 5: Baselines en walk-forward-backtest
+# Baselines en walk-forward-backtest
 
 ## Voorspelmoment en input
 

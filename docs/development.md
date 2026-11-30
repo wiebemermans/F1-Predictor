@@ -45,7 +45,7 @@ De importnaam is `f1_predictor`; de installeerbare CLI heet `f1`.
   configuratie) en het atomisch wegschrijven van CSV- en JSON-uitvoer.
 - `output/`: reproduceerbare rapporten, backtestresultaten en voorspellingen
   (`output/predictions/`); `output/models/` (getrainde modellen) staat niet in git.
-- `docs/`: dataschema, methode en faseverslagen.
+- `docs/`: de documentatie per onderwerp (data, features, model, gebruik, tests, automatisering).
 
 ## Kwaliteitscontroles
 

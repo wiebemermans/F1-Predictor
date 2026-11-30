@@ -38,7 +38,7 @@ def _write(tmp_path, raw) -> str:
 # --- Inlezen en defaults ---
 
 
-def test_committed_config_loads_with_phase7_choices():
+def test_committed_config_loads_with_tuned_choices():
     config = load_config()
 
     assert config.final_spec.name == "xgb_ranker_d2_n50_all"

@@ -49,8 +49,8 @@ De featuregroepen staan in [features.md](features.md), de modelfamilies en de tu
 [model.md](model.md). `subsample` is verboden omdat rijsampling in XGBoost afhangt van het
 aantal threads: dezelfde configuratie zou per machine een ander model geven.
 
-De vastgelegde keuze in `model` volgt uit de selectieregels van fase 7, toegepast op
-`output/model_tuning.csv`. De test `test_configured_models_follow_from_the_selection_rules`
+De vastgelegde keuze in `model` volgt uit de selectieregels in [model.md](model.md), toegepast
+op `output/model_tuning.csv`. De test `test_configured_models_follow_from_the_selection_rules`
 bewaakt dat. Kies je bewust een ander model, pas dan ook die test aan en leg de reden vast in
 [model.md](model.md). Na een wijziging in `features` is de tuning niet meer vergelijkbaar;
 voer dan `f1 tune` opnieuw uit.
@@ -80,8 +80,8 @@ Voorbeelden:
 ```powershell
 uv run f1 fetch --start 2020 --end 2021   # alleen 2020 en 2021
 uv run f1 fetch --force                    # ook afgesloten seizoenen opnieuw ophalen
-uv run f1 backtest --suite baselines       # fase 5: output/backtest_baselines.csv
-uv run f1 backtest --suite features        # fase 6: output/backtest_features.csv
+uv run f1 backtest --suite baselines       # alleen de baselines: output/backtest_baselines.csv
+uv run f1 backtest --suite features        # de featuregroepen: output/backtest_features.csv
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # de volgende race, als de kwalificatie verwerkt is
 uv run f1 evaluate                         # voorspellingen vooraf tegen de uitslag

@@ -1,4 +1,4 @@
-# Fase 10: Automatisering met GitHub Actions
+# Automatisering met GitHub Actions
 
 Twee geplande workflows laten het project zichzelf draaien. Na elke kwalificatie voorspelt
 `predict.yml` de race en zet de voorspelde top 3 bovenaan de README. Na het raceweekend haalt

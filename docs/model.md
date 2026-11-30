@@ -1,4 +1,4 @@
-# Fase 7: Het model
+# Het model
 
 Deze pagina beschrijft de modellen die de raceuitslag voorspellen na de kwalificatie en vóór de
 race: welke varianten er zijn, hoe hyperparameters en het eindmodel gekozen zijn, hoe ze scoren
@@ -52,11 +52,12 @@ Run van 2026-11-24 op data van 2014 tot en met ronde 21 van 2026: 273 races, waa
 - **Pairwise of ndcg.** `rank:pairwise` weegt elk verkeerd geordend paar even zwaar, ook achteraan
   het veld. `rank:ndcg` weegt paren naar hun effect op NDCG met een exponentiële gain
   (2^label − 1): de winnaar telt ongeveer twee keer zo zwaar als P2, en de achterhoede
-  nauwelijks. Die variant is toegevoegd om het winnaarsprobleem uit fase 6 te onderzoeken.
+  nauwelijks. Die variant is toegevoegd om het winnaarsprobleem uit het [experimentenlogboek](features.md#experimentenlogboek) te
+  onderzoeken.
 - **Labels.** De officiële klassering wordt ook voor uitvallers gebruikt, net als in de metrics.
 - **Featuresets.** `all` gebruikt alle 17 features. `upto_championship` gebruikt de 13 features
-  uit de groepen die in fase 6 de Ridge-backtest verbeterden (`starting_position`, `driver_form`,
-  `team_form`, `championship`).
+  uit de groepen die in het [experimentenlogboek](features.md#experimentenlogboek) de Ridge-backtest verbeterden
+  (`starting_position`, `driver_form`, `team_form`, `championship`).
 
 Een model wordt beschreven door een `ModelSpec` (familie, featureset en parameters) in
 [train.py](../src/f1_predictor/models/train.py). Die levert in elke fold een verse voorspeller.
@@ -80,8 +81,9 @@ dezelfde uitkomst; dat is voor alle drie de XGBoost-doelen nagemeten.
 
 ## Tuning- en evaluatieprotocol
 
-Alle scores komen uit dezelfde walk-forward-backtest als in fase 5 en 6: elke testrace wordt
-voorspeld door een model dat op alle eerdere races is getraind, met `min_train_races = 20`.
+Alle scores komen uit dezelfde walk-forward-backtest als bij de baselines en de features: elke
+testrace wordt voorspeld door een model dat op alle eerdere races is getraind, met
+`min_train_races = 20`.
 
 - **Validatie:** de testraces van 2015 (ronde 2) tot en met 2021, 140 races. Hierop worden
   hyperparameters, featureset en eindmodel gekozen (`run_model_tuning`). De backtest krijgt
@@ -180,8 +182,9 @@ past de regels toe op `output/model_tuning.csv` en controleert dat de configurat
 ## Vergelijking met de baselines
 
 Alle modellen en baselines komen uit één `run_model_backtest`-aanroep, dus op exact dezelfde
-races; de baselinescores zijn identiek aan fase 5. ΔMAE is het gemiddelde verschil per race met
-de kwalificatiebaseline (gepaard), met de standaardfout tussen haakjes; negatief is beter.
+races; de baselinescores zijn identiek aan die van de baselinebacktest
+([evaluation.md](evaluation.md)). ΔMAE is het gemiddelde verschil per race met de
+kwalificatiebaseline (gepaard), met de standaardfout tussen haakjes; negatief is beter.
 "Beter/slechter" is het aandeel races met een lagere of hogere MAE dan de kwalificatiebaseline.
 De positiescore (0–100, hoger is beter) telt alleen geklasseerde coureurs; zie
 [evaluation.md](evaluation.md#positiescore). Die kolom is later toegevoegd (november
@@ -211,7 +214,7 @@ Gepaard ten opzichte van Ridge op de holdout:
 | pairwise ranker | +0.046 (0.028) |
 | ndcg-ranker | +0.122 (0.033) |
 
-**Alle 253 testraces (2015–2026), vergelijkbaar met fase 5 en 6**
+**Alle 253 testraces (2015–2026), vergelijkbaar met de baseline- en featurebacktests**
 
 | Model | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | Positiescore | ΔMAE (SE) | Beter/slechter |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -324,8 +327,8 @@ Dit zijn historische backtestscores, geen garantie voor toekomstige races.
   bomen van diepte 2) niet gekozen, maar is daarmee niet bewezen nutteloos.
 
 **Wat het zegt.** Het model is vooral de startvolgorde, gecorrigeerd voor recente team- en
-coureursvorm in punten. Dat sluit aan bij fase 6: `driver_form`, `team_form` en `championship`
-voegden iets toe. `circuit_history` en `teammate` worden nauwelijks gebruikt
+coureursvorm in punten. Dat sluit aan bij het [experimentenlogboek](features.md#experimentenlogboek): `driver_form`, `team_form` en
+`championship` voegden iets toe. `circuit_history` en `teammate` worden nauwelijks gebruikt
 (`circuit_delta_shrunk` en `teammate_quali_gap` elk 0.2%).
 
 ## Eindmodel en opslag
@@ -366,13 +369,13 @@ uv run f1 train      # seconden
 | Bestand | Inhoud |
 |---|---|
 | `output/model_tuning.csv` | samenvatting per configuratie op de validatieraces, met familie, featureset en parameters |
-| `output/backtest_models.csv` | scores per race voor de baselines en de vier gekozen modellen, zelfde kolommen als de fase 5/6-CSV's |
+| `output/backtest_models.csv` | scores per race voor de baselines en de vier gekozen modellen, zelfde kolommen als de andere backtest-CSV's |
 | `output/model_comparison.csv` | samenvatting per periode (`validation`, `holdout`, `all`) |
 | `output/model_comparison.json` | dezelfde samenvatting als JSON voor een website ([usage.md](usage.md)) |
 | `output/model_feature_importance.csv` | featurebelang van het eindmodel |
 
 De uitkomsten zijn deterministisch: twee runs van `run_model_backtest` gaven byte-identieke CSV's.
-In fase 8 gaf `f1 backtest` (met de keuze uit `config.yaml` in plaats van constanten in de code)
+Na de overstap op `config.yaml` (in plaats van constanten in de code) gaf `f1 backtest`
 opnieuw byte-identieke CSV's voor alle drie de suites.
 Controles die bij de run van 2026-11-24 zijn uitgevoerd:
 
@@ -387,11 +390,11 @@ functie in het pakket opgenomen.
 ## Beperkingen
 
 - **De holdout is niet volledig onaangeroerd.**
-  - De featuregroepen zijn in fase 6 op alle races beoordeeld, inclusief 2022 en later. De
-    featureset `upto_championship` (die Ridge gebruikt) komt uit die analyse, wat Ridge op de
-    holdout iets kan bevoordelen.
-  - De ndcg-ranker is toegevoegd nadat het winnaarsprobleem op alle races (fase 6) en op de
-    holdout was gezien.
+  - De featuregroepen zijn in het experimentenlogboek op alle races beoordeeld, inclusief 2022
+    en later. De featureset `upto_championship` (die Ridge gebruikt) komt uit die analyse, wat
+    Ridge op de holdout iets kan bevoordelen.
+  - De ndcg-ranker is toegevoegd nadat het winnaarsprobleem op alle races (experimentenlogboek)
+    en op de holdout was gezien.
 - **Er is meerdere keren gezocht.** Het rooster is na de eerste run uitgebreid, en de
   ndcg-familie kwam er later bij. Dat gebeurde alleen op validatieraces, maar meer zoeken maakt de
   validatiescores van de gekozen modellen optimistischer.
@@ -416,9 +419,9 @@ functie in het pakket opgenomen.
   worden afgesteld.
 - **Recente races zwaarder wegen** (sample weights met een halfwaardetijd), vanwege
   reglementswissels.
-- **Terug naar fase 6 voor sterkere features:** kwalificatietijden (gat tot pole) en team-ID's
-  koppelen bij naamswijzigingen.
-- **Fase 10 (gedaan):** de volgende race wordt automatisch bepaald en na elke kwalificatie
-  voorspeld; na de race zet `f1 evaluate` de voorspelling naast de uitslag
-  ([automation.md](automation.md)). De cijfers in dit document zijn een momentopname bij het
-  afronden van fase 7; `output/` loopt sindsdien met elke race mee.
+- **Sterkere features:** kwalificatietijden (gat tot pole) en team-ID's koppelen bij
+  naamswijzigingen.
+- **Automatisering (gedaan):** de volgende race wordt automatisch bepaald en na elke
+  kwalificatie voorspeld; na de race zet `f1 evaluate` de voorspelling naast de uitslag
+  ([automation.md](automation.md)). De cijfers in dit document zijn een momentopname van de run
+  van 2026-11-24; `output/` loopt sindsdien met elke race mee.

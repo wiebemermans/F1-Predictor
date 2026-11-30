@@ -1,4 +1,4 @@
-"""Fase 7: hyperparameters kiezen op validatieraces en modellen vergelijken op de holdout.
+"""Hyperparameters kiezen op validatieraces en modellen vergelijken op de holdout.
 
 De validatieperiode zijn de testraces tot en met `VALIDATION_LAST_SEASON`; daarop worden
 hyperparameters, featureset en het eindmodel gekozen. De holdout (vanaf `HOLDOUT_FIRST_SEASON`)

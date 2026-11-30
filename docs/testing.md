@@ -1,4 +1,4 @@
-# Fase 9: Tests
+# Tests
 
 De testsuite bewaakt drie dingen: dat elke stap van de pipeline doet wat de documentatie
 belooft, dat er geen informatie van na het voorspelmoment in een voorspelling lekt, en dat
@@ -30,11 +30,11 @@ Coverage wordt gemeten met `pytest-cov`. De instellingen staan in `pyproject.tom
   bestanden over;
 - onder **90%** faalt de run (`fail_under`), lokaal met `--cov` en in CI.
 
-Bij het afronden van fase 9 was de dekking 96,8%, na fase 10 97,0% en na de positiescore 97,3%. Wat overblijft zijn vooral verdedigende
-invoercontroles en het hoofdscript van het fase 4-rapport (`explore.py`). Een test die zo'n
-regel alleen uitvoert zonder gedrag te controleren voegt weinig toe, dus 100% is geen doel. De
-ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder tests
-(bijvoorbeeld uit fase 10 en 11).
+De dekking was 96,8% bij de eerste versie van de suite, 97,0% na de automatisering en 97,3% na de
+positiescore. Wat overblijft zijn vooral verdedigende invoercontroles en het hoofdscript van het
+verkenningsrapport (`explore.py`). Een test die zo'n regel alleen uitvoert zonder gedrag te
+controleren voegt weinig toe, dus 100% is geen doel. De ondergrens van 90% laat ruimte voor zulke
+regels, maar vangt nieuwe code zonder tests.
 
 ## Overzicht van de testbestanden
 
@@ -42,7 +42,7 @@ ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder 
 |---|---|
 | `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen), de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache) en het laden van de seizoensbestanden (`load_all_results`: volgorde, een lege map). |
 | `test_calendar.py` | De volgende race volgens de kalender (`next_race` en `race_to_predict` met een vaste klok: vóór, tijdens en na de kwalificatie, op de starttijd, na de laatste race). |
-| `test_explore.py` | Het fase 4-rapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
+| `test_explore.py` | Het verkenningsrapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
 | `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer). De positiescore: 100 bij perfect, gemiddeld 0 over alle volgordes van vier coureurs, randgevallen k = 0, 1 en 2, een uitgevallen voorspelde winnaar telt niet, geklasseerde late uitvallers wel, diskwalificaties (ook met een getal als `position_text`) niet, ontbrekende `position_text`, elke metric aanwezig. Verder baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
 | `test_features.py` | Elke featuregroep, `FeatureConfig`, de leakage-tests, de featuretabel, `f1 features` en de featurebacktest. |
 | `test_models.py` | Het contract van elke `RacePredictor` (zie [Leakage bewaken](#leakage-bewaken)), de XGBoost-modellen (signaal volgen, determinisme, groepen per race, ontbrekende waarden, parameters) en featurebelang. |
