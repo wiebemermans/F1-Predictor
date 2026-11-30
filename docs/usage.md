@@ -103,9 +103,9 @@ uv run python -m f1_predictor.evaluation.explore   # data exploration: CSVs and 
 3. The final model (`model.final`) is retrained on all races before this race. That takes a few
    seconds and gives exactly the same prediction as this race in the backtest. A separately saved
    model is not needed for that.
-4. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy of
-   the chronologically latest predicted race (a test on an old race therefore does not replace the
-   prediction for the upcoming race).
+4. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy
+   of the chronologically latest predicted race (a test on an old race therefore does not replace
+   the prediction for the upcoming race).
 5. The file is only rewritten if the prediction changes in substance (`generated_at` and `run` do
    not count). An existing pre-race prediction (`result_known: false`) is never replaced by a
    retrospective one: only the first is a real pre-race prediction, and `f1 evaluate` scores exactly
@@ -216,7 +216,8 @@ For both blocks:
 
 All files are written atomically: first to a temporary file, then renamed. JSON files are only
 rewritten when their content changes; the timestamp and the `run` block do not count for that. A run
-without new data therefore changes nothing in git ([automation.md](automation.md#when-a-commit-happens)).
+without new data therefore changes nothing in git
+([automation.md](automation.md#when-a-commit-happens)).
 
 ## JSON format (contract for a website)
 
@@ -350,8 +351,8 @@ shows the actual positions; anyone who calculates `mae_positions` from those may
 The qualifying order uses the `quali_position` from the prediction, exactly the information at the
 prediction moment. For `mae_positions` and the other metrics, retirements keep their official finish
 position, as in the backtest. `position_score` only counts the classified drivers, renumbered within
-that group; those are the `classified_*` fields. Without scored races, the file still exists, with an
-empty `summary` and `races`.
+that group; those are the `classified_*` fields. Without scored races, the file still exists, with
+an empty `summary` and `races`.
 
 The history stayed `schema_version` 1: `position_score`, `not_classified`, `status` and the
 `classified_*` fields were added, nothing was renamed. A history that was written before the

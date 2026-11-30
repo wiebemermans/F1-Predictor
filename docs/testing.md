@@ -33,7 +33,7 @@ Coverage is measured with `pytest-cov`. The settings are in `pyproject.toml` und
 Coverage was 96.8% in the first version of the suite, 97.0% after the automation and 97.3% after
 the position score. What remains are mostly defensive input checks and the main script of the
 exploration report (`explore.py`). A test that only executes such a line without checking
-behaviour adds little, so 100% is not the goal. The 90% floor leaves room for such lines, but
+behavior adds little, so 100% is not the goal. The 90% floor leaves room for such lines, but
 still catches new code without tests.
 
 ## Overview of the test files
@@ -194,8 +194,8 @@ on the number of threads.
   written.
 - **Write only in `tmp_path`.** Pass explicit paths to library functions. A CLI test replaces the
   called function or passes it temporary paths (see `test_pipeline.py`).
-- **New behaviour, new test; bug fix, first a failing test.** A new model in `MODEL_FAMILIES` and a
+- **New behavior, new test; bug fix, first a failing test.** A new model in `MODEL_FAMILIES` and a
   new feature group fall under the contract and the leakage tests automatically. A new command that
   writes belongs in the integration test.
-- Test names, comments and messages are in English and describe the expected behaviour, as in the
+- Test names, comments and messages are in English and describe the expected behavior, as in the
   rest of the project.

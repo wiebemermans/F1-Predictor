@@ -91,7 +91,7 @@ def _sample_data() -> pd.DataFrame:
     return _data(*races)
 
 
-# --- Basis en config ---
+# --- Basics and config ---
 
 
 def test_retirement_mask_handles_old_and_new_status_vocabularies():
@@ -358,7 +358,7 @@ def test_future_races_do_not_change_features(race_number):
     pd.testing.assert_frame_equal(full.loc[keep], truncated)
 
 
-# --- Wegschrijven ---
+# --- Writing ---
 
 
 def test_write_feature_table_writes_parquet(tmp_path):
@@ -400,7 +400,7 @@ def test_cli_features_reports_missing_raw_data(monkeypatch, caplog):
     assert "f1 fetch" in caplog.text
 
 
-# --- Meetinstrument: feature-backtest ---
+# --- Measuring instrument: feature backtest ---
 
 
 def test_feature_experiments_add_groups_cumulatively():

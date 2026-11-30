@@ -89,7 +89,7 @@ def _results(model: str, maes: list[float], winners: list[int]) -> pd.DataFrame:
     )
 
 
-# --- Samenvatting ---
+# --- Summary ---
 
 
 def test_summarize_backtest_reports_paired_difference_with_reference():
@@ -108,7 +108,7 @@ def test_summarize_backtest_reports_paired_difference_with_reference():
     assert model["races"] == 2
     assert model["mae_positions"] == pytest.approx(2.25)
     assert model["winner_hit"] == pytest.approx(1.0)
-    # Verschillen per race: -1.0 en +0.5.
+    # Differences per race: -1.0 and +0.5.
     assert model["delta_mae"] == pytest.approx(-0.25)
     assert model["delta_mae_se"] == pytest.approx(np.std([-1.0, 0.5], ddof=1) / np.sqrt(2))
     assert model["better_share"] == pytest.approx(0.5)

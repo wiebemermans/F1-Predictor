@@ -425,18 +425,18 @@ def weekend(tmp_path_factory) -> WeekendRun:
             run(f"{label}: readme", ["readme"])
 
         run("fetch", ["fetch"])
-        scheduled("friday", "2024-03-15T21:17:00+00:00")
+        scheduled("Friday", "2024-03-15T21:17:00+00:00")
         # Qualifying has started, but Jolpica has not processed the result yet.
         qualifying = data.pop("2024/2/qualifying")
         scheduled("during qualifying", "2024-03-16T15:17:00+00:00")
         data["2024/2/qualifying"] = qualifying
         scheduled("after qualifying", "2024-03-16T18:17:00+00:00")
-        scheduled("later on saturday", "2024-03-16T21:17:00+00:00")
+        scheduled("later on Saturday", "2024-03-16T21:17:00+00:00")
         # The race has been run and Jolpica has processed the result. 2024 is a closed
         # season for `fetch` (before this year), so only `--force` fetches it again.
         data["2024/results"].append(data["_result_2024_2"])
         run("fetch after the race", ["fetch", "--force"])
-        scheduled("sunday evening", "2024-03-17T18:17:00+00:00")
+        scheduled("Sunday evening", "2024-03-17T18:17:00+00:00")
         run("retrospective", ["predict", "--season", "2024", "--round", "2"])
         run("retrospective: readme", ["readme"])
         run("backtest baselines", ["backtest", "--suite", "baselines"])
@@ -463,9 +463,9 @@ def test_weekend_leaves_repository_data_and_output_untouched(weekend):
 
 def test_predict_next_waits_for_qualifying_and_writes_once(weekend):
     # Before qualifying and as long as Jolpica has no result for it: nothing to predict.
-    assert weekend.predictions["friday"] == {}
+    assert weekend.predictions["Friday"] == {}
     assert weekend.predictions["during qualifying"] == {}
-    assert weekend.stdout["friday"] == ""
+    assert weekend.stdout["Friday"] == ""
     assert weekend.stdout["during qualifying"] == ""
     assert "2024" in weekend.client.paths  # the calendar
 
@@ -475,13 +475,13 @@ def test_predict_next_waits_for_qualifying_and_writes_once(weekend):
     assert saved["result_known"] is False
     assert saved["model"]["training"]["last_race"] == {"season": 2024, "round": 1}
     # A later run with the same qualifying rewrites nothing (no empty commit).
-    assert weekend.predictions["later on saturday"] == after_qualifying
+    assert weekend.predictions["later on Saturday"] == after_qualifying
 
 
 def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
     # As long as there is no prediction, the README stays as it was.
-    assert README_PLACEHOLDER in weekend.readme["friday: readme"]
-    assert weekend.readme["during qualifying: readme"] == weekend.readme["friday"]
+    assert README_PLACEHOLDER in weekend.readme["Friday: readme"]
+    assert weekend.readme["during qualifying: readme"] == weekend.readme["Friday"]
 
     shown = weekend.readme["after qualifying: readme"]
     saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
@@ -494,8 +494,8 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
     ]
     # Later runs, also after the race and after a retrospective prediction: nothing changes.
     later = [
-        "later on saturday: readme",
-        "sunday evening: readme",
+        "later on Saturday: readme",
+        "Sunday evening: readme",
         "retrospective: readme",
         "evaluate",
     ]
@@ -504,11 +504,11 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
 
 
 def test_after_the_race_the_pre_race_prediction_is_kept(weekend):
-    before_race = weekend.predictions["later on saturday"]
+    before_race = weekend.predictions["later on Saturday"]
 
     # On Sunday evening the next race is round 3; that qualifying only comes on Saturday.
-    assert weekend.predictions["sunday evening"] == before_race
-    assert weekend.stdout["sunday evening"] == ""
+    assert weekend.predictions["Sunday evening"] == before_race
+    assert weekend.stdout["Sunday evening"] == ""
     # A retrospective prediction of the same race does not replace the pre-race one.
     assert weekend.predictions["retrospective"] == before_race
     assert "Retrospective" in weekend.stdout["retrospective"]

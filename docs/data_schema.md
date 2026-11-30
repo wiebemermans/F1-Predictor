@@ -10,7 +10,7 @@ One row per driver per race. Key: (`season`, `round`, `driver_id`).
 | circuit_id | str | results | Circuit ID (for circuit history) |
 | date | datetime | results | Race date |
 | driver_id | str | results | Stable driver ID |
-| driver_code | str | results | Driver letter code (may be missing) |
+| driver_code | str | results | Three-letter driver code (may be missing) |
 | constructor_id | str | results | Team ID |
 | grid | int | results | Actual starting position; 0 = pit-lane start |
 | quali_position | Int64 (nullable) | qualifying | Position in qualifying; empty if there is no qualifying time |

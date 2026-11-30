@@ -4,8 +4,8 @@
 
 - Read the relevant implementation, callers, tests and project documentation before changing code. Follow existing project patterns; leave unrelated problems alone.
 - Make the smallest change that fully solves the request. Avoid speculative abstractions, new dependencies and scope creep.
-- If requirements are unclear or a change substantially affects the architecture or visible behaviour, ask for clarification first. State assumptions if you can safely proceed with reasonable defaults.
-- Keep names and functions clear and focused. Add comments only for non-obvious choices; update outdated documentation when behaviour changes.
+- If requirements are unclear or a change substantially affects the architecture or visible behavior, ask for clarification first. State assumptions if you can safely proceed with reasonable defaults.
+- Keep names and functions clear and focused. Add comments only for non-obvious choices; update outdated documentation when behavior changes.
 
 ## Language
 
@@ -14,7 +14,7 @@
 ## Python, tests and errors
 
 - Respect the Python version and tooling in `pyproject.toml`; run tests and Ruff with `uv run`.
-- Add or change tests for new behaviour and bug fixes. Tests should be deterministic and offline where possible; replace network, clock or external services at the boundary.
+- Add or change tests for new behavior and bug fixes. Tests should be deterministic and offline where possible; replace network, clock or external services at the boundary.
 - Validate input at the edge of the application. Only catch errors if the code can respond to them meaningfully; log or show errors explicitly and do not hide them behind silent defaults.
 - Run targeted tests during the work and the full relevant suite before finishing. Report honestly which checks were and were not run.
 
@@ -27,9 +27,9 @@
 
 ## Git branches and commits
 
-- Before changes, commits or pushes, check the current branch, remote and working tree status; preserve existing changes of the user.
+- Before changes, commits or pushes, check the current branch, remote and working tree status; preserve the user's existing changes.
 - Check that the active branch fits the full scope. Work on a feature branch with one of the prefixes `feat/`, `docs/`, `chore/` or `fix/` and a descriptive name, for example `feat/position-score` or `docs/automation`, and merge into `main` via a pull request; do not automatically commit on an existing branch with an unsuitable name.
-- Never silently rename or leave an existing branch. If switching could move or overwrite changes, stop and ask for confirmation.
+- Never silently rename or abandon an existing branch. If switching could move or overwrite changes, stop and ask for confirmation.
 - Commit only files that belong to the agreed change, with a concise, descriptive message. Push only to the verified remote and branch; do not push to `main` unless the user explicitly asks for it.
 - Put the co-author line of the tool that made the change under every commit, literally:
   - Copilot: `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`

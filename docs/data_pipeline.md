@@ -2,8 +2,8 @@
 
 ## Source and fetching
 
-Race data comes from the Ergast-compatible Jolpica-F1 API. The client fetches results, qualifying and
-sprint results per season. Requests are paginated (at most 100 rows per page), cached in
+Race data comes from the Ergast-compatible Jolpica-F1 API. The client fetches results, qualifying
+and sprint results per season. Requests are paginated (at most 100 rows per page), cached in
 `data/cache/` and run with a timeout of 30 seconds. Successful live requests get a pause; HTTP 429
 and 5xx responses get at most five attempts. By default the cache expires after one hour.
 
@@ -21,32 +21,32 @@ uv run f1 fetch --start 2014 --end 2026   # explicit range
 ```
 
 Without options, `--start` and `--end` come from `data.start_season` (2014) and `data.end_season` in
-`config/config.yaml`; `end_season: null` means the current calendar year. An existing file of a closed
-season is skipped. The running season is fetched again; `--force` also fetches closed seasons again.
-An error in one season is logged, after which the other seasons are still processed. If one or more
-seasons fail, the CLI ends with exit code 1. If the running year has no race result yet (before the
-first race), that season is skipped with a warning; that does not count as an error. A closed season
-without results does remain an error.
+`config/config.yaml`; `end_season: null` means the current calendar year. An existing file of a
+closed season is skipped. The running season is fetched again; `--force` also fetches closed seasons
+again. An error in one season is logged, after which the other seasons are still processed. If one
+or more seasons fail, the CLI ends with exit code 1. If the running year has no race result yet
+(before the first race), that season is skipped with a warning; that does not count as an error. A
+closed season without results does remain an error.
 
 ## Participants of an upcoming race
 
-The season files only contain races with a result. For a race that has yet to take place, `f1 predict`
-fetches the qualifying result of that one race after qualifying (`/{season}/{round}/qualifying`).
-From that come the participants, their team, `driver_code` and `quali_position`, plus the race name,
-circuit and date. This request deliberately bypasses the cache: an empty response from before
-qualifying would otherwise remain for up to an hour. The season files in `data/raw/` are not changed
-by this. See [usage.md](usage.md).
+The season files only contain races with a result. For a race that has yet to take place,
+`f1 predict` fetches the qualifying result of that one race after qualifying
+(`/{season}/{round}/qualifying`). From that come the participants, their team, `driver_code` and
+`quali_position`, plus the race name, circuit and date. This request deliberately bypasses the
+cache: an empty response from before qualifying would otherwise remain for up to an hour. The season
+files in `data/raw/` are not changed by this. See [usage.md](usage.md).
 
 ## Race calendar
 
 `f1 predict --next` fetches the calendar of the running year (`/{season}/`, also without cache: a
 rescheduled or cancelled race must count immediately). For each race this gives the season, round,
 race name, circuit, race date, and the start of the race and qualifying in UTC (`date`/`time` of the
-race and of the `Qualifying` block). If the race time is missing, midnight UTC of the race day counts;
-that way a race counts as started sooner and a prediction is never made after the start. Without a
-`Qualifying` block the qualifying start is empty. Sprint sessions are not used. A season whose calendar
-is not yet published gives an empty calendar. The calendar is not stored. How the next race is chosen
-is described in [automation.md](automation.md#how-f1-predict---next-decides).
+race and of the `Qualifying` block). If the race time is missing, midnight UTC of the race day
+counts; that way a race counts as started sooner and a prediction is never made after the start.
+Without a `Qualifying` block the qualifying start is empty. Sprint sessions are not used. A season
+whose calendar is not yet published gives an empty calendar. The calendar is not stored. How the
+next race is chosen is described in [automation.md](automation.md#how-f1-predict---next-decides).
 
 ## Structure and storage
 

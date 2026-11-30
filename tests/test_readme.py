@@ -220,7 +220,7 @@ def test_readme_keeps_windows_line_endings(tmp_path, predictions_dir, history_pa
     assert content.count(b"\n") == content.count(b"\r\n")
 
 
-# --- Scoreblok ---
+# --- Score block ---
 
 
 def test_readme_shows_the_score_of_the_previous_race_and_the_average(
@@ -305,7 +305,7 @@ def test_score_block_rounds_to_whole_numbers(tmp_path, predictions_dir, history_
     assert "| Average (1 race) | 0 | -13 |" in readme.read_text(encoding="utf-8")
 
 
-# --- Markeringen ---
+# --- Markers ---
 
 
 def _with_blocks(prediction_block, score_block):
