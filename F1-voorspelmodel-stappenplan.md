@@ -347,15 +347,15 @@ pas na de laatste race van 2026 (6 december), en altijd na een `git pull`.
 **Repo-hygiëne**
 
 - [ ] Branches die al in `main` gemerged zijn verwijderen (lokaal en op `origin`); op GitHub "Automatically delete head branches" aanzetten
-- [ ] `notebooks/` verwijderen (de bevindingen staan in [`docs/data_schema.md`](docs/data_schema.md)) en de dev-dependency `jupyter` schrappen
-- [ ] `.gitignore` inkorten tot de regels die voor dit project gelden (nu ~200 regels GitHub-template)
-- [ ] `tests/test_smoke.py` verwijderen (elke andere test importeert het pakket al)
+- [x] `notebooks/` verwijderen (de bevindingen staan in [`docs/data_schema.md`](docs/data_schema.md) en [`docs/data_pipeline.md`](docs/data_pipeline.md): API-structuur, getallen als tekst en paginering per rij) en de dev-dependency `jupyter` schrappen (`uv.lock` verliest 84 pakketten; geen enkel overgebleven pakket verandert van versie)
+- [x] `.gitignore` inkorten tot de regels die voor dit project gelden (was ~200 regels GitHub-template, nu 29 regels met Nederlandse groepscomments; `/site` is weggehaald, want het zou de websitemap van fase 13 negeren; geen gevolgd bestand wordt genegeerd en dezelfde lokale bestanden blijven genegeerd)
+- [x] `tests/test_smoke.py` verwijderen (elke andere test importeert het pakket al; het testoverzicht in [`docs/testing.md`](docs/testing.md) is bijgewerkt)
 
 **Codestructuur**
 
-- [ ] `load_all_results` van `evaluation/explore.py` naar `data/` verplaatsen: `features/` en `models/` mogen niet afhangen van het verkenningsrapport
-- [ ] Kalenderlogica (`next_race`, `race_to_predict`) uit `models/predict.py` in een eigen module zetten, met de bijbehorende tests apart
-- [ ] Eenmalig controleren op ongebruikte code en dependencies (bv. `uvx vulture`, `uvx deptry`); geen nieuwe dependency toevoegen
+- [x] `load_all_results` van `evaluation/explore.py` naar `data/` verplaatsen: `features/` en `models/` mogen niet afhangen van het verkenningsrapport (nu `data/load.py`, ook als vervanger van het privé-duplicaat `_load_raw_results` in `backtest.py` dat drie andere modules importeerden; op de lokale data geven beide hetzelfde frame, dus de uitvoer verandert niet)
+- [x] Kalenderlogica (`next_race`, `race_to_predict`) uit `models/predict.py` in een eigen module zetten, met de bijbehorende tests apart (`data/calendar.py` en `tests/test_calendar.py`; `cli.race_to_predict` blijft bestaan, dus de tests die dat vervangen werken ongewijzigd)
+- [x] Eenmalig controleren op ongebruikte code en dependencies (bv. `uvx vulture`, `uvx deptry`); geen nieuwe dependency toevoegen (alleen valse meldingen, dus niets verwijderd: vulture op `src` en `tests` meldde de Typer-commando's `tune` en `evaluate`, de velden van `QualitySummary` en de parameter `timeout` van een testsessie; deptry meldde alleen `pyarrow`, de parquet-engine van pandas)
 
 **Map `output/`**
 
@@ -366,10 +366,10 @@ pas na de laatste race van 2026 (6 december), en altijd na een `git pull`.
 
 **Documentatie**
 
-- [ ] Docs per onderwerp in plaats van per fase: bv. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `baselines.md`; README-links zonder fasenummers
-- [ ] Eén plek voor de actuele resultaten (model vs. baselines); andere docs linken ernaar in plaats van getallen te herhalen
-- [ ] Dubbele uitleg wegwerken (bv. projectindeling in `CLAUDE.md` en `docs/development.md`)
-- [ ] `.github/agent-instructions.md` en `CLAUDE.md` op elkaar afstemmen (o.a. de Copilot-co-auteursregel)
+- [x] Docs per onderwerp in plaats van per fase: bv. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `evaluation.md`; README-links zonder fasenummers (ook de titels, de lopende tekst, de verwijzingen in code en de helptekst van `f1 backtest`; de `phase4_*.csv`-namen volgen bij het herindelen van `output/`)
+- [x] Eén plek voor de actuele resultaten (model vs. baselines); andere docs linken ernaar in plaats van getallen te herhalen ([`docs/model.md`](docs/model.md#vergelijking-met-de-baselines) met de datum, de aantallen races en `output/model_comparison.json` als bron; de getallen zelf worden na de laatste race van 2026 één keer ververst)
+- [x] Dubbele uitleg wegwerken (bv. projectindeling in `CLAUDE.md` en `docs/development.md`) (de indeling staat alleen nog in [`docs/development.md`](docs/development.md), `CLAUDE.md` importeert die en houdt alleen de agentregels; ook de README-commandolijst, de CI-alinea in `development.md` en de uitvoertabel in `model.md` zijn links geworden)
+- [x] `.github/agent-instructions.md` en `CLAUDE.md` op elkaar afstemmen (o.a. de Copilot-co-auteursregel) (de co-auteursregel per tool, de taalregel, de branchvoorvoegsels met pull requests en de uitzondering voor de bot staan nu in `agent-instructions.md`; `CLAUDE.md` verwijst ernaar)
 - [ ] Release/tag `v0.1.0`: mijlpaal "de pipeline werkt van data tot automatische voorspelling"
 - [ ] **Documentatie bijgewerkt:** nieuwe paden, bestandsnamen en indeling staan in README, `CLAUDE.md` en de docs; geen dode links.
 
