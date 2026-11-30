@@ -9,6 +9,7 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
 - Working rules for LLMs (Dutch, binding): @.github/agent-instructions.md
 - Phased plan with checkboxes (Dutch): `F1-voorspelmodel-stappenplan.md`. Check which phase is
   active before starting work, and tick boxes / update the phase's docs when a task is done.
+- Project layout and quality checks: `docs/development.md` (imported under Layout).
 - Data columns and which ones are pre-race vs. labels: `docs/data_schema.md`.
 - Baseline and backtest rules (prediction moment, tie-breaks, metrics): `docs/evaluation.md`.
 - Feature definitions, leakage tests and the experiment log: `docs/features.md`.
@@ -55,66 +56,24 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 
 ## Layout
 
-- `src/f1_predictor/data/` – `jolpica.py` (paged, cached, retrying client), `parse.py` (API JSON ->
-  rows), `fetch.py` (per-season table, atomic parquet write; `fetch_race_entry` gets the
-  qualifying entry list of one race, uncached, for `predict`; `fetch_schedule` gets a season's
-  calendar with race/qualifying start in UTC, uncached), `load.py` (`load_all_results`: all
-  `results_*.parquet` as one sorted frame, the only loader) and `calendar.py` (`next_race` /
-  `race_to_predict`: calendar decision for `--next`, injectable `now`).
-- `src/f1_predictor/models/baselines.py` – `RacePredictor` protocol: `fit(train_df) -> self`,
-  `predict(race_df) -> pd.Series` of unique ranks 1..n with the same index as `race_df`.
-  Every future model must implement this interface. `models/linear.py` – `RidgeFeaturePredictor`
-  (measuring tool for feature groups, also the linear model). `models/boosting.py` – `XGBRegressorPredictor`,
-  `XGBRankerPredictor` (`rank:pairwise`, one group per race), `XGBNDCGRankerPredictor`
-  (`rank:ndcg`), `DEFAULT_XGB_PARAMS`.
-  `models/common.py` – shared feature-input checks. `models/train.py` – `ModelSpec`
-  (family + feature set + params, rejects unknown params and `subsample`), `train_final_model`
-  (joblib + metadata JSON with git commit in git-ignored `output/models/`).
-  `models/predict.py` – `predict_race` (retrains `model.final` on all races before the target
-  race, so it equals that race's backtest fold; upcoming races get their field from live
-  qualifying), `write_prediction` (JSON + `latest.json`; rewrites only on a content change and
-  never replaces a pre-race prediction with a retrospective one), `saved_predictions`.
-- `src/f1_predictor/evaluation/` – `metrics.py` (`score_race`, `METRIC_COLUMNS`, the position
-  score: `classified_mask`, `classified_ranks`, `position_score`), `backtest.py` (`run_backtest`,
-  walk-forward over `(season, round)`; `run_feature_backtest` for cumulative feature groups),
-  `model_selection.py` (`summarize_backtest` with paired ΔMAE, tuning grid, `run_model_tuning`
-  on validation seasons only, `run_model_backtest`, `write_comparison_json`), `history.py`
-  (`f1 evaluate`: scores stored pre-race predictions against results on the drivers in both
-  lists, vs. the qualifying baseline; `format_history`, `format_race` for the terminal,
-  `average_position_score`), `explore.py` (data exploration + report).
-- `src/f1_predictor/features/` – `groups.py` (one function per feature group, plus the shared
-  `retirement_mask`), `build.py` (`FeatureConfig`, `build_features`, `feature_columns`,
-  `write_feature_table`). Models read only `feature_columns(config)`; the leakage tests in
-  `tests/test_features.py` run with all groups enabled, so new groups are covered.
-- `src/f1_predictor/config.py` – `load_config` -> `ProjectConfig` (data, features as
-  `FeatureConfig`, model with `tuned` per family and `final`, backtest); unknown keys are
-  rejected. `config/config.yaml` holds the chosen models. `cli.py` – Typer commands.
-- `src/f1_predictor/runinfo.py` (git commit/dirty, versions, config for the `run` block) and
-  `output.py` (atomic writes, `write_json` with NaN -> null, `write_json_if_changed` which
-  ignores `generated_at` and `run` so scheduled runs without new data commit nothing). Bump
-  `schema_version` when a JSON field is removed or renamed (contract in `docs/usage.md`).
-  `readme.py` – `update_readme` (`f1 readme`): writes the top 3 of the latest pre-race
-  prediction between `<!-- voorspelling:start -->` / `<!-- voorspelling:end -->` and the
-  position score of the last scored race + the average (from `prediction_history.json`) between
-  `<!-- score:start -->` / `<!-- score:end -->` in `README.md`; a block without a source stays
-  as it is, the file is only written when a block changes, line endings are kept.
-- `.github/workflows/` – `ci.yml` (lint + tests), `predict.yml` (every 1.5 h Fri–Sun, two cron
-  lines at :17 and :47: `fetch` + `predict --next` + `readme`) and `post-race.yml` (Mon/Tue every 3 h:
-  `fetch`, three backtest suites, `evaluate` + `readme`). The two automation workflows push
-  only `output/` and `README.md` (its two blocks) to `main` as github-actions[bot];
-  `tests/test_workflows.py` checks that every `uv run f1 ...` in them exists.
-- `src/f1_predictor/paths.py` – all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`,
-  `PROCESSED_DIR`, `OUTPUT_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these instead of
-  relative paths.
-  Library defaults like `data_dir=RAW_DIR` are bound at import, so tests pass explicit paths.
-- `tests/` – one file per module area; `test_models.py` holds the contract test every
-  `RacePredictor` (both baselines + each family in `MODEL_FAMILIES`) must pass.
-  `test_pipeline.py` runs the whole CLI on `tests/fixtures/jolpica_mini.json` with paths
-  redirected to a temp folder (`_redirects`), plus a race-weekend run with a fixed clock; a new
-  command that writes files needs a redirect there, or the repo-snapshot guard (`data/`,
-  `output/`, `README.md`) fails the test. Tests never read `data/` and never write to
-  `output/` or `README.md`.
-- `data/` is git-ignored; `output/` CSVs and JSON are committed on purpose.
+The layout per folder and module lives in `docs/development.md` (Dutch). It is imported here, so
+it is always in context:
+
+@docs/development.md
+
+Rules for agents that are easy to miss in it:
+
+- `RacePredictor` (`models/baselines.py`): `fit(train_df)` returns the predictor and
+  `predict(race_df)` returns a `pd.Series` of unique ranks 1..n with the same index as
+  `race_df`. Every model implements it and must pass the contract test in
+  `tests/test_models.py` (both baselines and each family in `MODEL_FAMILIES`).
+- Models read only `feature_columns(config)`.
+- Use the constants in `paths.py`, not relative paths. Library defaults like `data_dir=RAW_DIR` are
+  bound at import, so tests pass explicit paths.
+- A new command that writes files needs a redirect in `test_pipeline.py` (`_redirects`), or the
+  repo-snapshot guard (`data/`, `output/`, `README.md`) fails the test.
+- Tests never read `data/` and never write to `output/` or `README.md`.
+- Bump `schema_version` when a JSON field is removed or renamed (contract in `docs/usage.md`).
 
 ## Domain rules that are easy to get wrong
 

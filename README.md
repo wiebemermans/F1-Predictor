@@ -41,7 +41,7 @@ Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM
 
 ## Documentatie
 
-- [Ontwikkelomgeving en kwaliteitscontroles](docs/development.md)
+- [Ontwikkelomgeving, projectindeling en kwaliteitscontroles](docs/development.md)
 - [Datapipeline en data ophalen](docs/data_pipeline.md)
 - [Dataschema en leakagegrenzen](docs/data_schema.md)
 - [Data verkennen](docs/exploration.md)
@@ -56,7 +56,7 @@ Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM
 ## Snel starten
 
 Met Git en [uv](https://docs.astral.sh/uv/) geïnstalleerd zijn vier commando's genoeg voor een
-voorspelling:
+voorspelling. Die kan pas na de kwalificatie:
 
 ```powershell
 git clone https://github.com/wiebemermans/F1-Predictor.git; cd F1-Predictor
@@ -65,34 +65,18 @@ uv run f1 fetch                                # seizoenen 2014 t/m nu -> data/r
 uv run f1 predict --season 2026 --round 22     # na de kwalificatie, vóór de race
 ```
 
-`f1 predict` toont de voorspelde finishvolgorde en schrijft die als JSON naar
-`output/predictions/`. Een voorspelling kan pas na de kwalificatie: die levert de deelnemers en
-startposities. Instellingen staan in [`config/config.yaml`](config/config.yaml); alle
-commando's, configuratievelden en het JSON-formaat staan in [docs/usage.md](docs/usage.md).
-
-Elk raceweekend gebeurt dat ook automatisch: een GitHub Actions-workflow voorspelt de volgende
-race zodra de kwalificatie verwerkt is (`f1 predict --next`), commit de JSON in
-`output/predictions/` en zet de top 3 bovenaan deze README (`f1 readme`). Na de race worden
-de backtests bijgewerkt, zet `output/prediction_history.json` elke voorspelling van vooraf
-naast de uitslag (`f1 evaluate`) en komt de positiescore in deze README. Zie
-[docs/automation.md](docs/automation.md).
+De uitvoer, alle commando's, de configuratie in [`config/config.yaml`](config/config.yaml) en het
+JSON-formaat staan in [docs/usage.md](docs/usage.md). De voorspelling en de score hierboven
+werkt het project elk raceweekend zelf bij: [docs/automation.md](docs/automation.md).
 
 ## Backtests en model
 
-```powershell
-uv run f1 backtest --suite baselines   # kwalificatie- en kampioenschapsbaseline
-uv run f1 features                     # featuretabel -> data/processed/features.parquet
-uv run f1 backtest --suite features    # featuregroepen één voor één
-uv run f1 tune                         # hyperparameters op 2015-2021 (~45 min)
-uv run f1 backtest                     # gekozen modellen tegen de baselines
-uv run f1 train                        # eindmodel opslaan en interpreteren
-```
-
-De backtest is walk-forward: elke race wordt voorspeld met alleen eerdere races als training,
-de eerste 20 races zijn alleen trainingshistorie. Op de holdout (2022–2026) verslaan de
-modellen de kwalificatiebaseline bescheiden op MAE en Spearman, maar voorspellen ze de winnaar
-niet vaker juist dan de regel "de polesitter wint". Resultaten, interpretatie en beperkingen
-staan in [docs/model.md](docs/model.md); de featurekeuze in het
+De backtest is walk-forward: elke race wordt voorspeld met alleen eerdere races als training, de
+eerste 20 races zijn alleen trainingshistorie. Op de holdout (2022 en later) verslaan de modellen
+de kwalificatiebaseline bescheiden op MAE en Spearman, maar voorspellen ze de winnaar niet vaker
+juist dan de regel "de polesitter wint". De commando's staan in
+[docs/usage.md](docs/usage.md#commandos), de scores van de modellen tegen de baselines in
+[docs/model.md](docs/model.md#vergelijking-met-de-baselines) en de featurekeuze in het
 [experimentenlogboek](docs/features.md#experimentenlogboek).
 
 > 🚧 Work in progress

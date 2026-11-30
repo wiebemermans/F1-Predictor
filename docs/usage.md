@@ -75,6 +75,10 @@ race om te voorspellen is geen fout (exitcode 0).
 | `f1 evaluate` | zet elke voorspelling van vóór de race naast de uitslag (met de positiescore), schrijft `output/prediction_history.json` en toont een tabel per coureur van de laatste race | seconden |
 | `f1 readme` | werkt de twee blokken in `README.md` bij: de top 3 van de laatste voorspelling vooraf en de positiescore van de vorige race met het gemiddelde | seconden |
 
+De dataverkenning is geen `f1`-commando: `uv run python -m f1_predictor.evaluation.explore`
+leest `data/raw/`, schrijft de analyse-CSV's naar `output/` en het rapport naar
+[exploration.md](exploration.md).
+
 Voorbeelden:
 
 ```powershell
@@ -86,6 +90,7 @@ uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # de volgende race, als de kwalificatie verwerkt is
 uv run f1 evaluate                         # voorspellingen vooraf tegen de uitslag
 uv run f1 readme                           # top 3 en positiescore in README.md
+uv run python -m f1_predictor.evaluation.explore   # dataverkenning: CSV's en rapport
 ```
 
 ### Hoe `f1 predict` werkt
@@ -201,10 +206,10 @@ Voor beide blokken:
 | `data/processed/features.parquet` | `features` | nee | ruwe kolommen plus features |
 | `output/backtest_baselines.csv` | `backtest --suite baselines` | ja | scores per race van de baselines |
 | `output/backtest_features.csv` | `backtest --suite features` | ja | scores per race van de feature-experimenten |
-| `output/backtest_models.csv` | `backtest` | ja | scores per race van baselines en gekozen modellen |
-| `output/model_comparison.csv` | `backtest` | ja | samenvatting per periode (validatie, holdout, alles) |
+| `output/backtest_models.csv` | `backtest` | ja | scores per race van de baselines en de gekozen modellen, met dezelfde kolommen als de andere backtest-CSV's |
+| `output/model_comparison.csv` | `backtest` | ja | samenvatting per periode (`validation`, `holdout`, `all`) |
 | `output/model_comparison.json` | `backtest` | ja | dezelfde samenvatting als JSON voor een website |
-| `output/model_tuning.csv` | `tune` | ja | samenvatting per configuratie op de validatieraces |
+| `output/model_tuning.csv` | `tune` | ja | samenvatting per configuratie op de validatieraces, met familie, featureset en parameters |
 | `output/models/<model>.joblib` en `.json` | `train` | nee | getraind eindmodel en metadata (opnieuw te bouwen) |
 | `output/model_feature_importance.csv` | `train` | ja | featurebelang van het eindmodel |
 | `output/predictions/{seizoen}-{ronde}.json` | `predict` | ja | voorspelling per race |

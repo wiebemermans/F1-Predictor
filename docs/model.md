@@ -376,13 +376,7 @@ uv run f1 backtest   # ~1 min
 uv run f1 train      # seconden
 ```
 
-| Bestand | Inhoud |
-|---|---|
-| `output/model_tuning.csv` | samenvatting per configuratie op de validatieraces, met familie, featureset en parameters |
-| `output/backtest_models.csv` | scores per race voor de baselines en de vier gekozen modellen, zelfde kolommen als de andere backtest-CSV's |
-| `output/model_comparison.csv` | samenvatting per periode (`validation`, `holdout`, `all`) |
-| `output/model_comparison.json` | dezelfde samenvatting als JSON voor een website ([usage.md](usage.md)) |
-| `output/model_feature_importance.csv` | featurebelang van het eindmodel |
+Welk commando welk bestand schrijft, staat in [usage.md](usage.md#uitvoerbestanden).
 
 De uitkomsten zijn deterministisch: twee runs van `run_model_backtest` gaven byte-identieke CSV's.
 Na de overstap op `config.yaml` (in plaats van constanten in de code) gaf `f1 backtest`
