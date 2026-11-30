@@ -1,38 +1,38 @@
-# LLM-instructions
+# LLM instructions
 
-## Werkwijze
+## Way of working
 
-- Lees de relevante implementatie, aanroepers, tests en projectdocumentatie voordat je code wijzigt. Volg bestaande projectpatronen; laat niet-gerelateerde problemen ongemoeid.
-- Voer de kleinste wijziging uit die de vraag volledig oplost. Vermijd speculatieve abstraheringen, nieuwe dependencies en scope-uitbreiding.
-- Als requirements onduidelijk zijn of een wijziging de architectuur of het zichtbare gedrag wezenlijk beïnvloedt, vraag eerst om verduidelijking. Benoem aannames als je veilig met redelijke defaults kunt doorgaan.
-- Houd namen en functies duidelijk en doelgericht. Voeg alleen commentaar toe voor niet-vanzelfsprekende keuzes; werk verouderde documentatie bij wanneer gedrag verandert.
+- Read the relevant implementation, callers, tests and project documentation before changing code. Follow existing project patterns; leave unrelated problems alone.
+- Make the smallest change that fully solves the request. Avoid speculative abstractions, new dependencies and scope creep.
+- If requirements are unclear or a change substantially affects the architecture or visible behaviour, ask for clarification first. State assumptions if you can safely proceed with reasonable defaults.
+- Keep names and functions clear and focused. Add comments only for non-obvious choices; update outdated documentation when behaviour changes.
 
-## Taal
+## Language
 
-- Documentatie, docstrings, commentaar, foutmeldingen en logberichten zijn Nederlands. Identifiers (functies, variabelen, kolommen, bestandsnamen) en testnamen zijn Engels.
+- Documentation, docstrings, comments, error messages and log messages are in English. Identifiers (functions, variables, columns, file names) and test names are also English.
 
-## Python, tests en fouten
+## Python, tests and errors
 
-- Respecteer de Python-versie en tooling in `pyproject.toml`; voer tests en Ruff uit met `uv run`.
-- Voeg of wijzig tests voor nieuw gedrag en bugfixes. Tests horen deterministisch en offline waar mogelijk te zijn; vervang netwerk, klok of externe diensten aan de grens.
-- Valideer invoer aan de rand van de applicatie. Vang alleen fouten op als de code er betekenisvol op kan reageren; log of toon fouten expliciet en verberg ze niet met stille defaults.
-- Voer gerichte tests uit tijdens werk en de volledige relevante suite vóór afronding. Meld eerlijk welke controles wel of niet zijn uitgevoerd.
+- Respect the Python version and tooling in `pyproject.toml`; run tests and Ruff with `uv run`.
+- Add or change tests for new behaviour and bug fixes. Tests should be deterministic and offline where possible; replace network, clock or external services at the boundary.
+- Validate input at the edge of the application. Only catch errors if the code can respond to them meaningfully; log or show errors explicitly and do not hide them behind silent defaults.
+- Run targeted tests during the work and the full relevant suite before finishing. Report honestly which checks were and were not run.
 
-## F1-data en evaluatie
+## F1 data and evaluation
 
-- Voorkom datalekken: een voorspelling voor race N mag alleen gegevens gebruiken die op het gekozen voorspelmoment beschikbaar zijn. Resultaten, punten en uitvalstatus van race N zijn labels, geen features voor die race.
-- Houd kwalificatiepositie en definitieve startgrid uit elkaar: `quali_position` is beschikbaar na kwalificatie; `grid` kan latere gridstraffen bevatten.
-- Behoud de ruwe Jolpica-data. Pas speciale gevallen zoals pitlane-starten, niet-starters, uitvallers en ontbrekende kwalificatie niet stilzwijgend aan; documenteer expliciet hoe een feature of metric ermee omgaat.
-- Vergelijk modellen en baselines op dezelfde races, met chronologische splitsingen en reproduceerbare metrics.
+- Prevent data leakage: a prediction for race N may only use data that is available at the chosen prediction moment. Results, points and retirement status of race N are labels, not features for that race.
+- Keep qualifying position and final starting grid apart: `quali_position` is available after qualifying; `grid` can contain later grid penalties.
+- Preserve the raw Jolpica data. Do not silently adjust special cases such as pit-lane starts, non-starters, retirements and missing qualifying; document explicitly how a feature or metric handles them.
+- Compare models and baselines on the same races, with chronological splits and reproducible metrics.
 
-## Git-branches en commits
+## Git branches and commits
 
-- Controleer vóór wijzigingen, commits of pushes de huidige branch, remote en werkboomstatus; behoud bestaande wijzigingen van de gebruiker.
-- Controleer of de actieve branch past bij de volledige scope. Werk op een feature-branch met een van de voorvoegsels `feat/`, `docs/`, `chore/` of `fix/` en een beschrijvende naam, bijvoorbeeld `feat/position-score` of `docs/automation`, en merge via een pull request in `main`; commit niet automatisch op een bestaande branch met een niet-passende naam.
-- Hernoem of verlaat nooit stilzwijgend een bestaande branch. Als wisselen wijzigingen kan verplaatsen of overschrijven, stop en vraag om bevestiging.
-- Commit alleen bestanden die bij de afgesproken wijziging horen, met een beknopte, beschrijvende boodschap. Push alleen naar de geverifieerde remote en branch; push niet naar `main` tenzij de gebruiker dat expliciet vraagt.
-- Zet onder elke commit de co-auteursregel van de tool die de wijziging maakte, letterlijk:
+- Before changes, commits or pushes, check the current branch, remote and working tree status; preserve existing changes of the user.
+- Check that the active branch fits the full scope. Work on a feature branch with one of the prefixes `feat/`, `docs/`, `chore/` or `fix/` and a descriptive name, for example `feat/position-score` or `docs/automation`, and merge into `main` via a pull request; do not automatically commit on an existing branch with an unsuitable name.
+- Never silently rename or leave an existing branch. If switching could move or overwrite changes, stop and ask for confirmation.
+- Commit only files that belong to the agreed change, with a concise, descriptive message. Push only to the verified remote and branch; do not push to `main` unless the user explicitly asks for it.
+- Put the co-author line of the tool that made the change under every commit, literally:
   - Copilot: `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
-  - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`; de modelnaam achter `Claude` (bijvoorbeeld `Claude Sonnet 5.5`) is optioneel
-- Commit nooit secrets, credentials, caches of gegenereerde bestanden tenzij het project die output bewust versiebeheert (zoals `output/`).
-- De automatiseringsbot (`github-actions[bot]`) pusht `output/` en de twee automatische blokken in `README.md` rechtstreeks naar `main`. Dat is een bewuste keuze van de gebruiker en geldt niet voor agents. Doe eerst `git pull` voordat je lokaal aan `output/` of `README.md` werkt: de bot commit daar op raceweekenden.
+  - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`; the model name after `Claude` (for example `Claude Sonnet 5.5`) is optional
+- Never commit secrets, credentials, caches or generated files unless the project deliberately versions that output (such as `output/`).
+- The automation bot (`github-actions[bot]`) pushes `output/` and the two automatic blocks in `README.md` directly to `main`. That is a deliberate choice of the user and does not apply to agents. Run `git pull` first before working locally on `output/` or `README.md`: the bot commits there on race weekends.

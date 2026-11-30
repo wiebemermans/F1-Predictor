@@ -59,7 +59,7 @@ def test_quality_summary_reports_ranges_and_domain_violations():
 
 
 def test_quality_summary_treats_pitlane_start_as_last_on_grid():
-    # Pitlane-starter eindigt laatst: met grid 0 als "pole" zou de correlatie dalen.
+    # Pit-lane starter finishes last: with grid 0 as "pole" the correlation would drop.
     df = pd.DataFrame(
         {
             "season": 2024,
@@ -131,5 +131,5 @@ def test_write_exploration_outputs_uses_given_paths(tmp_path):
     outputs = write_exploration_outputs(df, output_dir=tmp_path / "out", report_path=report_path)
 
     assert outputs["report"] == report_path
-    assert "Uitvalpercentage per seizoen" in report_path.read_text(encoding="utf-8")
+    assert "Retirement rate per season" in report_path.read_text(encoding="utf-8")
     assert all(path.exists() for path in outputs.values())

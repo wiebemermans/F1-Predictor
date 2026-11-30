@@ -1,34 +1,34 @@
 # Features
 
-Deze pagina beschrijft de features voor de voorspelling na de kwalificatie en vóór de race:
-wat elke feature betekent, hoe de featuretabel wordt gebouwd, hoe leakage is getest en wat
-elke featuregroep in de walk-forward-backtest oplevert.
+This page describes the features for the prediction after qualifying and before the race:
+what each feature means, how the feature table is built, how leakage is tested, and what
+each feature group delivers in the walk-forward backtest.
 
-## Gouden regel
+## Golden rule
 
-Een feature voor race N gebruikt alleen races vóór N, plus wat na de kwalificatie van race N
-bekend is: `quali_position`, `constructor_id`, `circuit_id` en de deelnemerslijst. In de code
-betekent dat per reeks eerst `shift(1)` en pas daarna een rolling- of expanding-berekening.
-Teamfeatures worden eerst per (team, race) samengevat en pas daarna verschoven; een `shift(1)`
-op coureursrijen zou anders het resultaat van de teamgenoot in dezelfde race meenemen.
+A feature for race N uses only races before N, plus what is known after qualifying for race N:
+`quali_position`, `constructor_id`, `circuit_id` and the list of participants. In the code,
+that means per series first `shift(1)` and only then a rolling or expanding calculation.
+Team features are first aggregated per (team, race) and only then shifted; a `shift(1)` on
+driver rows would otherwise include the teammate's result from the same race.
 
-`grid` wordt bewust niet gebruikt: die kan gridstraffen bevatten die pas na het voorspelmoment
-bekend zijn (zie [evaluation.md](evaluation.md)). De uitslag, punten, status,
-rondes en sprintpunten van race N zijn uitsluitend labels.
+`grid` is deliberately not used: it can contain grid penalties that only become known after
+the prediction moment (see [evaluation.md](evaluation.md)). The result, points, status,
+laps and sprint points of race N are labels only.
 
-## Featuretabel bouwen
+## Building the feature table
 
 ```powershell
-uv run f1 fetch --start 2014 --end 2026   # ruwe data, als die er nog niet is
+uv run f1 fetch --start 2014 --end 2026   # raw data, if it does not exist yet
 uv run f1 features                        # -> data/processed/features.parquet
 ```
 
-`f1 features` laadt alle `data/raw/results_*.parquet`, bouwt de features met de standaardconfig
-en schrijft de tabel atomisch weg. Zonder ruwe data stopt het commando met exitcode 1. De tabel
-heeft één rij per coureur per race: alle ruwe kolommen ongewijzigd, `race_index` (chronologisch
-racenummer 0..n-1 op `season` en `round`) en de featurekolommen. Labels zoals
-`finish_position` blijven in de tabel staan om modellen te trainen; een model leest alleen de
-kolommen uit `feature_columns(config)`.
+`f1 features` loads all `data/raw/results_*.parquet` files, builds the features with the default
+config and writes the table atomically. Without raw data the command stops with exit code 1. The
+table has one row per driver per race: all raw columns unchanged, `race_index` (chronological
+race number 0..n-1 by `season` and `round`) and the feature columns. Labels such as
+`finish_position` stay in the table so that models can be trained; a model reads only the
+columns from `feature_columns(config)`.
 
 In code:
 
@@ -40,149 +40,144 @@ table = build_features(raw_df, config)
 features = table[feature_columns(config)]
 ```
 
-## Configuratie
+## Configuration
 
-`FeatureConfig` in [`build.py`](../src/f1_predictor/features/build.py) bepaalt welke groepen
-aanstaan. De CLI leest de waarden uit de sectie `features` van
-[`config/config.yaml`](../config/config.yaml) (zie [usage.md](usage.md)); de defaults hieronder
-zijn dezelfde als in dat bestand.
+`FeatureConfig` in [`build.py`](../src/f1_predictor/features/build.py) determines which groups
+are enabled. The CLI reads the values from the `features` section of
+[`config/config.yaml`](../config/config.yaml) (see [usage.md](usage.md)); the defaults below
+are the same as in that file.
 
-| Veld | Standaard | Betekenis |
+| Field | Default | Meaning |
 |---|---|---|
-| `groups` | alle zes groepen | ingeschakelde featuregroepen; de kolomvolgorde ligt vast |
-| `form_windows` | `(3, 5)` | vensters (aantal races) voor coureurs- en teamvorm |
-| `rate_window` | `10` | venster voor uitvalpercentage en teamgenoot-vergelijking |
-| `circuit_shrinkage` | `3.0` | k in de shrinkage van de circuitfeature; hoger trekt sterker naar 0 |
+| `groups` | all six groups | enabled feature groups; the column order is fixed |
+| `form_windows` | `(3, 5)` | windows (number of races) for driver and team form |
+| `rate_window` | `10` | window for the retirement rate and the teammate comparison |
+| `circuit_shrinkage` | `3.0` | k in the shrinkage of the circuit feature; higher pulls harder towards 0 |
 
-Onbekende of dubbele groepen, lege, dubbele of niet-positieve vensters en een negatieve of
-oneindige shrinkage geven een `ValueError`.
+Unknown or duplicate groups, empty, duplicate or non-positive windows, and a negative or
+infinite shrinkage raise a `ValueError`.
 
-## Features per groep
+## Features per group
 
-Kolomnamen met `{w}` bestaan voor elk venster in `form_windows`; `{r}` is `rate_window`.
-"Vorige races" zijn de eigen vorige races van de coureur of het team, over seizoenen heen.
-Elke groep is één functie in [`groups.py`](../src/f1_predictor/features/groups.py).
+Column names with `{w}` exist for each window in `form_windows`; `{r}` is `rate_window`.
+"Previous races" are the previous races of the driver or the team, across seasons.
+Each group is one function in [`groups.py`](../src/f1_predictor/features/groups.py).
 
 ### `starting_position`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `start_position` | kwalificatiepositie van race N | `quali_position` | na de kwalificatie | geen kwalificatiepositie: aantal deelnemers van race N (laatste plaats) |
-| `start_quali_missing` | 1 als de kwalificatiepositie ontbrak, anders 0 | `quali_position` | na de kwalificatie | nooit leeg |
+| `start_position` | qualifying position of race N | `quali_position` | after qualifying | no qualifying position: number of participants in race N (last place) |
+| `start_quali_missing` | 1 if the qualifying position was missing, otherwise 0 | `quali_position` | after qualifying | never empty |
 
 ### `driver_form`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `driver_finish_mean_{w}` | gemiddelde finishpositie in de vorige w races | `finish_position` | vóór race N | leeg bij de eerste race van een coureur |
-| `driver_points_mean_{w}` | gemiddelde racepunten (zonder sprint) in de vorige w races | `points` | vóór race N | idem |
-| `driver_retirement_rate_{r}` | aandeel uitval (DNF of DNS) in de vorige r races | `status` | vóór race N | idem |
+| `driver_finish_mean_{w}` | average finishing position in the previous w races | `finish_position` | before race N | empty at a driver's first race |
+| `driver_points_mean_{w}` | average race points (without sprint) in the previous w races | `points` | before race N | idem |
+| `driver_retirement_rate_{r}` | share of retirements (DNF or DNS) in the previous r races | `status` | before race N | idem |
 
-Uitval volgt dezelfde definitie als in de [dataverkenning](exploration.md): alles behalve
-gefinisht (`Finished`, `+N Lap(s)` in oudere seizoenen, `Lapped` in recentere) en
-gediskwalificeerd. De finishpositie is de officiële klassering, dus ook voor uitvallers.
+Retirement follows the same definition as in the [data exploration](exploration.md): everything
+except finished (`Finished`, `+N Lap(s)` in older seasons, `Lapped` in more recent ones) and
+disqualified. The finishing position is the official classification, so also for retirements.
 
 ### `team_form`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `team_finish_mean_{w}` | gemiddelde van de gemiddelde teamfinish per race, over de vorige w teamraces | `finish_position`, `constructor_id` | vóór race N | leeg bij de eerste race van een `constructor_id` |
-| `team_points_mean_{w}` | gemiddelde racepunten van het team (alle coureurs samen) per race, over de vorige w teamraces | `points`, `constructor_id` | vóór race N | idem |
+| `team_finish_mean_{w}` | average of the average team finish per race, over the previous w team races | `finish_position`, `constructor_id` | before race N | empty at the first race of a `constructor_id` |
+| `team_points_mean_{w}` | average race points of the team (all drivers together) per race, over the previous w team races | `points`, `constructor_id` | before race N | idem |
 
 ### `championship`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `champ_points_before` | race- plus sprintpunten uit eerdere ronden van hetzelfde seizoen | `points`, `sprint_points`, `season` | vóór race N | 0 in ronde 1 en voor nieuwe coureurs |
-| `champ_position_before` | rang van die punten onder de deelnemers van race N; meeste punten = 1, gelijke punten delen de beste rang | idem | vóór race N | in ronde 1 heeft iedereen rang 1 |
+| `champ_points_before` | race plus sprint points from earlier rounds of the same season | `points`, `sprint_points`, `season` | before race N | 0 in round 1 and for new drivers |
+| `champ_position_before` | rank of those points among the participants of race N; most points = 1, equal points share the best rank | idem | before race N | in round 1 everyone has rank 1 |
 
-De sprint van race N telt niet mee, ook al wordt die vóór de race verreden: `sprint_points` is
-in het [dataschema](data_schema.md) een uitkomst. Dit is gelijk aan
+The sprint of race N does not count, even though it is run before the race: `sprint_points` is
+an outcome in the [data schema](data_schema.md). This is the same as
 `ChampionshipPointsBaseline`.
 
 ### `circuit_history`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `circuit_prior_races` | aantal vorige races van de coureur op dit circuit (n) | `circuit_id` | vóór race N | 0 |
-| `circuit_delta_shrunk` | n / (n + k) × (gemiddelde finish op dit circuit − gemiddelde finish over alle vorige races) | `finish_position`, `circuit_id` | vóór race N | 0 zonder circuithistorie |
+| `circuit_prior_races` | number of previous races of the driver at this circuit (n) | `circuit_id` | before race N | 0 |
+| `circuit_delta_shrunk` | n / (n + k) × (average finish at this circuit − average finish over all previous races) | `finish_position`, `circuit_id` | before race N | 0 without circuit history |
 
-Negatief betekent beter dan normaal. De shrinkage beschermt tegen ruis bij weinig races per
-coureur-circuitcombinatie, wat in de [dataverkenning](exploration.md) als risico naar voren
-kwam.
+Negative means better than normal. The shrinkage protects against noise when there are few races
+per driver-circuit combination, which the [data exploration](exploration.md) identified as a risk.
 
 ### `teammate`
 
-| Kolom | Betekenis | Bron | Beschikbaar | Ontbrekend |
+| Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `teammate_quali_gap` | eigen kwalificatiepositie min het gemiddelde van de teamgenoten in race N; negatief = voor de teamgenoot | `quali_position`, `constructor_id` | na de kwalificatie | leeg zonder teamgenoot of als een van de kwalificatieposities ontbreekt |
-| `teammate_beat_rate_{r}` | aandeel verslagen teamgenoten in de vorige r races van de coureur | `finish_position`, `constructor_id` | vóór race N | leeg zonder eerdere race met teamgenoot; races zonder teamgenoot tellen niet mee |
+| `teammate_quali_gap` | own qualifying position minus the average of the teammates in race N; negative = ahead of the teammate | `quali_position`, `constructor_id` | after qualifying | empty without a teammate or if one of the qualifying positions is missing |
+| `teammate_beat_rate_{r}` | share of beaten teammates in the previous r races of the driver | `finish_position`, `constructor_id` | before race N | empty without an earlier race with a teammate; races without a teammate do not count |
 
-## Speciale gevallen
+## Special cases
 
-- De ruwe data blijft ongewijzigd: `build_features` geeft een nieuwe tabel terug met dezelfde
-  index en rijvolgorde.
-- Ontbrekende kwalificatie (22 rijen in 2014–2026): laatste plaats plus vlag in
-  `starting_position`, leeg in `teammate_quali_gap`.
-- Pitlane-starts (`grid = 0`) spelen geen rol, want `grid` wordt niet gebruikt.
-- Niet-starters (DNS) tellen als uitval, diskwalificaties niet.
-- Lege historische features (NaN) worden in de tabel niet ingevuld; elk model beslist zelf hoe
-  het daarmee omgaat. Het Ridge-meetinstrument vult ze met de mediaan van de trainingsfold.
-  In de huidige data zijn 65 rijen zonder coureursvorm (de eerste race van 2014 en debutanten)
-  en 44 rijen zonder teamvorm (de eerste race van 2014 en de eerste race van elke nieuwe of
-  hernoemde `constructor_id`).
+- The raw data stays unchanged: `build_features` returns a new table with the same index and row
+  order.
+- Missing qualifying (22 rows in 2014–2026): last place plus a flag in `starting_position`, empty
+  in `teammate_quali_gap`.
+- Pit-lane starts (`grid = 0`) play no role, because `grid` is not used.
+- Non-starters (DNS) count as retirements; disqualifications do not.
+- Empty historical features (NaN) are not filled in the table; each model decides for itself how
+  to handle them. The Ridge measuring instrument fills them with the median of the training fold.
+  In the current data, 65 rows have no driver form (the first race of 2014 and debutants) and 44
+  rows have no team form (the first race of 2014 and the first race of each new or renamed
+  `constructor_id`).
 
-## Leakage-tests
+## Leakage tests
 
-De tests in [`tests/test_features.py`](../tests/test_features.py) draaien offline op
-synthetische data met twee seizoenen, zes races, twee circuits, wisselende statussen en een
-sprint:
+The tests in [`tests/test_features.py`](../tests/test_features.py) run offline on synthetic data
+with two seasons, six races, two circuits, varying statuses and a sprint:
 
-1. **Uitslag van race N wijzigen.** Voor elke race worden `finish_position`, `position_text`,
-   `status`, `points`, `laps` en `sprint_points` van race N veranderd, en ook `grid`: de
-   definitieve startgrid is op het voorspelmoment nog niet bekend. De features van race N
-   moeten identiek blijven. Als controle dat de test iets meet, moeten de features van latere
-   races wél veranderen.
-2. **Toekomst weglaten.** De features van race N zijn gelijk, of de races na N nu in de data
-   zitten of niet. Dit vangt ook globale normalisatie en gecentreerde vensters.
-3. **Teamgenoot in dezelfde race.** Andere uitslagen in race N veranderen de teamvorm van race N
-   niet.
+1. **Changing the result of race N.** For each race, `finish_position`, `position_text`,
+   `status`, `points`, `laps` and `sprint_points` of race N are changed, and also `grid`: the
+   final starting grid is not yet known at the prediction moment. The features of race N
+   must remain identical. As a control that the test measures something, the features of later
+   races must change.
+2. **Leaving out the future.** The features of race N are equal, whether or not the races after
+   N are in the data. This also catches global normalisation and centred windows.
+3. **Teammate in the same race.** Other results in race N do not change the team form of race N.
 
-Hoe leakage daarnaast bij de voorspellers en de backtest wordt getest, staat in
-[testing.md](testing.md#leakage-bewaken).
+How leakage is tested in addition for the predictors and the backtest is described in
+[testing.md](testing.md#guarding-against-leakage).
 
-Tests 1 en 2 draaien met alle groepen aan, dus nieuwe groepen vallen er automatisch onder. Om de
-tests zelf te controleren zijn tijdens de ontwikkeling bewust twee lekken ingebouwd: een rolling
-gemiddelde zonder `shift(1)` en een `shift(1)` op coureursrijen voor teamvorm. Beide werden door
-de tests gevangen.
+Tests 1 and 2 run with all groups enabled, so new groups automatically fall under them. To check
+the tests themselves, two leaks were deliberately built in during development: a rolling mean
+without `shift(1)` and a `shift(1)` on driver rows for team form. Both were caught by the tests.
 
-## Meetinstrument
+## Measuring instrument
 
-Het uiteindelijke model staat in [model.md](model.md). Om featuregroepen te meten, gebruikt dit
-onderzoek `RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py)):
-mediaan-imputatie, standaardisatie en Ridge-regressie (`alpha = 1.0`) op `finish_position`, in
-elke walk-forward-fold opnieuw getraind op alleen eerdere races. De voorspelde finish wordt
-omgezet in een rangschikking; gelijke voorspellingen worden op `driver_id` gesorteerd. De groepen
-worden cumulatief toegevoegd in de vaste volgorde van `FeatureConfig`. Alle experimenten en beide
-baselines draaien in één `run_backtest`-aanroep met `min_train_races=20`, dus op exact dezelfde
-races.
+The final model is described in [model.md](model.md). To measure feature groups, this research
+uses `RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py)): median
+imputation, standardisation and Ridge regression (`alpha = 1.0`) on `finish_position`, retrained
+in each walk-forward fold on only earlier races. The predicted finish is converted into a ranking;
+equal predictions are sorted by `driver_id`. The groups are added cumulatively in the fixed order
+of `FeatureConfig`. All experiments and both baselines run in a single `run_backtest` call with
+`min_train_races=20`, so on exactly the same races.
 
 ```powershell
 uv run f1 backtest --suite features
 ```
 
-De output is `output/backtest_features.csv`, met één rij per model en testrace en dezelfde
-kolommen als `output/backtest_baselines.csv`.
+The output is `output/backtest_features.csv`, with one row per model and test race and the same
+columns as `output/backtest_baselines.csv`.
 
-## Experimentenlogboek
+## Experiment log
 
-Run van 2026-11-24 op 13 seizoenen (2014 tot en met ronde 21 van 2026): 273 races, waarvan 253
-testraces per model. De scores van de baselines op dezelfde races staan in
-[model.md](model.md#vergelijking-met-de-baselines). ΔMAE is het gemiddelde verschil per race
-met de vorige regel (gepaard over dezelfde races), met de standaardfout tussen haakjes;
-negatief is beter.
+Run of 2026-11-24 on 13 seasons (2014 up to and including round 21 of 2026): 273 races, of which
+253 test races per model. The scores of the baselines on the same races are in
+[model.md](model.md#comparison-with-the-baselines). ΔMAE is the average difference per race with
+the previous row (paired over the same races), with the standard error in parentheses; negative
+is better.
 
-| Experiment | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | ΔMAE (SE) |
+| Experiment | MAE | Spearman | Winner correct | Podium overlap | Top-10 overlap | ΔMAE (SE) |
 |---|---:|---:|---:|---:|---:|---:|
 | `starting_position` | 3.527 | 0.635 | 56.1% | 2.024 | 7.648 | +0.010 (0.005)* |
 | + `driver_form` | 3.467 | 0.650 | 54.5% | 1.988 | 7.771 | −0.059 (0.023) |
@@ -191,46 +186,44 @@ negatief is beter.
 | + `circuit_history` | 3.441 | 0.655 | 53.0% | 2.024 | 7.791 | +0.004 (0.005) |
 | + `teammate` | 3.446 | 0.655 | 53.8% | 2.008 | 7.783 | +0.005 (0.010) |
 
-\* ten opzichte van de kwalificatiebaseline.
+\* compared with the qualifying baseline.
 
-**Conclusies**
+**Conclusions**
 
-1. `starting_position`: Ridge op alleen de kwalificatiepositie reproduceert de
-   kwalificatiebaseline, zoals verwacht. Het kleine verschil komt van de 22 rijen zonder
-   kwalificatiepositie, die de baseline altijd achteraan zet en Ridge via de vlag anders kan
-   plaatsen.
-2. `driver_form`: de duidelijkste winst (MAE −0.059, ongeveer 2.5 standaardfouten; Spearman
-   +0.015). Recente vorm voegt informatie toe bovenop de startpositie.
-3. `team_form`: een kleine verbetering die binnen de ruis valt. Teamsterkte zit waarschijnlijk
-   al grotendeels in de kwalificatiepositie en de coureursvorm.
-4. `championship`: een kleine, randgeldige verbetering (ongeveer 1.9 standaardfouten) en de
-   beste MAE en Spearman van de reeks.
-5. `circuit_history`: geen winst in een lineair model, in lijn met de kleine aantallen per
-   coureur-circuitcombinatie uit de [dataverkenning](exploration.md).
-6. `teammate`: geen winst; de kwalificatieposities bevatten de onderlinge vergelijking
-   waarschijnlijk al grotendeels.
-7. Over alles: de beste combinatie (t/m `championship`) verbetert de MAE met 0.080 posities ten
-   opzichte van de kwalificatiebaseline (ongeveer 2.8 standaardfouten) en is in 51% van de races
-   beter en in 39% slechter. Het aandeel juiste winnaars daalt wel van 56.1% (de
-   kwalificatiebaseline) naar 53.8%. Een waarschijnlijke verklaring is dat Ridge de fout over het
-   hele veld minimaliseert en de polesitter door vormfeatures soms terugzet.
-   [model.md](model.md) bekijkt dit opnieuw met rangschikkingsmodellen.
+1. `starting_position`: Ridge on the qualifying position alone reproduces the qualifying baseline,
+   as expected. The small difference comes from the 22 rows without a qualifying position, which
+   the baseline always places at the back and which Ridge can otherwise place via the flag.
+2. `driver_form`: the clearest gain (MAE −0.059, about 2.5 standard errors; Spearman +0.015).
+   Recent form adds information on top of the starting position.
+3. `team_form`: a small improvement that falls within the noise. Team strength is probably already
+   largely captured by the qualifying position and the driver form.
+4. `championship`: a small, marginally significant improvement (about 1.9 standard errors) and the
+   best MAE and Spearman of the series.
+5. `circuit_history`: no gain in a linear model, in line with the small numbers per
+   driver-circuit combination from the [data exploration](exploration.md).
+6. `teammate`: no gain; the qualifying positions probably already contain most of the mutual
+   comparison.
+7. Overall: the best combination (up to and including `championship`) improves the MAE by 0.080
+   positions compared with the qualifying baseline (about 2.8 standard errors) and is better in
+   51% of the races and worse in 39%. The share of correct winners does drop, from 56.1% (the
+   qualifying baseline) to 53.8%. A likely explanation is that Ridge minimises the error over the
+   whole field and sometimes pushes the pole sitter back because of the form features.
+   [model.md](model.md) examines this again with ranking models.
 
-De verschillen zijn klein, en dit zijn historische backtestscores, geen garantie voor
-toekomstige races. Alle groepen blijven standaard aan in de featuretabel. De featurekeuze per
-model is bij de modelkeuze gemaakt op de validatieraces (2015–2021); zie [model.md](model.md).
+The differences are small, and these are historical backtest scores, not a guarantee for future
+races. All groups stay enabled by default in the feature table. The feature choice per model was
+made on the validation races (2015–2021); see [model.md](model.md).
 
-## Beperkingen
+## Limitations
 
-- Team-ID's worden niet gekoppeld bij naamswijzigingen (bijvoorbeeld `force_india` →
-  `racing_point` → `aston_martin`, `toro_rosso` → `alphatauri` → `rb`, `renault` → `alpine`). Een
-  nieuwe `constructor_id` begint zonder teamhistorie.
-- Puntensystemen verschillen per periode: dubbele punten in de laatste race van 2014, een extra
-  punt voor de snelste ronde in 2019–2024 en sprints vanaf 2021. Puntenfeatures zijn daardoor niet
-  volledig vergelijkbaar over seizoenen.
-- Vormvensters lopen over seizoensgrenzen en reglementswissels (2022, 2026) heen.
-- De circuitfeature corrigeert niet voor teamsterkte: een coureur die van team wisselt, vergelijkt
-  zijn circuitresultaten met een gemiddelde uit verschillende auto's.
-- Finishposities zijn niet genormaliseerd voor de veldgrootte (18–22 deelnemers).
-- Kwalificatietijden, weer, bandenstrategie en trainingsdata zitten niet in de data en worden
-  niet gebruikt.
+- Team IDs are not linked on name changes (for example `force_india` → `racing_point` →
+  `aston_martin`, `toro_rosso` → `alphatauri` → `rb`, `renault` → `alpine`). A new
+  `constructor_id` starts without team history.
+- Point systems differ per period: double points in the last race of 2014, an extra point for the
+  fastest lap in 2019–2024 and sprints from 2021. Points features are therefore not fully
+  comparable across seasons.
+- Form windows run across season boundaries and regulation changes (2022, 2026).
+- The circuit feature does not correct for team strength: a driver who switches teams compares
+  his circuit results with an average over different cars.
+- Finishing positions are not normalised for the field size (18–22 participants).
+- Qualifying times, weather, tyre strategy and practice data are not in the data and are not used.

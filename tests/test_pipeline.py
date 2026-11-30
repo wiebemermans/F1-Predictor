@@ -1,12 +1,12 @@
-"""Integratietest: de volledige CLI-pipeline op een mini-dataset van drie gereden races.
+"""Integration test: the full CLI pipeline on a mini dataset of three races that have been run.
 
-`f1 fetch` -> `features` -> `backtest` (alle suites) -> `train` -> `predict` -> `evaluate`,
-zoals een nieuwe gebruiker ze uitvoert (zie docs/usage.md). Daarnaast een raceweekend zoals de
-workflows het automatisch doorlopen (docs/automation.md): `predict --next` en `readme` op
-verschillende momenten, de uitslag die binnenkomt, de backtests en `evaluate`. Jolpica wordt
-vervangen door de fixture `tests/fixtures/jolpica_mini.json` en alle paden wijzen naar een
-tijdelijke map; verder draait de echte code. Elke run loopt één keer per module, de tests
-controleren elk een stap.
+`f1 fetch` -> `features` -> `backtest` (all suites) -> `train` -> `predict` -> `evaluate`,
+as a new user runs them (see docs/usage.md). In addition a race weekend as the
+workflows run through it automatically (docs/automation.md): `predict --next` and `readme` at
+different moments, the result that comes in, the backtests and `evaluate`. Jolpica is
+replaced by the fixture `tests/fixtures/jolpica_mini.json` and all paths point to a
+temporary folder; otherwise the real code runs. Every run happens once per module, the tests
+each check one step.
 """
 
 import copy
@@ -43,10 +43,10 @@ from f1_predictor.readme import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "jolpica_mini.json"
-# Vangnet: mist er een omleiding, dan schrijft de pipeline in de repo en faalt de test.
+# Safety net: if a redirect is missing, the pipeline writes into the repo and the test fails.
 REPO_PATHS = (ROOT / "data", ROOT / "output", ROOT / "README.md")
-README_PLACEHOLDER = "Nog geen voorspelling."
-SCORE_PLACEHOLDER = "Nog geen gescoorde race."
+README_PLACEHOLDER = "No prediction yet."
+SCORE_PLACEHOLDER = "No scored race yet."
 CONFIG = {
     "data": {"start_season": 2023, "end_season": 2024},
     "model": {
@@ -65,12 +65,12 @@ COMMANDS = [
     ["backtest", "--suite", "features"],
     ["backtest"],
     ["train"],
-    ["predict", "--season", "2024", "--round", "1"],  # al gereden: retrospectieve voorspelling
-    ["predict", "--season", "2024", "--round", "2"],  # na de kwalificatie, vóór de race
+    ["predict", "--season", "2024", "--round", "1"],  # already run: retrospective prediction
+    ["predict", "--season", "2024", "--round", "2"],  # after qualifying, before the race
     ["evaluate"],
     ["readme"],
 ]
-# Met `min_train_races: 1` is 2023-1 alleen trainingshistorie.
+# With `min_train_races: 1` 2023-1 is only training history.
 TEST_RACES = [(2023, 2), (2024, 1)]
 CONTRACT_KEYS = {
     "schema_version",
@@ -85,7 +85,7 @@ CONTRACT_KEYS = {
 
 
 class FixtureClient(JolpicaClient):
-    """Jolpica zonder netwerk: `get` levert pagina's uit de fixture, `races` is de echte code."""
+    """Jolpica without network: `get` returns pages from the fixture, `races` is the real code."""
 
     def __init__(self, races_per_path: dict[str, list[dict]]) -> None:
         self._races = races_per_path
@@ -112,7 +112,7 @@ class PipelineRun:
 
 
 def _snapshot(*locations: Path) -> dict[str, tuple[int, int]]:
-    """Grootte en wijzigingstijd van elk bestand (of elk bestand in een map)."""
+    """Size and modification time of every file (or every file in a folder)."""
     files = {}
     for location in locations:
         if location.is_file():
@@ -128,7 +128,7 @@ def _snapshot(*locations: Path) -> dict[str, tuple[int, int]]:
 
 def _strict_json(path: Path) -> dict:
     def reject(constant: str) -> None:
-        raise AssertionError(f"Ongeldige JSON-constante in {path.name}: {constant}")
+        raise AssertionError(f"Invalid JSON constant in {path.name}: {constant}")
 
     return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject)
 
@@ -142,7 +142,7 @@ def _write_readme(path: Path) -> None:
 
 
 def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> dict:
-    """De CLI roept deze functies aan zonder paden; hier krijgen ze de tijdelijke map mee."""
+    """The CLI calls these functions without paths; here they get the temporary folder."""
     return {
         "fetch_seasons": partial(fetch_seasons, client=client),
         "write_feature_table": partial(
@@ -209,7 +209,7 @@ def pipeline(tmp_path_factory) -> PipelineRun:
         for args in COMMANDS:
             result = runner.invoke(cli.app, ["--config", str(config_path), *args])
             assert result.exit_code == 0, (
-                f"`f1 {' '.join(args)}` faalde:\n{result.output}\n{result.exception!r}"
+                f"`f1 {' '.join(args)}` failed:\n{result.output}\n{result.exception!r}"
             )
             stdout[" ".join(args)] = result.stdout
 
@@ -237,19 +237,19 @@ def test_fetch_stores_raw_results_with_special_cases_untouched(pipeline):
     raw = pd.concat(map(pd.read_parquet, sorted(pipeline.raw_dir.iterdir())), ignore_index=True)
     rows = raw.set_index(["season", "round", "driver_id"])
 
-    # Alleen gereden races: de kwalificatie van 2024-2 levert nog geen rijen op.
+    # Only races that have been run: the qualifying of 2024-2 yields no rows yet.
     assert sorted(set(zip(raw["season"], raw["round"], strict=True))) == [
         (2023, 1),
         (2023, 2),
         (2024, 1),
     ]
     assert len(raw) == 18
-    # Pitlane-start: grid 0 blijft staan, de kwalificatiepositie wordt apart bewaard.
+    # Pit-lane start: grid 0 stays, the qualifying position is stored separately.
     assert rows.loc[(2023, 1, "fay"), "grid"] == 0
     assert rows.loc[(2023, 1, "fay"), "quali_position"] == 6
     assert pd.isna(rows.loc[(2023, 2, "dex"), "quali_position"])
     assert rows.loc[(2023, 1, "dex"), ["position_text", "status"]].tolist() == ["R", "Engine"]
-    # Beide statusvocabulaires blijven zoals de API ze levert.
+    # Both status vocabularies stay as the API delivers them.
     assert set(raw.loc[raw["season"] == 2023, "status"]) == {"Finished", "+1 Lap", "Engine"}
     assert set(raw.loc[raw["season"] == 2024, "status"]) == {"Finished", "Lapped", "Retired"}
     assert rows.loc[(2023, 2, "ben"), "sprint_points"] == 8.0
@@ -262,11 +262,11 @@ def test_features_use_qualifying_position_and_earlier_races(pipeline):
 
     assert len(features) == 18
     assert set(feature_columns(pipeline.project.features)) <= set(features.columns)
-    # Startpositie uit de kwalificatie (P6), niet de definitieve grid (pitlane, 0).
+    # Start position from qualifying (P6), not the final grid (pit lane, 0).
     assert rows.loc[(2023, 1, "fay"), "start_position"] == 6.0
-    # Zonder kwalificatie: achteraan het veld van zes, met een vlag.
+    # Without qualifying: at the back of the field of six, with a flag.
     assert rows.loc[(2023, 2, "dex"), ["start_position", "start_quali_missing"]].tolist() == [6, 1]
-    # Circuithistoriek over de seizoensgrens heen: alpha_ring is één keer eerder gereden.
+    # Circuit history across the season boundary: alpha_ring has raced here once before.
     assert rows.loc[(2023, 1, "ada"), "circuit_prior_races"] == 0
     assert rows.loc[(2024, 1, "ada"), "circuit_prior_races"] == 1
 
@@ -285,7 +285,7 @@ def test_backtests_score_every_model_on_the_same_races(pipeline):
 
     comparison = _strict_json(pipeline.output_dir / "model_comparison.json")
     assert comparison["final_model"] == pipeline.project.final_spec.name
-    # Alle testraces liggen na 2021: geen validatieperiode, wel holdout en alles.
+    # All test races are after 2021: no validation period, but holdout and all.
     assert set(comparison["periods"]) == {"holdout", "all"}
     assert {row["model"] for row in comparison["periods"]["all"]} == expected_models
 
@@ -322,11 +322,11 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
         ranks = [row["predicted_position"] for row in payload["predictions"]]
         assert ranks == list(range(1, 7))
 
-    # Retrospectief: getraind op de twee races ervóór, niet op de race zelf.
+    # Retrospective: trained on the two races before it, not on the race itself.
     assert past["result_known"] is True
     assert past["model"]["training"]["last_race"] == {"season": 2023, "round": 2}
     assert past["model"]["training"]["races"] == 2
-    # Komende race: deelnemers uit de live kwalificatie, inclusief rookie gus zonder historie.
+    # Upcoming race: participants from the live qualifying, including rookie gus without history.
     assert upcoming["result_known"] is False
     assert "2024/2/qualifying" in pipeline.client.paths
     assert upcoming["race"] == {
@@ -342,31 +342,31 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
 
     assert _strict_json(predictions_dir / "latest.json") == upcoming
     table = pipeline.stdout["predict --season 2024 --round 2"]
-    assert table.splitlines()[0].startswith("Bravo Grand Prix 2024 (ronde 2)")
+    assert table.splitlines()[0].startswith("Bravo Grand Prix 2024 (round 2)")
     assert "GUS" in table
 
 
 def test_evaluate_skips_retrospective_and_unraced_predictions(pipeline):
     history = _strict_json(pipeline.output_dir / "prediction_history.json")
 
-    # 2024-1 is retrospectief voorspeld en 2024-2 is nog niet gereden: niets te scoren, maar
-    # het bestand bestaat, zodat een website altijd iets kan inlezen.
+    # 2024-1 was predicted retrospectively and 2024-2 has not been run yet: nothing to score, but
+    # the file exists, so a website can always read something.
     assert history["races"] == []
     assert history["summary"] == []
-    assert pipeline.stdout["evaluate"].startswith("Nog geen voorspellingen")
+    assert pipeline.stdout["evaluate"].startswith("No pre-race predictions")
 
 
 def test_readme_shows_the_upcoming_race_not_the_retrospective_one(pipeline):
     text = (pipeline.output_dir.parent / "README.md").read_text(encoding="utf-8")
 
-    assert "**Bravo Grand Prix 2024** (ronde 2" in text
-    assert "ronde 1" not in text
+    assert "**Bravo Grand Prix 2024** (round 2" in text
+    assert "round 1" not in text
     assert README_PLACEHOLDER not in text
-    # De historiek heeft nog geen gescoorde race: het scoreblok blijft staan.
+    # The history has no scored race yet: the score block stays.
     assert SCORE_PLACEHOLDER in text
 
 
-# --- Een raceweekend zoals de workflows het doorlopen (docs/automation.md) ---
+# --- A race weekend as the workflows run through it (docs/automation.md) ---
 
 
 @dataclass
@@ -382,10 +382,10 @@ class WeekendRun:
 
 @pytest.fixture(scope="module")
 def weekend(tmp_path_factory) -> WeekendRun:
-    """Vrijdag tot en met maandag rond 2024-2 (kwalificatie za 15:00Z, race zo 14:00Z).
+    """Friday through Monday around 2024-2 (qualifying Sat 15:00Z, race Sun 14:00Z).
 
-    Na elke stap worden de map met voorspellingen en de README vastgelegd, zodat de tests
-    kunnen nagaan wanneer er iets geschreven werd.
+    After every step the predictions folder and the README are captured, so the tests
+    can check when something was written.
     """
     root = tmp_path_factory.mktemp("weekend")
     raw_dir = root / "data" / "raw"
@@ -413,37 +413,37 @@ def weekend(tmp_path_factory) -> WeekendRun:
                 )
             result = runner.invoke(cli.app, ["--config", str(config_path), *args])
             assert result.exit_code == 0, (
-                f"{label}: `f1 {' '.join(args)}` faalde:\n{result.output}\n{result.exception!r}"
+                f"{label}: `f1 {' '.join(args)}` failed:\n{result.output}\n{result.exception!r}"
             )
             stdout[label] = result.stdout
             predictions[label] = _snapshot(output_dir / "predictions")
             readme[label] = readme_path.read_text(encoding="utf-8")
 
         def scheduled(label: str, now: str) -> None:
-            """Eén run van predict.yml: `predict --next`, daarna `readme`."""
+            """One run of predict.yml: `predict --next`, then `readme`."""
             run(label, ["predict", "--next"], now)
             run(f"{label}: readme", ["readme"])
 
         run("fetch", ["fetch"])
-        scheduled("vrijdag", "2024-03-15T21:17:00+00:00")
-        # De kwalificatie is begonnen, maar Jolpica heeft de uitslag nog niet verwerkt.
+        scheduled("friday", "2024-03-15T21:17:00+00:00")
+        # Qualifying has started, but Jolpica has not processed the result yet.
         qualifying = data.pop("2024/2/qualifying")
-        scheduled("tijdens de kwalificatie", "2024-03-16T15:17:00+00:00")
+        scheduled("during qualifying", "2024-03-16T15:17:00+00:00")
         data["2024/2/qualifying"] = qualifying
-        scheduled("na de kwalificatie", "2024-03-16T18:17:00+00:00")
-        scheduled("later op zaterdag", "2024-03-16T21:17:00+00:00")
-        # De race is gereden en Jolpica heeft de uitslag verwerkt. 2024 is een afgesloten
-        # seizoen voor `fetch` (vóór dit jaar), dus pas `--force` haalt het opnieuw op.
-        data["2024/results"].append(data["_uitslag_2024_2"])
-        run("fetch na de race", ["fetch", "--force"])
-        scheduled("zondagavond", "2024-03-17T18:17:00+00:00")
-        run("retrospectief", ["predict", "--season", "2024", "--round", "2"])
-        run("retrospectief: readme", ["readme"])
+        scheduled("after qualifying", "2024-03-16T18:17:00+00:00")
+        scheduled("later on saturday", "2024-03-16T21:17:00+00:00")
+        # The race has been run and Jolpica has processed the result. 2024 is a closed
+        # season for `fetch` (before this year), so only `--force` fetches it again.
+        data["2024/results"].append(data["_result_2024_2"])
+        run("fetch after the race", ["fetch", "--force"])
+        scheduled("sunday evening", "2024-03-17T18:17:00+00:00")
+        run("retrospective", ["predict", "--season", "2024", "--round", "2"])
+        run("retrospective: readme", ["readme"])
         run("backtest baselines", ["backtest", "--suite", "baselines"])
         run("backtest features", ["backtest", "--suite", "features"])
         run("backtest", ["backtest"])
         run("evaluate", ["evaluate"])
-        # Zoals post-race.yml: na `evaluate` werkt `readme` het scoreblok bij.
+        # Like post-race.yml: after `evaluate`, `readme` updates the score block.
         run("evaluate: readme", ["readme"])
 
     return WeekendRun(
@@ -462,41 +462,41 @@ def test_weekend_leaves_repository_data_and_output_untouched(weekend):
 
 
 def test_predict_next_waits_for_qualifying_and_writes_once(weekend):
-    # Vóór de kwalificatie en zolang Jolpica er geen uitslag van heeft: niets te voorspellen.
-    assert weekend.predictions["vrijdag"] == {}
-    assert weekend.predictions["tijdens de kwalificatie"] == {}
-    assert weekend.stdout["vrijdag"] == ""
-    assert weekend.stdout["tijdens de kwalificatie"] == ""
-    assert "2024" in weekend.client.paths  # de kalender
+    # Before qualifying and as long as Jolpica has no result for it: nothing to predict.
+    assert weekend.predictions["friday"] == {}
+    assert weekend.predictions["during qualifying"] == {}
+    assert weekend.stdout["friday"] == ""
+    assert weekend.stdout["during qualifying"] == ""
+    assert "2024" in weekend.client.paths  # the calendar
 
-    after_qualifying = weekend.predictions["na de kwalificatie"]
+    after_qualifying = weekend.predictions["after qualifying"]
     assert sorted(Path(path).name for path in after_qualifying) == ["2024-02.json", "latest.json"]
     saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
     assert saved["result_known"] is False
     assert saved["model"]["training"]["last_race"] == {"season": 2024, "round": 1}
-    # Een latere run met dezelfde kwalificatie herschrijft niets (geen lege commit).
-    assert weekend.predictions["later op zaterdag"] == after_qualifying
+    # A later run with the same qualifying rewrites nothing (no empty commit).
+    assert weekend.predictions["later on saturday"] == after_qualifying
 
 
 def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
-    # Zolang er geen voorspelling is, blijft de README zoals ze was.
-    assert README_PLACEHOLDER in weekend.readme["vrijdag: readme"]
-    assert weekend.readme["tijdens de kwalificatie: readme"] == weekend.readme["vrijdag"]
+    # As long as there is no prediction, the README stays as it was.
+    assert README_PLACEHOLDER in weekend.readme["friday: readme"]
+    assert weekend.readme["during qualifying: readme"] == weekend.readme["friday"]
 
-    shown = weekend.readme["na de kwalificatie: readme"]
+    shown = weekend.readme["after qualifying: readme"]
     saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
     assert README_PLACEHOLDER not in shown
-    assert "**Bravo Grand Prix 2024** (ronde 2, race op 2024-03-17)" in shown
-    assert "[Volledige voorspelling](output/predictions/2024-02.json)" in shown
+    assert "**Bravo Grand Prix 2024** (round 2, race on 2024-03-17)" in shown
+    assert "[Full prediction](output/predictions/2024-02.json)" in shown
     rows = [line for line in shown.splitlines() if line.startswith("| ") and "Pos" not in line]
     assert [row.split(" | ")[1] for row in rows] == [
         row["driver_code"] for row in saved["predictions"][:3]
     ]
-    # Latere runs, ook na de race en na een retrospectieve voorspelling: niets verandert.
+    # Later runs, also after the race and after a retrospective prediction: nothing changes.
     later = [
-        "later op zaterdag: readme",
-        "zondagavond: readme",
-        "retrospectief: readme",
+        "later on saturday: readme",
+        "sunday evening: readme",
+        "retrospective: readme",
         "evaluate",
     ]
     for label in later:
@@ -504,14 +504,14 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
 
 
 def test_after_the_race_the_pre_race_prediction_is_kept(weekend):
-    before_race = weekend.predictions["later op zaterdag"]
+    before_race = weekend.predictions["later on saturday"]
 
-    # Zondagavond is de volgende race ronde 3; die kwalificatie komt pas zaterdag.
-    assert weekend.predictions["zondagavond"] == before_race
-    assert weekend.stdout["zondagavond"] == ""
-    # Een retrospectieve voorspelling van dezelfde race vervangt die van vooraf niet.
-    assert weekend.predictions["retrospectief"] == before_race
-    assert "Retrospectief" in weekend.stdout["retrospectief"]
+    # On Sunday evening the next race is round 3; that qualifying only comes on Saturday.
+    assert weekend.predictions["sunday evening"] == before_race
+    assert weekend.stdout["sunday evening"] == ""
+    # A retrospective prediction of the same race does not replace the pre-race one.
+    assert weekend.predictions["retrospective"] == before_race
+    assert "Retrospective" in weekend.stdout["retrospective"]
     assert weekend.predictions["evaluate"] == before_race
 
 
@@ -523,25 +523,25 @@ def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
     entry = history["races"][0]
     assert entry["prediction_generated_at"] == saved["generated_at"]
     assert entry["model"] == saved["model"]["name"]
-    # dex kwalificeerde maar startte niet, reserve hal reed zonder kwalificatie.
+    # dex qualified but did not start, reserve hal drove without qualifying.
     assert entry["not_in_result"] == ["dex"]
     assert entry["not_in_prediction"] == ["hal"]
     assert entry["drivers_scored"] == 5
-    # Kwalificatie ada, gus, cora, ben, eli tegen de uitslag gus, ada, cora, ben, eli.
+    # Qualifying ada, gus, cora, ben, eli against the result gus, ada, cora, ben, eli.
     reference = entry["scores"]["qualifying_position"]
     assert reference["mae_positions"] == pytest.approx(0.4)
     assert reference["spearman"] == pytest.approx(0.9)
     assert (reference["winner_hit"], reference["podium_overlap"]) == (0, 3)
     assert {row["model"] for row in history["summary"]} == {"prediction", "qualifying_position"}
-    # Positiescore: eli viel uit ("R") en telt niet; kwalificatie ada, gus, cora, ben tegen
-    # gus, ada, cora, ben -> MAE 0.5 tegen MAE_willekeurig 1.25 bij k = 4.
+    # Position score: eli retired ("R") and does not count; qualifying ada, gus, cora, ben against
+    # gus, ada, cora, ben -> MAE 0.5 against MAE_random 1.25 at k = 4.
     assert entry["not_classified"] == ["eli"]
     assert reference["position_score"] == pytest.approx(60.0)
     stdout = weekend.stdout["evaluate"]
-    assert stdout.startswith("Voorspellingen vooraf tegen de uitslag (1 race)")
-    assert "Gemiddeld: positiescore" in stdout
-    assert "Niet geklasseerd, telt niet mee: ELI (R)" in stdout
-    # De backtests tellen de nieuwe race mee, net als in de workflow na de race.
+    assert stdout.startswith("Pre-race predictions against the result (1 race)")
+    assert "Average: position score" in stdout
+    assert "Not classified, does not count: ELI (R)" in stdout
+    # The backtests count the new race, as in the workflow after the race.
     models = pd.read_csv(weekend.output_dir / "backtest_models.csv")
     assert (2024, 2) in set(zip(models["season"], models["round"], strict=True))
     assert models["position_score"].notna().all()
@@ -553,11 +553,13 @@ def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
     before = weekend.readme["evaluate"]
     after = weekend.readme["evaluate: readme"]
 
-    # Tot `evaluate` gaf er geen gescoorde race; het voorspellingsblok verandert niet.
+    # Until `evaluate` there was no scored race; the prediction block does not change.
     assert SCORE_PLACEHOLDER in before
     assert after.split(SCORE_START)[0] == before.split(SCORE_START)[0]
     block = after[after.index(SCORE_START) : after.index(SCORE_END)]
     assert SCORE_PLACEHOLDER not in block
-    assert f"| Vorige race: Bravo Grand Prix 2024 (ronde 2) | {round(model_score)} | 60 |" in block
-    assert f"| Gemiddelde (1 race) | {round(model_score)} | 60 |" in block
-    assert "[Alle scores per race](output/prediction_history.json)" in block
+    assert (
+        f"| Previous race: Bravo Grand Prix 2024 (round 2) | {round(model_score)} | 60 |" in block
+    )
+    assert f"| Average (1 race) | {round(model_score)} | 60 |" in block
+    assert "[All scores per race](output/prediction_history.json)" in block

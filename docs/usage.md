@@ -1,13 +1,12 @@
-# Gebruik: configuratie, CLI en uitvoer
+# Usage: configuration, CLI and output
 
-Alles loopt via één command line interface (`uv run f1 ...`). Elk commando leest de
-instellingen uit `config/config.yaml`. Dit document beschrijft de configuratievelden, de
-commando's, de uitvoerbestanden met het JSON-formaat voor een website, en de meest
-voorkomende fouten.
+Everything runs through a single command line interface (`uv run f1 ...`). Every command reads its
+settings from `config/config.yaml`. This document describes the configuration fields, the commands,
+the output files with the JSON format for a website, and the most common errors.
 
-## Snel starten
+## Quick start
 
-Van een lege machine (met Git en [uv](https://docs.astral.sh/uv/)) tot een voorspelling:
+From an empty machine (with Git and [uv](https://docs.astral.sh/uv/)) to a prediction:
 
 ```powershell
 git clone https://github.com/wiebemermans/F1-Predictor.git; cd F1-Predictor
@@ -16,226 +15,223 @@ uv run f1 fetch
 uv run f1 predict --season 2026 --round 22
 ```
 
-`f1 fetch` haalt alle seizoenen vanaf 2014 op (enkele minuten bij de eerste keer; daarna
-alleen het lopende seizoen). `f1 predict` voorspelt de finishvolgorde van één race. Dat kan
-pas **na de kwalificatie**: daarvoor is de deelnemerslijst met kwalificatieposities nodig.
-Het commando toont een tabel en schrijft de voorspelling als JSON naar `output/predictions/`.
-`uv run f1 predict --next` zoekt de race zelf op in de kalender en doet niets zolang de
-kwalificatie nog niet verwerkt is; zo draait het ook automatisch elk raceweekend
+`f1 fetch` fetches all seasons from 2014 onwards (a few minutes the first time; afterwards only the
+current season). `f1 predict` predicts the finishing order of one race. That can only be done
+**after qualifying**: before that, the list of drivers with their qualifying positions is needed.
+The command shows a table and writes the prediction as JSON to `output/predictions/`.
+`uv run f1 predict --next` looks up the race itself in the calendar and does nothing as long as
+qualifying has not been processed yet; this is also how it runs automatically every race weekend
 ([automation.md](automation.md)).
 
-## Configuratie: `config/config.yaml`
+## Configuration: `config/config.yaml`
 
-Een ander bestand gebruiken kan met `uv run f1 --config pad/naar/config.yaml <commando>`.
-Onbekende sleutels (bv. een tikfout) en ongeldige waarden worden geweigerd met een melding die
-de sleutel noemt. De secties `data`, `features` en `backtest` zijn optioneel; ontbrekende velden
-krijgen de default uit de tabel. De sectie `model` is verplicht.
+Another file can be used with `uv run f1 --config path/to/config.yaml <command>`. Unknown keys (e.g.
+a typo) and invalid values are rejected with a message that names the key. The `data`, `features`
+and `backtest` sections are optional; missing fields get the default from the table. The `model`
+section is required.
 
-| Veld | Default | Toegestane waarden | Betekenis |
+| Field | Default | Allowed values | Meaning |
 |---|---|---|---|
-| `data.start_season` | `2014` | geheel getal vanaf 1950 | eerste seizoen voor `f1 fetch` |
-| `data.end_season` | `null` | `null` of geheel getal ≥ `start_season` | laatste seizoen voor `f1 fetch`; `null` is het huidige kalenderjaar |
-| `features.groups` | alle zes groepen | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate` | welke featuregroepen gebouwd worden; moet minstens de groepen van elk model in `model.tuned` bevatten |
-| `features.form_windows` | `[3, 5]` | unieke positieve gehele getallen | vensters (in races) voor coureurs- en teamvorm |
-| `features.rate_window` | `10` | positief geheel getal | venster voor uitvalpercentage en teamgenoot-winstpercentage |
-| `features.circuit_shrinkage` | `3.0` | eindig getal ≥ 0 | krimp van de circuitafwijking naar 0 bij weinig historie |
-| `model.final` | (verplicht) | een familie uit `model.tuned` | eindmodel voor `f1 train` en `f1 predict` |
-| `model.tuned.<familie>` | (verplicht) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | de gekozen configuratie per modelfamilie; `f1 backtest` vergelijkt ze met de baselines |
-| `model.tuned.<familie>.feature_set` | `all` | `all`, `upto_championship` | featureset van het model |
-| `model.tuned.<familie>.params` | `{}` | Ridge: alleen `alpha`. XGBoost: elke XGBoost-parameter behalve `objective` en `subsample` | hyperparameters; ontbrekende XGBoost-parameters krijgen de defaults uit `DEFAULT_XGB_PARAMS` |
-| `backtest.min_train_races` | `20` | geheel getal ≥ 0 | de eerste races die alleen trainingshistorie zijn; ook het minimum aan eerdere races voor `f1 predict` |
+| `data.start_season` | `2014` | integer from 1950 | first season for `f1 fetch` |
+| `data.end_season` | `null` | `null` or integer ≥ `start_season` | last season for `f1 fetch`; `null` is the current calendar year |
+| `features.groups` | all six groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate` | which feature groups are built; must contain at least the groups of every model in `model.tuned` |
+| `features.form_windows` | `[3, 5]` | unique positive integers | windows (in races) for driver and team form |
+| `features.rate_window` | `10` | positive integer | window for the retirement rate and the teammate win rate |
+| `features.circuit_shrinkage` | `3.0` | finite number ≥ 0 | shrinkage of the circuit deviation toward 0 when history is short |
+| `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
+| `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
+| `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship` | feature set of the model |
+| `model.tuned.<family>.params` | `{}` | Ridge: only `alpha`. XGBoost: every XGBoost parameter except `objective` and `subsample` | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS` |
+| `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 
-De featuregroepen staan in [features.md](features.md), de modelfamilies en de tuning in
-[model.md](model.md). `subsample` is verboden omdat rijsampling in XGBoost afhangt van het
-aantal threads: dezelfde configuratie zou per machine een ander model geven.
+The feature groups are described in [features.md](features.md), the model families and the tuning in
+[model.md](model.md). `subsample` is forbidden because row sampling in XGBoost depends on the number
+of threads: the same configuration would give a different model on each machine.
 
-De vastgelegde keuze in `model` volgt uit de selectieregels in [model.md](model.md), toegepast
-op `output/model_tuning.csv`. De test `test_configured_models_follow_from_the_selection_rules`
-bewaakt dat. Kies je bewust een ander model, pas dan ook die test aan en leg de reden vast in
-[model.md](model.md). Na een wijziging in `features` is de tuning niet meer vergelijkbaar;
-voer dan `f1 tune` opnieuw uit.
+The fixed choice in `model` follows from the selection rules in [model.md](model.md), applied to
+`output/model_tuning.csv`. The test `test_configured_models_follow_from_the_selection_rules` guards
+that. If you deliberately choose a different model, also adjust that test and record the reason in
+[model.md](model.md). After a change to `features`, the tuning is no longer comparable; then run
+`f1 tune` again.
 
-## Commando's
+## Commands
 
-Algemene opties staan vóór het commando: `--config`/`-c` (configuratiebestand) en
-`--verbose`/`-v` (debuglogging). Statusmeldingen en fouten gaan via logging naar stderr; alleen
-de tabellen van `f1 predict` en `f1 evaluate` komen op stdout. Bij een fout eindigt elk commando
-met exitcode 1; ongeldige of ontbrekende opties geven exitcode 2. `f1 predict --next` zonder
-race om te voorspellen is geen fout (exitcode 0).
+General options go before the command: `--config`/`-c` (configuration file) and `--verbose`/`-v`
+(debug logging). Status messages and errors go to stderr via logging; only the tables of
+`f1 predict` and `f1 evaluate` go to stdout. On an error, each command ends with exit code 1;
+invalid or missing options give exit code 2. `f1 predict --next` without a race to predict is not an
+error (exit code 0).
 
-| Commando | Wat het doet | Duur |
+| Command | What it does | Duration |
 |---|---|---|
-| `f1 fetch [--start J] [--end J] [--force]` | haalt seizoenen op bij Jolpica naar `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minuten (eerste keer) |
-| `f1 features` | bouwt `data/processed/features.parquet` | seconden |
-| `f1 backtest [--suite models\|features\|baselines]` | walk-forward-backtest; standaard de baselines en de modellen uit `model.tuned` | ~1 min |
-| `f1 tune` | tuningrooster op de validatieraces 2015–2021; meldt of de regels een andere keuze geven dan de configuratie, maar past die niet aan | ~45 min |
-| `f1 train` | traint het eindmodel op alle races en schrijft model, metadata en featurebelang | seconden |
-| `f1 predict --season J --round R` | voorspelt één race na de kwalificatie | seconden |
-| `f1 predict --next` | voorspelt de volgende race volgens de kalender, zodra de kwalificatie in Jolpica staat; anders niets | seconden |
-| `f1 evaluate` | zet elke voorspelling van vóór de race naast de uitslag (met de positiescore), schrijft `output/prediction_history.json` en toont een tabel per coureur van de laatste race | seconden |
-| `f1 readme` | werkt de twee blokken in `README.md` bij: de top 3 van de laatste voorspelling vooraf en de positiescore van de vorige race met het gemiddelde | seconden |
+| `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
+| `f1 features` | builds `data/processed/features.parquet` | seconds |
+| `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
+| `f1 tune` | tuning grid on the validation races 2015–2021; reports whether the rules give a different choice than the configuration, but does not change it | ~45 min |
+| `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
+| `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
+| `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
+| `f1 evaluate` | puts every pre-race prediction next to the result (with the position score), writes `output/prediction_history.json` and shows a table per driver for the last race | seconds |
+| `f1 readme` | updates the two blocks in `README.md`: the top 3 of the latest pre-race prediction and the position score of the previous race with the average | seconds |
 
-De dataverkenning is geen `f1`-commando: `uv run python -m f1_predictor.evaluation.explore`
-leest `data/raw/`, schrijft de analyse-CSV's naar `output/` en het rapport naar
+The data exploration is not an `f1` command: `uv run python -m f1_predictor.evaluation.explore`
+reads `data/raw/`, writes the analysis CSVs to `output/` and the report to
 [exploration.md](exploration.md).
 
-Voorbeelden:
+Examples:
 
 ```powershell
-uv run f1 fetch --start 2020 --end 2021   # alleen 2020 en 2021
-uv run f1 fetch --force                    # ook afgesloten seizoenen opnieuw ophalen
-uv run f1 backtest --suite baselines       # alleen de baselines: output/backtest_baselines.csv
-uv run f1 backtest --suite features        # de featuregroepen: output/backtest_features.csv
+uv run f1 fetch --start 2020 --end 2021   # only 2020 and 2021
+uv run f1 fetch --force                    # also re-fetch closed seasons
+uv run f1 backtest --suite baselines       # baselines only: output/backtest_baselines.csv
+uv run f1 backtest --suite features        # the feature groups: output/backtest_features.csv
 uv run f1 -v predict --season 2026 --round 22
-uv run f1 predict --next                   # de volgende race, als de kwalificatie verwerkt is
-uv run f1 evaluate                         # voorspellingen vooraf tegen de uitslag
-uv run f1 readme                           # top 3 en positiescore in README.md
-uv run python -m f1_predictor.evaluation.explore   # dataverkenning: CSV's en rapport
+uv run f1 predict --next                   # the next race, if qualifying has been processed
+uv run f1 evaluate                         # pre-race predictions against the result
+uv run f1 readme                           # top 3 and position score in README.md
+uv run python -m f1_predictor.evaluation.explore   # data exploration: CSVs and report
 ```
 
-### Hoe `f1 predict` werkt
+### How `f1 predict` works
 
-1. De lokale data moet alle eerdere ronden van het seizoen bevatten; anders volgt de melding
-   om eerst `f1 fetch` uit te voeren.
-2. Staat de race nog niet in de lokale data, dan komen de deelnemers, teams en
-   kwalificatieposities live van Jolpica (zonder cache, zodat een lege respons van vóór de
-   kwalificatie niet blijft hangen). Staat de race er al in, dan is de voorspelling
-   **retrospectief**: de uitslag wordt gewist en alleen eerdere races tellen
-   (`result_known: true` in de JSON).
-3. Het eindmodel (`model.final`) wordt opnieuw getraind op alle races vóór deze race. Dat
-   duurt enkele seconden en geeft exact dezelfde voorspelling als deze race in de backtest.
-   Een apart opgeslagen model is daarvoor niet nodig.
-4. De voorspelling gaat naar `output/predictions/{seizoen}-{ronde}.json`; `latest.json` wordt
-   een kopie van de chronologisch laatste voorspelde race (een test op een oude race vervangt
-   de voorspelling voor de komende race dus niet).
-5. Het bestand wordt alleen herschreven als de voorspelling inhoudelijk verandert
-   (`generated_at` en `run` tellen niet mee). Een bestaande voorspelling van vóór de race
-   (`result_known: false`) wordt nooit vervangen door een retrospectieve: alleen die eerste is
-   een echte voorspelling vooraf, en `f1 evaluate` scoort precies die. De tabel verschijnt wel.
+1. The local data must contain all earlier rounds of the season; otherwise the message asks you to
+   run `f1 fetch` first.
+2. If the race is not yet in the local data, the participants, teams and qualifying positions come
+   live from Jolpica (without cache, so that an empty response from before qualifying does not get
+   stuck). If the race is already in the data, the prediction is **retrospective**: the result is
+   removed and only earlier races count (`result_known: true` in the JSON).
+3. The final model (`model.final`) is retrained on all races before this race. That takes a few
+   seconds and gives exactly the same prediction as this race in the backtest. A separately saved
+   model is not needed for that.
+4. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy of
+   the chronologically latest predicted race (a test on an old race therefore does not replace the
+   prediction for the upcoming race).
+5. The file is only rewritten if the prediction changes in substance (`generated_at` and `run` do
+   not count). An existing pre-race prediction (`result_known: false`) is never replaced by a
+   retrospective one: only the first is a real pre-race prediction, and `f1 evaluate` scores exactly
+   that one. The table does still appear.
 
-Met `--next` in plaats van `--season` en `--round` bepaalt de racekalender van het lopende jaar
-(UTC) welke race het is: de eerste race die nog niet gestart is. Is er geen meer, is de
-kwalificatie nog niet begonnen of staat haar uitslag nog niet in Jolpica, dan meldt het commando
-dat er niets te voorspellen is en eindigt het met exitcode 0. Er wordt nooit na de start van een
-race voorspeld. De afwegingen staan in [automation.md](automation.md#hoe-f1-predict---next-beslist).
+With `--next` instead of `--season` and `--round`, the race calendar of the current year (UTC)
+determines which race it is: the first race that has not started yet. If there are none left, if
+qualifying has not started yet, or if its result is not yet in Jolpica, the command reports that
+there is nothing to predict and ends with exit code 0. A prediction is never made after a race has
+started. The trade-offs are described in
+[automation.md](automation.md#how-f1-predict---next-decides).
 
-Beperkingen:
+Limitations:
 
-- Het veld is de kwalificatie-uitslag. Een coureur zonder kwalificatieresultaat ontbreekt in
-  de voorspelling; in de historische data is het veld de race-uitslag, inclusief niet-starters.
-- Gridstraffen die na de kwalificatie bekend worden, zitten er niet in (`quali_position`, zie
+- The field is the qualifying result. A driver without a qualifying result is missing from the
+  prediction; in the historical data the field is the race result, including non-starters.
+- Grid penalties that become known after qualifying are not included (`quali_position`, see
   [evaluation.md](evaluation.md)).
-- Met `--season` en `--round` wordt een ronde na het einde van het seizoen gemeld als
-  ontbrekende ronden of ontbrekende kwalificatie; `--next` gebruikt de kalender.
-- Voor ronde 1 van een nieuw seizoen kan `f1 predict` niet controleren of het vorige seizoen
-  lokaal compleet is. Voer na de laatste race van het jaar dus `f1 fetch` uit.
+- With `--season` and `--round`, a round after the end of the season is reported as missing rounds
+  or missing qualifying; `--next` uses the calendar.
+- For round 1 of a new season, `f1 predict` cannot check whether the previous season is complete
+  locally. So run `f1 fetch` after the last race of the year.
 
-### Wat `f1 evaluate` toont
+### What `f1 evaluate` shows
 
-Na het schrijven van `output/prediction_history.json` toont `f1 evaluate` eerst één regel per
-gescoorde race (MAE en positiescore van de voorspelling en van de kwalificatievolgorde, winnaar
-en podium) met de gemiddelden. Daarna volgt een tabel per coureur van **alleen de laatst
-gescoorde race**; de andere races staan volledig in de JSON. Ingekort voorbeeld (verzonnen
-cijfers):
+After writing `output/prediction_history.json`, `f1 evaluate` first shows one line per scored race
+(MAE and position score of the prediction and of the qualifying order, winner and podium), with the
+averages. Then follows a table per driver for **only the last scored race**; the other races are
+included in full in the JSON. Shortened example (invented figures):
 
 ```text
-Voorspellingen vooraf tegen de uitslag (1 race)
-Race                                 MAE  Kwal.  Score  Kwal.  Winnaar  Podium
-2026 R22 Qatar Grand Prix           3.12   3.40     59     51     goed     2/3
-Gemiddeld: MAE 3.12 tegen 3.40 voor de kwalificatievolgorde (ΔMAE -0.28)
-Gemiddeld: positiescore 59 tegen 51 voor de kwalificatievolgorde (1 race met een score)
+Pre-race predictions against the result (1 race)
+Race                                 MAE  Qual.  Score  Qual.   Winner  Podium
+2026 R22 Qatar Grand Prix           3.12   3.40     59     51      hit     2/3
+Average: MAE 3.12 against 3.40 for the qualifying order (ΔMAE -0.28)
+Average: position score 59 against 51 for the qualifying order (1 race with a score)
 
-2026 R22 Qatar Grand Prix: positiescore 59 tegen 51 voor de kwalificatievolgorde
-Plaatsen binnen de 20 geklasseerde coureurs; verschil = uitslag − voorspeld
-Coureur  Voorspeld  Uitslag  Verschil
-ANT              1        2        +1
-RUS              2        1        -1
-NOR              3        3         0
-Niet geklasseerd, telt niet mee: ALB (R), HAM (R)
+2026 R22 Qatar Grand Prix: position score 59 against 51 for the qualifying order
+Places within the 20 classified drivers; difference = result − predicted
+Driver   Predicted   Result Difference
+ANT              1        2         +1
+RUS              2        1         -1
+NOR              3        3          0
+Not classified, does not count: ALB (R), HAM (R)
 ```
 
-De plaatsen in de tabel zijn die binnen de geklasseerde coureurs, precies wat de positiescore
-telt ([evaluation.md](evaluation.md#positiescore)). Een positief verschil betekent
-dat de coureur verder achteraan eindigde dan voorspeld. Een race zonder score toont `-`.
+The positions in the table are those among the classified drivers, exactly what the position score
+counts ([evaluation.md](evaluation.md#position-score)). A positive difference means the driver
+finished further back than predicted. A race without a score shows `-`.
 
-### README-blokken (`f1 readme`)
+### README blocks (`f1 readme`)
 
-`f1 readme` werkt twee blokken in `README.md` bij. De rest van de README blijft ongemoeid, net
-als de regeleinden.
+`f1 readme` updates two blocks in `README.md`. The rest of the README is left alone, as are the line
+endings.
 
-**Voorspelling** (tussen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->`): de
-chronologisch laatste voorspelling van vóór de race in `output/predictions/`
-(`result_known: false`; retrospectieve voorspellingen tellen niet mee), met racenaam, model en
-top 3 (coureur, team, kwalificatiepositie) en een link naar de JSON.
+**Latest prediction** (between `<!-- prediction:start -->` and `<!-- prediction:end -->`): the
+chronologically latest pre-race prediction in `output/predictions/` (`result_known: false`;
+retrospective predictions do not count), with the race name, model and top 3 (driver, team,
+qualifying position) and a link to the JSON.
 
-**Positiescore** (tussen `<!-- score:start -->` en `<!-- score:end -->`), uit
+**Position score** (between `<!-- score:start -->` and `<!-- score:end -->`), from
 `output/prediction_history.json`:
 
 ```markdown
-| Positiescore | Voorspelling | Kwalificatievolgorde |
+| Position score | Prediction | Qualifying order |
 |---|---:|---:|
-| Vorige race: Qatar Grand Prix 2026 (ronde 22) | 59 | 51 |
-| Gemiddelde (3 races) | 55 | 50 |
+| Previous race: Qatar Grand Prix 2026 (round 22) | 59 | 51 |
+| Average (3 races) | 55 | 50 |
 
-[Alle scores per race](output/prediction_history.json)
+[All scores per race](output/prediction_history.json)
 ```
 
-- "Vorige race" is de laatste race met een positiescore. Het gemiddelde en het aantal races
-  tussen haakjes tellen alleen races met een score (in de praktijk alle gescoorde races).
-- De scores zijn afgerond op een geheel getal; er staat geen tijdstip in het blok.
+- "Previous race" is the last race with a position score. The average and the number of races in
+  parentheses only count races with a score (in practice, all scored races).
+- The scores are rounded to a whole number; the block contains no time.
 
-Voor beide blokken:
+For both blocks:
 
-- Het bestand wordt alleen herschreven als een blok verandert: een nieuwe GP, een
-  gecorrigeerde kwalificatie vóór de race met een andere top 3, of een nieuwe gescoorde race.
-  Een run zonder nieuws verandert niets.
-- Een blok zonder bron blijft zoals het is (exitcode 0): zonder voorspelling van vóór de race
-  het voorspellingsblok; zonder historiek, met een onleesbare historiek of zonder race met een
-  positiescore het scoreblok.
-- Staan de markeringen van een blok niet precies één keer in de README, of overlappen de twee
-  blokken, dan volgt een fout (exitcode 1).
+- The file is only rewritten when a block changes: a new GP, a corrected qualifying before the race
+  with a different top 3, or a new scored race. A run without news changes nothing.
+- A block without a source stays as it is (exit code 0): without a pre-race prediction, the
+  prediction block; without history, with unreadable history, or without a race with a position
+  score, the score block.
+- If the markers of a block do not appear exactly once in the README, or the two blocks overlap, an
+  error follows (exit code 1).
 
-`predict.yml` draait het na elke `f1 predict --next`, `post-race.yml` na elke `f1 evaluate`
-([automation.md](automation.md#wat-de-workflows-doen)).
+`predict.yml` runs it after every `f1 predict --next`, `post-race.yml` after every `f1 evaluate`
+([automation.md](automation.md#what-the-workflows-do)).
 
-## Uitvoerbestanden
+## Output files
 
-| Bestand | Commando | In git | Inhoud |
+| File | Command | In git | Content |
 |---|---|---|---|
-| `data/raw/results_{seizoen}.parquet` | `fetch` | nee | ruwe uitslagen, kwalificatie en sprintpunten ([data_schema.md](data_schema.md)) |
-| `data/processed/features.parquet` | `features` | nee | ruwe kolommen plus features |
-| `output/backtest_baselines.csv` | `backtest --suite baselines` | ja | scores per race van de baselines |
-| `output/backtest_features.csv` | `backtest --suite features` | ja | scores per race van de feature-experimenten |
-| `output/backtest_models.csv` | `backtest` | ja | scores per race van de baselines en de gekozen modellen, met dezelfde kolommen als de andere backtest-CSV's |
-| `output/model_comparison.csv` | `backtest` | ja | samenvatting per periode (`validation`, `holdout`, `all`) |
-| `output/model_comparison.json` | `backtest` | ja | dezelfde samenvatting als JSON voor een website |
-| `output/model_tuning.csv` | `tune` | ja | samenvatting per configuratie op de validatieraces, met familie, featureset en parameters |
-| `output/models/<model>.joblib` en `.json` | `train` | nee | getraind eindmodel en metadata (opnieuw te bouwen) |
-| `output/model_feature_importance.csv` | `train` | ja | featurebelang van het eindmodel |
-| `output/predictions/{seizoen}-{ronde}.json` | `predict` | ja | voorspelling per race |
-| `output/predictions/latest.json` | `predict` | ja | kopie van de laatste voorspelde race |
-| `output/prediction_history.json` | `evaluate` | ja | voorspellingen van vóór de race naast de uitslag |
-| `README.md` (twee blokken tussen markeringen) | `readme` | ja | top 3 van de laatste voorspelling van vóór de race; positiescore van de vorige race en het gemiddelde |
+| `data/raw/results_{season}.parquet` | `fetch` | no | raw results, qualifying and sprint points ([data_schema.md](data_schema.md)) |
+| `data/processed/features.parquet` | `features` | no | raw columns plus features |
+| `output/backtest_baselines.csv` | `backtest --suite baselines` | yes | scores per race of the baselines |
+| `output/backtest_features.csv` | `backtest --suite features` | yes | scores per race of the feature experiments |
+| `output/backtest_models.csv` | `backtest` | yes | scores per race of the baselines and the chosen models, with the same columns as the other backtest CSVs |
+| `output/model_comparison.csv` | `backtest` | yes | summary per period (`validation`, `holdout`, `all`) |
+| `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website |
+| `output/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
+| `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
+| `output/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
+| `output/predictions/{season}-{round}.json` | `predict` | yes | prediction per race |
+| `output/predictions/latest.json` | `predict` | yes | copy of the last predicted race |
+| `output/prediction_history.json` | `evaluate` | yes | pre-race predictions next to the result |
+| `README.md` (two blocks between markers) | `readme` | yes | top 3 of the latest pre-race prediction; position score of the previous race and the average |
 
-Alle bestanden worden atomisch geschreven: eerst naar een tijdelijk bestand, daarna hernoemd.
-JSON-bestanden worden alleen herschreven als hun inhoud verandert; tijdstip en `run`-blok tellen
-daarbij niet mee. Een run zonder nieuwe data verandert dus niets in git
-([automation.md](automation.md#wanneer-er-een-commit-komt)).
+All files are written atomically: first to a temporary file, then renamed. JSON files are only
+rewritten when their content changes; the timestamp and the `run` block do not count for that. A run
+without new data therefore changes nothing in git ([automation.md](automation.md#when-a-commit-happens)).
 
-## JSON-formaat (contract voor een website)
+## JSON format (contract for a website)
 
-Een website hoeft alleen deze bestanden te lezen en niets van de Python-code te weten. De
-regels:
+A website only needs to read these files and does not need to know anything about the Python code.
+The rules:
 
-- UTF-8, met inspringing. Ontbrekende waarden zijn `null`, nooit `NaN`.
-- `schema_version` is nu `1`. Nieuwe velden kunnen erbij komen zonder versiewissel; een veld
-  verwijderen, hernoemen of van betekenis veranderen verhoogt `schema_version`.
-- Er staan geen volledige namen van coureurs of teams in, omdat de ruwe data die niet bevat.
-  Toon `driver_code` (bv. `VER`) en `constructor_id`.
+- UTF-8, with indentation. Missing values are `null`, never `NaN`.
+- `schema_version` is currently `1`. New fields can be added without a version change; removing,
+  renaming or changing the meaning of a field raises `schema_version`.
+- No full names of drivers or teams are included, because the raw data does not contain them. Show
+  `driver_code` (e.g. `VER`) and `constructor_id`.
 
-### Voorspelling: `output/predictions/{seizoen}-{ronde}.json`
+### Prediction: `output/predictions/{season}-{round}.json`
 
-Ingekort voorbeeld (een retrospectieve voorspelling van ronde 21 van 2026):
+Shortened example (a retrospective prediction of round 21 of 2026):
 
 ```json
 {
@@ -243,7 +239,7 @@ Ingekort voorbeeld (een retrospectieve voorspelling van ronde 21 van 2026):
   "generated_at": "2026-11-24T20:40:27+00:00",
   "race": {"season": 2026, "round": 21, "race_name": "Las Vegas Grand Prix", "circuit_id": "vegas", "date": "2026-11-22"},
   "result_known": true,
-  "prediction_moment": "na de kwalificatie, vóór de race (quali_position, zonder latere gridstraffen)",
+  "prediction_moment": "after qualifying, before the race (quali_position, without later grid penalties)",
   "model": {
     "name": "xgb_ranker_d2_n50_all",
     "family": "xgb_ranker",
@@ -259,20 +255,20 @@ Ingekort voorbeeld (een retrospectieve voorspelling van ronde 21 van 2026):
 }
 ```
 
-| Veld | Betekenis |
+| Field | Meaning |
 |---|---|
-| `generated_at` | tijdstip van de voorspelling (UTC): de run waarin deze inhoud ontstond; latere runs met dezelfde uitkomst laten het staan |
-| `race` | seizoen, ronde, racenaam, `circuit_id` en racedatum (`JJJJ-MM-DD`) |
-| `result_known` | `true`: de race had al een uitslag toen de voorspelling gemaakt werd (retrospectief, geen echte voorspelling vooraf) |
-| `prediction_moment` | het voorspelmoment in woorden |
-| `model` | naam, familie, featureset, de werkelijk gebruikte parameters en de trainingsraces |
-| `predictions` | één rij per coureur, gesorteerd op `predicted_position` (uniek, 1..n); `driver_code` en `quali_position` kunnen `null` zijn |
-| `run` | herkomst: commit, of er niet-gecommitte wijzigingen waren, versies en de volledige configuratie |
+| `generated_at` | time of the prediction (UTC): the run in which this content came about; later runs with the same outcome leave it as it is |
+| `race` | season, round, race name, `circuit_id` and race date (`YYYY-MM-DD`) |
+| `result_known` | `true`: the race already had a result when the prediction was made (retrospective, not a real pre-race prediction) |
+| `prediction_moment` | the prediction moment in words |
+| `model` | name, family, feature set, the parameters actually used and the training races |
+| `predictions` | one row per driver, sorted by `predicted_position` (unique, 1..n); `driver_code` and `quali_position` can be `null` |
+| `run` | provenance: commit, whether there were uncommitted changes, versions and the full configuration |
 
-### Modelvergelijking: `output/model_comparison.json`
+### Model comparison: `output/model_comparison.json`
 
-Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–2021, `holdout`
-2022 en later, `all`) één rij per model.
+The same figures as `model_comparison.csv`: per period (`validation` 2015–2021, `holdout` 2022 and
+later, `all`) one row per model.
 
 ```json
 {
@@ -289,16 +285,16 @@ Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–20
 }
 ```
 
-De metrics staan in [evaluation.md](evaluation.md); `delta_mae` en de andere
-vergelijkingskolommen in [model.md](model.md). `position_score` is het gemiddelde over de races
-met een score; `races` telt alle races. `family` is `baseline` voor de baselines.
-`final_model` is de naam van het eindmodel, zodat een website dat kan uitlichten.
+The metrics are in [evaluation.md](evaluation.md); `delta_mae` and the other comparison columns in
+[model.md](model.md). `position_score` is the average over the races with a score; `races` counts
+all races. `family` is `baseline` for the baselines. `final_model` is the name of the final model,
+so that a website can highlight it.
 
-### Historiek: `output/prediction_history.json`
+### History: `output/prediction_history.json`
 
-Elke bewaarde voorspelling van vóór de race (`result_known: false`) waarvan de uitslag nu in de
-lokale data staat, naast die uitslag. Retrospectieve voorspellingen tellen niet mee; die staan
-al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
+Every saved pre-race prediction (`result_known: false`) whose result is now in the local data, next
+to that result. Retrospective predictions do not count; they are already in the backtest. Shortened
+example (the figures are invented):
 
 ```json
 {
@@ -332,65 +328,64 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
 }
 ```
 
-| Veld | Betekenis |
+| Field | Meaning |
 |---|---|
-| `reference` | de baseline waarmee de voorspellingen vergeleken worden: de kwalificatievolgorde |
-| `summary` | `summarize_backtest` over alle races in `races`: `prediction` (alle bewaarde voorspellingen, ook als het eindmodel ooit wisselt) en de referentie, met dezelfde kolommen als `model_comparison.json`; leeg zonder races |
-| `races` | chronologisch, één element per gescoorde race |
-| `race` | de race-info uit het voorspellingsbestand |
-| `prediction_generated_at` | `generated_at` van de voorspelling: wanneer ze gemaakt is, vóór de race |
-| `model` | het model dat die voorspelling maakte |
-| `drivers_scored` | het aantal coureurs dat zowel in de voorspelling als in de uitslag staat |
-| `not_in_result` / `not_in_prediction` | coureurs die voorspeld werden maar niet in de uitslag staan (bv. niet gestart na een vervanging), en omgekeerd (bv. een reserve zonder kwalificatie) |
-| `not_classified` | `driver_id`'s van de gescoorde coureurs die niet geklasseerd zijn (uitvaller, niet-starter, diskwalificatie) en dus niet in de positiescore tellen |
-| `scores` | de metrics van [evaluation.md](evaluation.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
-| `drivers` | per gescoorde coureur, in voorspelde volgorde: de voorspelde en de officiële positie, `position_text` en `status` uit de uitslag |
-| `classified_predicted_rank` / `classified_finish_rank` | voorspelde en echte plaats binnen de geklasseerde coureurs (1..k); `null` als de coureur niet geklasseerd is |
-| `classified_error` | `classified_finish_rank − classified_predicted_rank`: positief is verder achteraan dan voorspeld; het gemiddelde van de absolute waarden is de MAE achter `position_score` |
+| `reference` | the baseline the predictions are compared with: the qualifying order |
+| `summary` | `summarize_backtest` over all races in `races`: `prediction` (all saved predictions, also if the final model ever changes) and the reference, with the same columns as `model_comparison.json`; empty without races |
+| `races` | chronological, one element per scored race |
+| `race` | the race info from the prediction file |
+| `prediction_generated_at` | `generated_at` of the prediction: when it was made, before the race |
+| `model` | the model that made that prediction |
+| `drivers_scored` | the number of drivers that appear in both the prediction and the result |
+| `not_in_result` / `not_in_prediction` | drivers that were predicted but are not in the result (e.g. a non-start after a replacement), and vice versa (e.g. a reserve without qualifying) |
+| `not_classified` | `driver_id`s of the scored drivers that are not classified (retirement, non-starter, disqualification) and therefore do not count in the position score |
+| `scores` | the metrics from [evaluation.md](evaluation.md) for the prediction and for the qualifying order, including `position_score` (`null` with fewer than two classified drivers) |
+| `drivers` | per scored driver, in predicted order: the predicted and the official position, `position_text` and `status` from the result |
+| `classified_predicted_rank` / `classified_finish_rank` | predicted and actual place among the classified drivers (1..k); `null` if the driver is not classified |
+| `classified_error` | `classified_finish_rank − classified_predicted_rank`: positive means further back than predicted; the average of the absolute values is the MAE behind `position_score` |
 
-De scores tellen alleen de coureurs in beide lijsten; binnen die groep worden de voorspelde en de
-officiële volgorde allebei hernummerd tot 1..k. Meestal zijn beide lijsten gelijk en verandert er
-niets. `drivers` toont de echte posities; wie daaruit zelf `mae_positions` berekent, kan dan
-licht afwijken. De kwalificatievolgorde gebruikt de `quali_position` uit de voorspelling, precies
-de informatie van het voorspelmoment. Voor `mae_positions` en de andere metrics houden
-uitvallers hun officiële finishpositie, zoals in de backtest. `position_score` telt alleen de
-geklasseerde coureurs, binnen die groep opnieuw hernummerd; dat zijn de `classified_*`-velden.
-Zonder gescoorde races bestaat het bestand wel, met lege `summary` en `races`.
+The scores only count the drivers in both lists; within that group, the predicted and the official
+order are both renumbered to 1..k. Usually both lists are the same and nothing changes. `drivers`
+shows the actual positions; anyone who calculates `mae_positions` from those may deviate slightly.
+The qualifying order uses the `quali_position` from the prediction, exactly the information at the
+prediction moment. For `mae_positions` and the other metrics, retirements keep their official finish
+position, as in the backtest. `position_score` only counts the classified drivers, renumbered within
+that group; those are the `classified_*` fields. Without scored races, the file still exists, with an
+empty `summary` and `races`.
 
-De historiek is `schema_version` 1 gebleven: `position_score`, `not_classified`, `status` en de
-`classified_*`-velden zijn toegevoegd, er is niets hernoemd. Een historiek die vóór de
-positiescore geschreven werd, heeft die velden nog niet; de eerstvolgende `f1 evaluate`
-herschrijft hem volledig.
+The history stayed `schema_version` 1: `position_score`, `not_classified`, `status` and the
+`classified_*` fields were added, nothing was renamed. A history that was written before the
+position score does not have those fields yet; the next `f1 evaluate` rewrites it completely.
 
-## Herkomst en reproduceerbaarheid
+## Provenance and reproducibility
 
-- Elke JSON-uitvoer bevat een `run`-blok met de git-commit en `git_dirty`. `git_dirty` telt
-  ook niet-gevolgde bestanden mee. Zonder git (bv. een gedownloade zip) zijn beide `null`.
-  Een gecommit uitvoerbestand verwijst naar de commit waarop het gemaakt is, dus naar een
-  eerdere commit dan die waarin het zelf zit. Een JSON-bestand dat bij een latere run
-  inhoudelijk gelijk bleef, houdt het `run`-blok van de run die het maakte.
-- De metadata van `f1 train` (`output/models/<model>.json`) bevat dezelfde git-informatie.
-- De seeds liggen vast: `random_state=0` in `DEFAULT_XGB_PARAMS`, geen `subsample`, en Ridge
-  is deterministisch. Dezelfde data, configuratie en bibliotheekversies geven op dezelfde machine
-  dezelfde uitvoer; een herhaalde `f1 backtest` gaf byte-identieke CSV's. Tussen Windows en
-  Linux rangschikken de XGBoost-modellen een deel van de races anders; de gemiddelden
-  verschuiven nauwelijks ([automation.md](automation.md#wanneer-er-een-commit-komt)).
+- Every JSON output contains a `run` block with the git commit and `git_dirty`. `git_dirty` also
+  counts untracked files. Without git (e.g. a downloaded zip), both are `null`. A committed output
+  file refers to the commit on which it was made, so to an earlier commit than the one it is itself
+  in. A JSON file that stayed substantively the same in a later run keeps the `run` block of the run
+  that created it.
+- The metadata of `f1 train` (`output/models/<model>.json`) contains the same git information.
+- The seeds are fixed: `random_state=0` in `DEFAULT_XGB_PARAMS`, no `subsample`, and Ridge is
+  deterministic. The same data, configuration and library versions give the same output on the same
+  machine; a repeated `f1 backtest` gave byte-identical CSVs. Between Windows and Linux, the XGBoost
+  models rank some races differently; the averages hardly shift
+  ([automation.md](automation.md#when-a-commit-happens)).
 
-## Veelvoorkomende fouten
+## Common errors
 
-| Melding | Oorzaak en oplossing |
+| Message | Cause and solution |
 |---|---|
-| `Geen results_*.parquet-bestanden gevonden … Haal eerst data op met f1 fetch.` | er is nog geen lokale data: voer `uv run f1 fetch` uit |
-| `Nog geen kwalificatie-uitslag voor 2026 ronde 22; voorspel na de kwalificatie` | de kwalificatie is nog niet verreden of nog niet in Jolpica verwerkt; probeer het na de kwalificatie opnieuw |
-| `Ronde(s) [21] van 2026 ontbreken in de lokale data` | de uitslag van een eerdere ronde ontbreekt lokaal: voer `uv run f1 fetch` uit (het lopende seizoen wordt altijd ververst) |
-| `De lokale data loopt tot seizoen 2025, te vroeg voor 2027` | er ontbreken hele seizoenen: voer `uv run f1 fetch` uit |
-| `Te weinig eerdere races om op te trainen` | minder eerdere races dan `backtest.min_train_races`: haal meer seizoenen op |
-| `Onbekende sleutel(s) in …` / `Onbekende XGBoost-parameter …` | tikfout in de configuratie; de melding noemt de sleutel |
-| `Configuratiebestand niet gevonden` | verkeerd pad bij `--config` |
-| `Jolpica-API niet bereikbaar` | geen netwerk of de API is tijdelijk onbereikbaar; `f1 fetch` probeert HTTP 429/5xx tot vijf keer opnieuw |
-| `nog geen race-uitslagen, seizoen overgeslagen` (waarschuwing) | het lopende jaar heeft nog geen race gehad; dat is geen fout en `f1 fetch` eindigt met exitcode 0 |
-| `… de kwalificatie begint pas op …, niets te voorspellen` | `predict --next` vóór de kwalificatie; geen fout, probeer het na de kwalificatie opnieuw |
-| `De kwalificatie-uitslag van 2026 ronde 22 staat nog niet in Jolpica; niets te voorspellen` | `predict --next` terwijl de kwalificatie loopt of nog niet verwerkt is; geen fout |
-| `Geen komende race in de kalender van 2026; niets te voorspellen` | het seizoen is voorbij of de kalender van het nieuwe jaar is nog niet gepubliceerd |
-| `… bevat de voorspelling van vóór de race; die blijft staan …` (waarschuwing) | een retrospectieve voorspelling van een race die al vooraf voorspeld was; het bestand blijft de voorspelling vooraf |
-| `--next gaat niet samen met --season en --round` / `geef --season en --round, of --next` | `f1 predict` heeft precies één van beide vormen nodig (exitcode 2) |
+| `No results_*.parquet files found … Fetch the data first with f1 fetch.` | there is no local data yet: run `uv run f1 fetch` |
+| `No qualifying result yet for 2026 round 22; predict after qualifying` | qualifying has not taken place yet or has not been processed by Jolpica; try again after qualifying |
+| `Round(s) [21] of 2026 are missing from the local data` | the result of an earlier round is missing locally: run `uv run f1 fetch` (the current season is always refreshed) |
+| `The local data runs up to season 2025, too early for 2027` | entire seasons are missing: run `uv run f1 fetch` |
+| `Too few earlier races to train on` | fewer earlier races than `backtest.min_train_races`: fetch more seasons |
+| `Unknown key(s) in …` / `Unknown XGBoost parameter …` | typo in the configuration; the message names the key |
+| `Configuration file not found` | wrong path with `--config` |
+| `Jolpica API not reachable` | no network, or the API is temporarily unavailable; `f1 fetch` retries HTTP 429/5xx up to five times |
+| `no race results yet, season skipped` (warning) | the current year has not had a race yet; this is not an error, and `f1 fetch` ends with exit code 0 |
+| `… qualifying only starts at …, nothing to predict` | `predict --next` before qualifying; not an error, try again after qualifying |
+| `The qualifying result of 2026 round 22 is not in Jolpica yet; nothing to predict` | `predict --next` while qualifying is running or not yet processed; not an error |
+| `No upcoming race in the 2026 calendar; nothing to predict` | the season is over, or the calendar of the new year has not been published yet |
+| `… contains the pre-race prediction; it stays …` (warning) | a retrospective prediction for a race that already had a pre-race prediction; the file keeps the pre-race prediction |
+| `--next cannot be combined with --season and --round` / `give --season and --round, or --next` | `f1 predict` needs exactly one of the two forms (exit code 2) |

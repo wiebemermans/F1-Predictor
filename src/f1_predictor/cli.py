@@ -1,7 +1,7 @@
-"""Command line interface: van Jolpica-data tot een voorspelling na de kwalificatie.
+"""Command line interface: from Jolpica data to a prediction after qualifying.
 
-Elk commando leest `config/config.yaml` (of het bestand achter `--config`). Commando's,
-configuratievelden en uitvoerbestanden staan in `docs/usage.md`.
+Every command reads `config/config.yaml` (or the file behind `--config`). Commands,
+configuration fields and output files are described in `docs/usage.md`.
 """
 
 import logging
@@ -44,10 +44,10 @@ from f1_predictor.paths import CONFIG_PATH
 from f1_predictor.readme import ReadmeError, update_readme
 from f1_predictor.runinfo import run_metadata
 
-app = typer.Typer(help="F1-voorspeller", no_args_is_help=True)
+app = typer.Typer(help="F1 predictor", no_args_is_help=True)
 log = logging.getLogger(__name__)
 
-MISSING_DATA_HINT = "Haal eerst data op met `f1 fetch`."
+MISSING_DATA_HINT = "Fetch the data first with `f1 fetch`."
 
 
 class Suite(StrEnum):
@@ -59,9 +59,9 @@ class Suite(StrEnum):
 @app.callback()
 def main(
     ctx: typer.Context,
-    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Meer logging")] = False,
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="More logging")] = False,
     config: Annotated[
-        Path, typer.Option("--config", "-c", help="Configuratiebestand (YAML)")
+        Path, typer.Option("--config", "-c", help="Configuration file (YAML)")
     ] = CONFIG_PATH,
 ) -> None:
     logging.basicConfig(
@@ -87,28 +87,28 @@ def _project(ctx: typer.Context) -> ProjectConfig:
 def fetch(
     ctx: typer.Context,
     start: Annotated[
-        int | None, typer.Option(help="Eerste seizoen (standaard data.start_season)")
+        int | None, typer.Option(help="First season (default data.start_season)")
     ] = None,
     end: Annotated[
         int | None,
-        typer.Option(help="Laatste seizoen (standaard data.end_season, anders het huidige jaar)"),
+        typer.Option(help="Last season (default data.end_season, otherwise the current year)"),
     ] = None,
-    force: Annotated[bool, typer.Option(help="Ook bestaande seizoenen opnieuw ophalen")] = False,
+    force: Annotated[bool, typer.Option(help="Also fetch existing seasons again")] = False,
 ) -> None:
-    """Haal seizoensdata op bij Jolpica en sla ze op als parquet in data/raw/."""
+    """Fetch season data from Jolpica and save it as parquet in data/raw/."""
     data = _project(ctx).data
     start = data.start_season if start is None else start
     end = data.resolved_end_season() if end is None else end
     if start > end:
-        raise typer.BadParameter("start moet kleiner of gelijk zijn aan end")
+        raise typer.BadParameter("start must be less than or equal to end")
     failed = fetch_seasons(start, end, force=force)
     if failed:
-        _fail(f"Mislukte seizoenen: {failed}")
+        _fail(f"Failed seasons: {failed}")
 
 
 @app.command()
 def features(ctx: typer.Context) -> None:
-    """Bouw de featuretabel uit data/raw/ en sla die op als data/processed/features.parquet."""
+    """Build the feature table from data/raw/ and save it as data/processed/features.parquet."""
     project = _project(ctx)
     try:
         write_feature_table(config=project.features)
@@ -122,12 +122,12 @@ def backtest(
     suite: Annotated[
         Suite,
         typer.Option(
-            help="models: baselines en de gekozen modellen; features: de featuregroepen; "
-            "baselines: alleen de baselines"
+            help="models: baselines and the chosen models; features: the feature groups; "
+            "baselines: only the baselines"
         ),
     ] = Suite.models,
 ) -> None:
-    """Walk-forward-backtest; schrijft scores per race en samenvattingen naar output/."""
+    """Walk-forward backtest; writes scores per race and summaries to output/."""
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
     try:
@@ -143,14 +143,14 @@ def backtest(
             path = write_comparison_json(
                 summarize_periods(results), models, project.final_spec.name, run_metadata(project)
             )
-            log.info("Samenvatting per periode als JSON: %s", path)
+            log.info("Summary per period as JSON: %s", path)
     except FileNotFoundError as error:
         _fail(f"{error}. {MISSING_DATA_HINT}")
 
 
 @app.command()
 def tune(ctx: typer.Context) -> None:
-    """Kies hyperparameters op de validatieraces (2015-2021); duurt ongeveer 45 minuten."""
+    """Choose hyperparameters on the validation races (2015-2021); takes about 45 minutes."""
     project = _project(ctx)
     try:
         summary = run_model_tuning(
@@ -163,19 +163,19 @@ def tune(ctx: typer.Context) -> None:
     configured = {family: spec.name for family, spec in project.model.tuned.items()}
     if chosen != configured or final != project.model.final:
         log.warning(
-            "De selectieregels kiezen andere modellen dan %s: %s, eindmodel %s. Neem die keuze "
-            "over in model.tuned en model.final als je ze wilt gebruiken.",
+            "The selection rules choose different models than %s: %s, final model %s. Copy that "
+            "choice into model.tuned and model.final if you want to use them.",
             ctx.obj,
             chosen,
             final,
         )
     else:
-        log.info("De configuratie volgt de selectieregels")
+        log.info("The configuration follows the selection rules")
 
 
 @app.command()
 def train(ctx: typer.Context) -> None:
-    """Train het eindmodel op alle races; schrijft model, metadata en featurebelang."""
+    """Train the final model on all races; writes the model, metadata and feature importance."""
     project = _project(ctx)
     try:
         train_final_model(spec=project.final_spec, config=project.features)
@@ -186,24 +186,24 @@ def train(ctx: typer.Context) -> None:
 @app.command()
 def predict(
     ctx: typer.Context,
-    season: Annotated[int | None, typer.Option(help="Seizoen, bv. 2026")] = None,
+    season: Annotated[int | None, typer.Option(help="Season, e.g. 2026")] = None,
     round_number: Annotated[
-        int | None, typer.Option("--round", help="Ronde in het seizoen", min=1)
+        int | None, typer.Option("--round", help="Round in the season", min=1)
     ] = None,
     upcoming: Annotated[
         bool,
         typer.Option(
             "--next",
-            help="De volgende race volgens de kalender; eindigt zonder fout als er nog niets "
-            "te voorspellen is (vóór de kwalificatie of na de laatste race)",
+            help="The next race according to the calendar; ends without an error if there is "
+            "nothing to predict yet (before qualifying or after the last race)",
         ),
     ] = False,
 ) -> None:
-    """Voorspel één race na de kwalificatie; schrijft JSON naar output/predictions/."""
+    """Predict one race after qualifying; writes JSON to output/predictions/."""
     if upcoming and (season is not None or round_number is not None):
-        raise typer.BadParameter("--next gaat niet samen met --season en --round")
+        raise typer.BadParameter("--next cannot be combined with --season and --round")
     if not upcoming and (season is None or round_number is None):
-        raise typer.BadParameter("geef --season en --round, of --next")
+        raise typer.BadParameter("give --season and --round, or --next")
     project = _project(ctx)
     try:
         if upcoming:
@@ -216,10 +216,9 @@ def predict(
         _fail(f"{error}. {MISSING_DATA_HINT}")
     except QualifyingNotAvailableError as error:
         if upcoming:
-            # De kwalificatie is begonnen maar nog niet verwerkt; een latere run probeert opnieuw.
+            # Qualifying has started but is not processed yet; a later run tries again.
             log.info(
-                "De kwalificatie-uitslag van %d ronde %d staat nog niet in Jolpica; "
-                "niets te voorspellen",
+                "The qualifying result of %d round %d is not in Jolpica yet; nothing to predict",
                 season,
                 round_number,
             )
@@ -228,14 +227,14 @@ def predict(
     except PredictionError as error:
         _fail(str(error))
     except (JolpicaError, requests.RequestException) as error:
-        _fail(f"Jolpica-API niet bereikbaar: {error}")
+        _fail(f"Jolpica API not reachable: {error}")
     write_prediction(payload)
     typer.echo(format_prediction(payload))
 
 
 @app.command()
 def readme() -> None:
-    """Werk de twee blokken in README.md bij: de voorspelde top 3 en de positiescore."""
+    """Update the two blocks in README.md: the predicted top 3 and the position score."""
     try:
         update_readme()
     except ReadmeError as error:
@@ -244,9 +243,9 @@ def readme() -> None:
 
 @app.command()
 def evaluate(ctx: typer.Context) -> None:
-    """Vergelijk de voorspellingen van vóór de race met de uitslag; schrijft de historiek.
+    """Compare the pre-race predictions with the result; writes the history.
 
-    Toont de scores per race en een tabel per coureur voor de laatst gescoorde race.
+    Shows the scores per race and a table per driver for the last scored race.
     """
     project = _project(ctx)
     try:

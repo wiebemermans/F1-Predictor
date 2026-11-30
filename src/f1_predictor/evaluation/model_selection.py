@@ -1,8 +1,9 @@
-"""Hyperparameters kiezen op validatieraces en modellen vergelijken op de holdout.
+"""Choose hyperparameters on validation races and compare models on the holdout.
 
-De validatieperiode zijn de testraces tot en met `VALIDATION_LAST_SEASON`; daarop worden
-hyperparameters, featureset en het eindmodel gekozen. De holdout (vanaf `HOLDOUT_FIRST_SEASON`)
-wordt pas daarna gescoord en levert de eerlijke vergelijking met de baselines.
+The validation period is the test races up to and including `VALIDATION_LAST_SEASON`; on those
+the hyperparameters, feature set and final model are chosen. The holdout (from
+`HOLDOUT_FIRST_SEASON`) is only scored afterwards and gives the honest comparison with the
+baselines.
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ VALIDATION_LAST_SEASON = 2021
 HOLDOUT_FIRST_SEASON = 2022
 
 RIDGE_ALPHAS = (0.1, 1.0, 10.0, 100.0)
-# Diepte 1 en 50 bomen zijn toegevoegd nadat de eerste tuningrun de kleinste instellingen
-# (diepte 2, 100 bomen) op de rand van het rooster als beste gaf; zie docs/model.md.
+# Depth 1 and 50 trees were added after the first tuning run gave the smallest settings
+# (depth 2, 100 trees) on the edge of the grid as best; see docs/model.md.
 XGB_MAX_DEPTHS = (1, 2, 3, 4)
 XGB_N_ESTIMATORS = (50, 100, 300)
 
@@ -52,20 +53,20 @@ SUMMARY_COLUMNS = [
 def summarize_backtest(
     results: pd.DataFrame, reference: str = "qualifying_position"
 ) -> pd.DataFrame:
-    """Gemiddelde scores per model, plus het gepaarde MAE-verschil met de referentie.
+    """Mean scores per model, plus the paired MAE difference with the reference.
 
-    `delta_mae` is het gemiddelde per race van (MAE model − MAE referentie); negatief is beter.
-    `delta_mae_se` is de standaardfout van dat gemiddelde. `better_share` en `worse_share` zijn
-    de aandelen races waarin het model een lagere of hogere MAE heeft dan de referentie.
-    Lege scores (`spearman` of `position_score` bij te weinig coureurs) tellen niet mee in het
-    gemiddelde van die metric; `races` telt alle races. Elk model moet op exact dezelfde races
-    gescoord zijn als de referentie.
+    `delta_mae` is the per-race mean of (MAE model − MAE reference); negative is better.
+    `delta_mae_se` is the standard error of that mean. `better_share` and `worse_share` are
+    the shares of races in which the model has a lower or higher MAE than the reference.
+    Empty scores (`spearman` or `position_score` with too few drivers) do not count towards the
+    mean of that metric; `races` counts all races. Every model must have been scored on exactly
+    the same races as the reference.
     """
     missing = {"model", "season", "round", *METRIC_COLUMNS}.difference(results.columns)
     if missing:
-        raise ValueError(f"Backtestresultaten missen kolommen: {sorted(missing)}")
+        raise ValueError(f"Backtest results lack columns: {sorted(missing)}")
     if reference not in set(results["model"]):
-        raise ValueError(f"Referentiemodel ontbreekt in de resultaten: {reference}")
+        raise ValueError(f"Reference model is missing from the results: {reference}")
 
     keys = ["season", "round"]
     reference_mae = results.loc[results["model"] == reference].set_index(keys)["mae_positions"]
@@ -73,7 +74,7 @@ def summarize_backtest(
     for model, scores in results.groupby("model", sort=False):
         mae = scores.set_index(keys)["mae_positions"]
         if not mae.index.is_unique or set(mae.index) != set(reference_mae.index):
-            raise ValueError(f"{model} is niet op exact dezelfde races gescoord als {reference}")
+            raise ValueError(f"{model} was not scored on exactly the same races as {reference}")
         difference = mae - reference_mae.reindex(mae.index)
         count = len(difference)
         rows.append(
@@ -91,7 +92,7 @@ def summarize_backtest(
 
 
 def tuning_candidates() -> list[ModelSpec]:
-    """Het tuningrooster: elke familie met elke featureset en conservatieve parameters."""
+    """The tuning grid: every family with every feature set and conservative parameters."""
     candidates: list[ModelSpec] = []
     for family in ("ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"):
         for feature_set in FEATURE_SETS:
@@ -113,15 +114,15 @@ def _predictors(
     specs = list(specs)
     names = [spec.name for spec in specs]
     if len(set(names)) != len(names) or set(names) & set(BASELINE_FACTORIES):
-        raise ValueError("Modelnamen moeten uniek zijn en mogen niet met een baseline botsen")
+        raise ValueError("Model names must be unique and must not clash with a baseline")
     return {**BASELINE_FACTORIES, **{spec.name: spec.factory(config) for spec in specs}}
 
 
 def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> dict[str, str]:
-    """Selectieregel: per familie de laagste gemiddelde MAE; bij gelijkspel het eenvoudigste.
+    """Selection rule: per family the lowest mean MAE; on a tie the simplest.
 
-    "Eenvoudiger" is: minder features, dan ondiepere bomen, minder bomen en sterkere
-    Ridge-regularisatie. Geeft per familie de naam van de gekozen configuratie terug.
+    "Simpler" means: fewer features, then shallower trees, fewer trees and stronger
+    Ridge regularisation. Returns the name of the chosen configuration per family.
     """
     mae = summary.set_index("model")["mae_positions"]
     chosen: dict[str, tuple[tuple[float, ...], str]] = {}
@@ -140,21 +141,21 @@ def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> di
 
 
 def select_final_model(summary: pd.DataFrame, tuned: Mapping[str, str]) -> str:
-    """Kies het eindmodel uit de gekozen configuratie per familie (`tuned`: familie -> naam).
+    """Choose the final model from the chosen configuration per family (`tuned`: family -> name).
 
-    Regel: de hoogste gemiddelde podiumoverlap in `summary` (de validatieraces). Bij gelijkstand
-    beslist het hoogste aandeel juiste winnaars, daarna de laagste MAE. Geeft de familie terug.
+    Rule: the highest mean podium overlap in `summary` (the validation races). On a tie the
+    highest share of correct winners decides, then the lowest MAE. Returns the family.
     """
     if not tuned:
-        raise ValueError("Geef minstens één gekozen model op")
+        raise ValueError("Give at least one chosen model")
     scores = summary.set_index("model")
     missing = set(tuned.values()).difference(scores.index)
     if missing:
-        raise ValueError(f"Samenvatting mist gekozen modellen: {sorted(missing)}")
+        raise ValueError(f"Summary lacks chosen models: {sorted(missing)}")
 
     def key(family: str) -> tuple[float, float, float]:
         row = scores.loc[tuned[family]]
-        # Afronden, zodat gelijke gemiddelden met andere afrondingsfouten ook gelijk tellen.
+        # Round, so that equal means with different rounding errors also count as equal.
         return (
             -round(float(row["podium_overlap"]), 9),
             -round(float(row["winner_hit"]), 9),
@@ -172,11 +173,11 @@ def run_model_tuning(
     last_season: int = VALIDATION_LAST_SEASON,
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:
-    """Score het tuningrooster en de baselines op de validatieraces en schrijf de samenvatting.
+    """Score the tuning grid and the baselines on the validation races and write the summary.
 
-    De backtest krijgt alleen seizoenen t/m `last_season`. Dat geeft dezelfde folds als op alle
-    data, omdat features alleen eerdere races gebruiken en elke fold alleen op eerdere races
-    traint; de holdout blijft zo buiten de keuze.
+    The backtest only gets seasons up to and including `last_season`. That gives the same folds
+    as on all data, because features only use earlier races and every fold trains only on
+    earlier races; the holdout thus stays outside the choice.
     """
     config = config or FeatureConfig()
     specs = list(candidates or tuning_candidates())
@@ -194,8 +195,10 @@ def run_model_tuning(
     _write_csv(summary, output_path)
     tuned = select_tuned_models(summary, specs)
     for family, name in tuned.items():
-        log.info("Beste %s op de validatieraces: %s", family, name)
-    log.info("Eindmodel volgens de podiumregel: %s", tuned[select_final_model(summary, tuned)])
+        log.info("Best %s on the validation races: %s", family, name)
+    log.info(
+        "Final model according to the podium rule: %s", tuned[select_final_model(summary, tuned)]
+    )
     return summary
 
 
@@ -204,7 +207,7 @@ def summarize_periods(
     validation_last_season: int = VALIDATION_LAST_SEASON,
     holdout_first_season: int = HOLDOUT_FIRST_SEASON,
 ) -> pd.DataFrame:
-    """Samenvatting per periode: validatie, holdout en alle testraces."""
+    """Summary per period: validation, holdout and all test races."""
     periods = {
         "validation": results["season"] <= validation_last_season,
         "holdout": results["season"] >= holdout_first_season,
@@ -228,11 +231,11 @@ def run_model_backtest(
     models: Mapping[str, ModelSpec],
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:
-    """Score de baselines en de gekozen modellen op exact dezelfde races (alle testraces).
+    """Score the baselines and the chosen models on exactly the same races (all test races).
 
-    Schrijft de scores per race naar `output_path` en de samenvatting per periode
-    (validatie, holdout, alles) naar `summary_path`. De CLI (`f1 backtest`) haalt `models`
-    uit `config/config.yaml`.
+    Writes the scores per race to `output_path` and the summary per period
+    (validation, holdout, all) to `summary_path`. The CLI (`f1 backtest`) takes `models`
+    from `config/config.yaml`.
     """
     config = config or FeatureConfig()
     data = build_features(load_all_results(data_dir), config)
@@ -252,10 +255,10 @@ def comparison_payload(
     run: Mapping[str, Any],
     reference: str = "qualifying_position",
 ) -> dict[str, Any]:
-    """De samenvatting per periode (`summarize_periods`) als JSON-structuur voor een website.
+    """The summary per period (`summarize_periods`) as a JSON structure for a website.
 
-    Elke modelrij krijgt een `family` (`baseline` voor de baselines); `final_model` is de
-    naam van het eindmodel, zodat een website dat kan uitlichten.
+    Every model row gets a `family` (`baseline` for the baselines); `final_model` is the
+    name of the final model, so that a website can highlight it.
     """
     families = {spec.name: spec.family for spec in models.values()}
     periods: dict[str, list[dict[str, Any]]] = {}
@@ -282,12 +285,12 @@ def write_comparison_json(
     run: Mapping[str, Any],
     output_path: Path = OUTPUT_DIR / "model_comparison.json",
 ) -> Path:
-    """Schrijf `comparison_payload` naar `output_path` (standaard naast de CSV-samenvatting).
+    """Write `comparison_payload` to `output_path` (by default next to the CSV summary).
 
-    Alleen bij een inhoudelijke wijziging: zonder nieuwe races blijft het bestand ongemoeid.
+    Only on a substantive change: without new races the file is left alone.
     """
     if not write_json_if_changed(
         output_path, comparison_payload(summary, models, final_model, run)
     ):
-        log.info("%s ongewijzigd, niet herschreven", output_path)
+        log.info("%s unchanged, not rewritten", output_path)
     return output_path

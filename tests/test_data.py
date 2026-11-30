@@ -47,12 +47,12 @@ def _result(driver: str, position: str, grid: str, position_text: str, status: s
 
 RESULTS = [
     _result("driver_a", "1", "1", "1", "Finished"),
-    _result("driver_b", "2", "0", "R", "Engine"),  # pitlane-start + uitgevallen
+    _result("driver_b", "2", "0", "R", "Engine"),  # pit-lane start + retired
 ]
 
 
 class FakeClient(JolpicaClient):
-    """Client zonder netwerk: levert vooraf bepaalde races per endpoint."""
+    """Client without network: returns predetermined races per endpoint."""
 
     def __init__(self, data: dict[str, list[dict]], fail_on: str | None = None) -> None:
         self._data = data
@@ -60,12 +60,12 @@ class FakeClient(JolpicaClient):
 
     def races(self, path: str):
         if self._fail_on and path.startswith(self._fail_on):
-            raise JolpicaError("boem")
+            raise JolpicaError("boom")
         return iter(self._data.get(path.split("/")[-1], []))
 
 
 class PagedClient(JolpicaClient):
-    """Levert vooraf bepaalde pagina's op basis van de offset."""
+    """Returns predetermined pages based on the offset."""
 
     def __init__(self, pages: list[dict]) -> None:
         self.pages = pages
@@ -94,11 +94,11 @@ def test_races_follows_pagination_and_keeps_split_race():
         {"total": "150", "RaceTable": {"Races": [part2]}},
     ]
     races = list(PagedClient(pages).races("2023/results"))
-    assert len(races) == 2  # dezelfde race, over twee pagina's
-    assert sum(len(flatten_results(r)) for r in races) == 2  # geen rijen verloren
+    assert len(races) == 2  # the same race, across two pages
+    assert sum(len(flatten_results(r)) for r in races) == 2  # no rows lost
 
 
-# --- Requests, retries en cache van de client ---
+# --- Requests, retries and cache of the client ---
 
 MRDATA = {"total": "0", "RaceTable": {"Races": []}}
 
@@ -117,7 +117,7 @@ class FakeResponse:
 
 
 class ScriptedSession:
-    """Sessie zonder netwerk: geeft de responses in volgorde terug en onthoudt de requests."""
+    """Session without network: returns the responses in order and remembers the requests."""
 
     def __init__(self, responses: list[FakeResponse]) -> None:
         self.responses = list(responses)
@@ -136,7 +136,7 @@ def _scripted_client(responses: list[FakeResponse]) -> JolpicaClient:
 
 @pytest.fixture
 def waits(monkeypatch) -> list[float]:
-    """Vervang `time.sleep` in de client: de test wacht niet echt, maar ziet elke pauze."""
+    """Replace `time.sleep` in the client: the test does not really wait, but sees every pause."""
     recorded: list[float] = []
     monkeypatch.setattr(jolpica_module, "time", SimpleNamespace(sleep=recorded.append))
     return recorded
@@ -149,14 +149,14 @@ def test_get_returns_mrdata_and_pauses_only_after_network_calls(waits):
     assert client.get("2023/results") == MRDATA
 
     assert client.session.calls[0] == (f"{BASE_URL}/2023/results/", {"limit": 100, "offset": 0})
-    assert waits == [PAUSE_SECONDS]  # geen pauze na een antwoord uit de cache
+    assert waits == [PAUSE_SECONDS]  # no pause after a response from the cache
 
 
 @pytest.mark.parametrize(
     ("status", "headers", "expected_wait"),
     [
         (429, {"Retry-After": "3"}, 3),
-        (429, {"Retry-After": "later"}, 2),  # onleesbare header: exponentiële wachttijd
+        (429, {"Retry-After": "later"}, 2),  # unreadable header: exponential wait time
         (503, {}, 2),
     ],
 )
@@ -170,7 +170,7 @@ def test_get_retries_rate_limits_and_server_errors(waits, status, headers, expec
 def test_get_backs_off_exponentially_and_gives_up(waits):
     client = _scripted_client([FakeResponse(500)] * MAX_RETRIES)
 
-    with pytest.raises(JolpicaError, match=f"{MAX_RETRIES} pogingen"):
+    with pytest.raises(JolpicaError, match=f"{MAX_RETRIES} attempts"):
         client.get("2023/results")
 
     assert waits == [2**attempt for attempt in range(1, MAX_RETRIES + 1)]
@@ -215,13 +215,13 @@ def test_build_season_table_merges_and_handles_missing():
 
 
 def test_fetch_seasons_skips_current_season_without_results(tmp_path, monkeypatch):
-    # Vóór de eerste race van het jaar heeft het lopende seizoen nog geen uitslagen.
+    # Before the first race of the year the current season has no results yet.
     monkeypatch.setattr(fetch_module, "RAW_DIR", tmp_path)
     this_year = date.today().year
     client = FakeClient({})
 
     assert fetch_seasons(this_year, this_year, client=client) == []
-    # Een afgelopen seizoen zonder uitslagen blijft een fout.
+    # A past season without results remains an error.
     assert fetch_seasons(this_year - 1, this_year - 1, client=client) == [this_year - 1]
     assert not list(tmp_path.iterdir())
 
@@ -236,11 +236,11 @@ def test_fetch_seasons_continues_after_failure(tmp_path, monkeypatch):
     assert len(saved) == 2
 
 
-# --- Laden van de seizoensbestanden ---
+# --- Loading the season files ---
 
 
 def test_load_all_results_sorts_on_season_round_and_finish_position(tmp_path):
-    for season in (2024, 2023):  # bewust in omgekeerde volgorde weggeschreven
+    for season in (2024, 2023):  # deliberately written in reverse order
         pd.DataFrame(
             {
                 "season": season,
@@ -249,7 +249,7 @@ def test_load_all_results_sorts_on_season_round_and_finish_position(tmp_path):
                 "finish_position": [2, 2, 1, 1],
             }
         ).to_parquet(tmp_path / f"results_{season}.parquet", index=False)
-    # Alleen `results_*.parquet` telt mee, geen ander bestand in de map.
+    # Only `results_*.parquet` counts, no other file in the folder.
     pd.DataFrame({"x": [1]}).to_parquet(tmp_path / "features.parquet", index=False)
 
     loaded = load_all_results(tmp_path)
@@ -269,7 +269,7 @@ def test_load_all_results_without_files_names_the_folder(tmp_path):
     with pytest.raises(FileNotFoundError) as error:
         load_all_results(tmp_path)
 
-    assert "Geen results_*.parquet-bestanden gevonden" in str(error.value)
+    assert "No results_*.parquet files found" in str(error.value)
     assert str(tmp_path) in str(error.value)
 
 
@@ -308,7 +308,8 @@ def test_flatten_schedule_builds_utc_start_times():
 
 
 def test_flatten_schedule_without_times_or_qualifying():
-    # Zonder racetijd telt middernacht UTC: liever te vroeg als gestart dan na de start voorspellen.
+    # Without a race time midnight UTC counts: better to count as started too early than
+    # to predict after the start.
     without_time = flatten_schedule(_calendar_race("1", "2026-03-08", None, {"date": "2026-03-07"}))
     without_qualifying = flatten_schedule(_calendar_race("2", "2026-03-15", "07:00:00Z", None))
 
@@ -318,7 +319,7 @@ def test_flatten_schedule_without_times_or_qualifying():
 
 
 class CalendarClient(JolpicaClient):
-    """Client zonder netwerk die de kalender teruggeeft en de opgevraagde paden onthoudt."""
+    """Client without network that returns the calendar and remembers the requested paths."""
 
     def __init__(self, races: list[dict]) -> None:
         self._races = races
@@ -360,7 +361,7 @@ def test_fetch_schedule_of_an_unpublished_season_is_empty_and_uncached(monkeypat
 
     schedule = fetch_schedule(2027)
 
-    # Zonder cachepad: een verouderde kalender mag niet uit de cache terugkomen.
+    # Without a cache path: an outdated calendar must not come back from the cache.
     assert created == [()]
     assert schedule.empty
     assert str(schedule["race_start"].dt.tz) == "UTC"

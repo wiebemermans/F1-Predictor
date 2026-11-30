@@ -1,7 +1,7 @@
-"""Projectconfiguratie uit `config/config.yaml`: data, features, modellen en backtest.
+"""Project configuration from `config/config.yaml`: data, features, models and backtest.
 
-De CLI leest dit bestand en geeft de instellingen als expliciete argumenten door aan de
-bibliotheekfuncties. Velden, defaults en toegestane waarden staan in `docs/usage.md`.
+The CLI reads this file and passes the settings as explicit arguments to the
+library functions. Fields, defaults and allowed values are described in `docs/usage.md`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ FIRST_F1_SEASON = 1950
 
 
 class ConfigError(ValueError):
-    """Het configuratiebestand ontbreekt of bevat een ongeldige waarde."""
+    """The configuration file is missing or contains an invalid value."""
 
 
 def _is_int(value: object) -> bool:
@@ -31,21 +31,21 @@ def _is_int(value: object) -> bool:
 
 @dataclass(frozen=True)
 class DataConfig:
-    """Welke seizoenen `f1 fetch` standaard ophaalt; `end_season=None` is het huidige jaar."""
+    """Which seasons `f1 fetch` fetches by default; `end_season=None` is the current year."""
 
     start_season: int = 2014
     end_season: int | None = None
 
     def __post_init__(self) -> None:
         if not _is_int(self.start_season) or self.start_season < FIRST_F1_SEASON:
-            raise ValueError(f"start_season moet een geheel getal vanaf {FIRST_F1_SEASON} zijn")
+            raise ValueError(f"start_season must be an integer from {FIRST_F1_SEASON} onwards")
         if self.end_season is not None and (
             not _is_int(self.end_season) or self.end_season < self.start_season
         ):
-            raise ValueError("end_season moet leeg zijn of een geheel getal ≥ start_season")
+            raise ValueError("end_season must be empty or an integer ≥ start_season")
 
     def resolved_end_season(self, today: date | None = None) -> int:
-        """Het laatste seizoen; zonder `end_season` het kalenderjaar van vandaag."""
+        """The last season; without `end_season` the calendar year of today."""
         if self.end_season is not None:
             return self.end_season
         return (today or date.today()).year
@@ -53,18 +53,18 @@ class DataConfig:
 
 @dataclass(frozen=True)
 class BacktestConfig:
-    """Instellingen van de walk-forward-backtest en het minimum aan historie bij `predict`."""
+    """Settings of the walk-forward backtest and the minimum history for `predict`."""
 
     min_train_races: int = 20
 
     def __post_init__(self) -> None:
         if not _is_int(self.min_train_races) or self.min_train_races < 0:
-            raise ValueError("min_train_races moet een niet-negatief geheel getal zijn")
+            raise ValueError("min_train_races must be a non-negative integer")
 
 
 @dataclass(frozen=True)
 class ModelConfig:
-    """De gekozen configuratie per modelfamilie (`tuned`) en welke daarvan het eindmodel is."""
+    """The chosen configuration per model family (`tuned`) and which of them is the final model."""
 
     final: str
     tuned: Mapping[str, ModelSpec]
@@ -72,12 +72,12 @@ class ModelConfig:
     def __post_init__(self) -> None:
         object.__setattr__(self, "tuned", dict(self.tuned))
         if not self.tuned:
-            raise ValueError("tuned moet minstens één model bevatten")
+            raise ValueError("tuned must contain at least one model")
         for family, spec in self.tuned.items():
             if spec.family != family:
-                raise ValueError(f"tuned.{family} bevat een model van familie {spec.family}")
+                raise ValueError(f"tuned.{family} contains a model of family {spec.family}")
         if self.final not in self.tuned:
-            raise ValueError(f"final ({self.final}) moet een van de modellen in tuned zijn")
+            raise ValueError(f"final ({self.final}) must be one of the models in tuned")
 
     @property
     def final_spec(self) -> ModelSpec:
@@ -86,7 +86,7 @@ class ModelConfig:
 
 @dataclass(frozen=True)
 class ProjectConfig:
-    """De volledige configuratie; elke sectie behalve `model` heeft defaults."""
+    """The full configuration; every section except `model` has defaults."""
 
     model: ModelConfig
     data: DataConfig = field(default_factory=DataConfig)
@@ -94,23 +94,23 @@ class ProjectConfig:
     backtest: BacktestConfig = field(default_factory=BacktestConfig)
 
     def __post_init__(self) -> None:
-        # Een model kan alleen trainen op featuregroepen die ook gebouwd worden.
+        # A model can only train on feature groups that are also built.
         enabled = set(self.features.groups)
         for family, spec in self.model.tuned.items():
             missing = [group for group in FEATURE_SETS[spec.feature_set] if group not in enabled]
             if missing:
                 raise ValueError(
-                    f"model.tuned.{family} gebruikt featureset {spec.feature_set}, maar "
-                    f"features.groups mist {missing}"
+                    f"model.tuned.{family} uses feature set {spec.feature_set}, but "
+                    f"features.groups lacks {missing}"
                 )
 
     @property
     def final_spec(self) -> ModelSpec:
-        """Het eindmodel: wordt getraind door `f1 train` en gebruikt door `f1 predict`."""
+        """The final model: trained by `f1 train` and used by `f1 predict`."""
         return self.model.final_spec
 
     def to_dict(self) -> dict[str, Any]:
-        """Dezelfde structuur als `config.yaml`, zodat `parse_config` het terug kan inlezen."""
+        """The same structure as `config.yaml`, so that `parse_config` can read it back."""
         return {
             "data": {
                 "start_season": self.data.start_season,
@@ -135,18 +135,18 @@ class ProjectConfig:
 
 def _mapping(value: object, where: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
-        raise ConfigError(f"{where} moet een sectie met sleutels zijn")
+        raise ConfigError(f"{where} must be a section with keys")
     return value
 
 
 def _check_keys(section: Mapping[str, Any], allowed: set[str], where: str) -> None:
     unknown = sorted(str(key) for key in section if key not in allowed)
     if unknown:
-        raise ConfigError(f"Onbekende sleutel(s) in {where}: {unknown}; kies uit {sorted(allowed)}")
+        raise ConfigError(f"Unknown key(s) in {where}: {unknown}; choose from {sorted(allowed)}")
 
 
 def _section(raw: object, cls: type, where: str) -> Any:
-    """Bouw een dataclass uit een sectie; een ontbrekende sectie geeft de defaults."""
+    """Build a dataclass from a section; a missing section gives the defaults."""
     if raw is None:
         return cls()
     section = _mapping(raw, where)
@@ -162,13 +162,13 @@ def _model_section(raw: object) -> ModelConfig:
     _check_keys(section, {"final", "tuned"}, "model")
     for key in ("final", "tuned"):
         if key not in section:
-            raise ConfigError(f"model mist verplichte sleutel: {key}")
+            raise ConfigError(f"model lacks required key: {key}")
     tuned: dict[str, ModelSpec] = {}
     for family, raw_spec in _mapping(section["tuned"], "model.tuned").items():
         where = f"model.tuned.{family}"
         if family not in MODEL_FAMILIES:
             raise ConfigError(
-                f"Onbekende modelfamilie in model.tuned: {family}; kies uit {list(MODEL_FAMILIES)}"
+                f"Unknown model family in model.tuned: {family}; choose from {list(MODEL_FAMILIES)}"
             )
         spec_section = _mapping(raw_spec, where)
         _check_keys(spec_section, {"feature_set", "params"}, where)
@@ -188,13 +188,13 @@ def _model_section(raw: object) -> ModelConfig:
 
 
 def parse_config(raw: object) -> ProjectConfig:
-    """Valideer de ingelezen YAML-structuur en bouw de configuratie."""
+    """Validate the parsed YAML structure and build the configuration."""
     if raw is None:
-        raise ConfigError("De configuratie is leeg; de sectie model is verplicht")
-    root = _mapping(raw, "De configuratie")
-    _check_keys(root, {"data", "features", "model", "backtest"}, "de configuratie")
+        raise ConfigError("The configuration is empty; the model section is required")
+    root = _mapping(raw, "The configuration")
+    _check_keys(root, {"data", "features", "model", "backtest"}, "the configuration")
     if "model" not in root:
-        raise ConfigError("De configuratie mist de verplichte sectie model")
+        raise ConfigError("The configuration lacks the required model section")
     model = _model_section(root["model"])
     data = _section(root.get("data"), DataConfig, "data")
     features = _section(root.get("features"), FeatureConfig, "features")
@@ -206,13 +206,13 @@ def parse_config(raw: object) -> ProjectConfig:
 
 
 def load_config(path: Path = CONFIG_PATH) -> ProjectConfig:
-    """Lees en valideer een configuratiebestand; fouten worden een `ConfigError` met het pad."""
+    """Read and validate a configuration file; errors become a `ConfigError` with the path."""
     if not path.is_file():
-        raise ConfigError(f"Configuratiebestand niet gevonden: {path}")
+        raise ConfigError(f"Configuration file not found: {path}")
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
-        raise ConfigError(f"{path} is geen geldige YAML: {error}") from error
+        raise ConfigError(f"{path} is not valid YAML: {error}") from error
     try:
         return parse_config(raw)
     except ConfigError as error:

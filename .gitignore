@@ -5,7 +5,7 @@ __pycache__/
 build/
 dist/
 
-# Omgeving
+# Environment
 .venv/
 .env
 
@@ -17,13 +17,13 @@ dist/
 htmlcov/
 coverage.xml
 
-# Data (lokaal opgehaald met `f1 fetch`; alleen .gitkeep staat in git)
+# Data (fetched locally with `f1 fetch`; only .gitkeep is in git)
 data/*
 !data/.gitkeep
 *.sqlite
 
-# Getrainde modellen (opnieuw te bouwen met `f1 train`)
+# Trained models (can be rebuilt with `f1 train`)
 output/models/
 
-# CodeGraph-index
+# CodeGraph index
 .codegraph/

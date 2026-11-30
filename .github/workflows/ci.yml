@@ -1,7 +1,7 @@
 name: CI
 
-# Wijzigingen die alleen documentatie raken, starten geen CI: de tests lezen geen Markdown.
-# `output/` staat hier bewust niet bij, want een test leest `output/model_tuning.csv`.
+# Changes that only touch documentation do not start CI: the tests do not read Markdown.
+# `output/` is deliberately not listed here, because a test reads `output/model_tuning.csv`.
 on:
   push:
     branches: [main]
@@ -31,7 +31,7 @@ jobs:
       - name: Tests with coverage
         run: uv run pytest --cov
 
-      # Alleen rapporteren: de ondergrens wordt al in de teststap bewaakt.
+      # Report only: the lower bound is already enforced in the test step.
       - name: Coverage summary
         if: always()
         run: uv run coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"

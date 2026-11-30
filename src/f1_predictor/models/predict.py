@@ -1,10 +1,10 @@
-"""Voorspel één race na de kwalificatie en schrijf de voorspelling als JSON.
+"""Predict one race after qualifying and write the prediction as JSON.
 
-Het eindmodel uit de configuratie wordt bij elke voorspelling opnieuw getraind op alle races
-vóór de gevraagde race. Zo is de voorspelling identiek aan die race in de walk-forward-
-backtest, ook voor een race die al gereden is, en is er geen apart opgeslagen model nodig.
-Welke race er nu te voorspellen valt (`f1 predict --next`), bepaalt `data/calendar.py`. Het
-JSON-formaat staat in `docs/usage.md`.
+The final model from the configuration is retrained for every prediction on all races before
+the requested race. The prediction is therefore identical to that race in the walk-forward
+backtest, also for a race that has already been run, and no separately saved model is needed.
+Which race can be predicted now (`f1 predict --next`) is decided by `data/calendar.py`. The
+JSON format is described in `docs/usage.md`.
 """
 
 from __future__ import annotations
@@ -32,9 +32,11 @@ from .train import effective_params, training_range
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
-PREDICTION_MOMENT = "na de kwalificatie, vóór de race (quali_position, zonder latere gridstraffen)"
-# Labels van de race zelf. Ze worden gewist vóór de features gebouwd worden: bij een race die
-# nog moet komen bestaan ze niet, bij een al gereden race mogen ze niet meetellen.
+PREDICTION_MOMENT = (
+    "after qualifying, before the race (quali_position, without later grid penalties)"
+)
+# Labels of the race itself. They are erased before the features are built: for a race that is
+# still to come they do not exist, for a race already run they must not count.
 NUMERIC_LABELS = ("grid", "finish_position", "points", "laps", "sprint_points")
 TEXT_LABELS = ("position_text", "status")
 PREDICTION_COLUMNS = ["driver_id", "driver_code", "constructor_id", "quali_position"]
@@ -43,25 +45,24 @@ _PREDICTION_FILE = re.compile(r"(\d{4})-(\d{2,})\.json")
 
 
 class PredictionError(ValueError):
-    """Met de lokale data kan deze race (nog) niet voorspeld worden."""
+    """This race cannot (yet) be predicted with the local data."""
 
 
 def _races_before(
     history: pd.DataFrame, season: int, round_number: int, min_train_races: int
 ) -> pd.DataFrame:
-    """De rijen van alle races vóór de gevraagde race; een duidelijke fout als data ontbreekt."""
+    """The rows of all races before the requested race; a clear error if data is missing."""
     last_season = int(history["season"].max())
     if season > last_season + 1:
         raise PredictionError(
-            f"De lokale data loopt tot seizoen {last_season}, te vroeg voor {season}; "
-            "voer eerst `f1 fetch` uit"
+            f"The local data runs up to season {last_season}, too early for {season}; "
+            "run `f1 fetch` first"
         )
     rounds = set(history.loc[history["season"] == season, "round"])
     missing = [number for number in range(1, round_number) if number not in rounds]
     if missing:
         raise PredictionError(
-            f"Ronde(s) {missing} van {season} ontbreken in de lokale data; "
-            "voer eerst `f1 fetch` uit"
+            f"Round(s) {missing} of {season} are missing from the local data; run `f1 fetch` first"
         )
     is_earlier = (history["season"] < season) | (
         (history["season"] == season) & (history["round"] < round_number)
@@ -71,7 +72,7 @@ def _races_before(
     needed = max(min_train_races, 1)
     if races < needed:
         raise PredictionError(
-            f"Te weinig eerdere races om op te trainen: {races}, minimaal {needed} nodig"
+            f"Too few earlier races to train on: {races}, at least {needed} needed"
         )
     return earlier
 
@@ -92,11 +93,11 @@ def predict_race(
     data_dir: Path = RAW_DIR,
     client: JolpicaClient | None = None,
 ) -> dict[str, Any]:
-    """Voorspel de finishvolgorde van één race en geef de JSON-structuur terug.
+    """Predict the finishing order of one race and return the JSON structure.
 
-    Staat de race al in de lokale data (`result_known`), dan worden haar labels gewist en
-    telt alleen de historie ervóór: een retrospectieve voorspelling. Anders komen deelnemers,
-    teams en kwalificatieposities live van Jolpica; vóór de kwalificatie lukt dat niet.
+    If the race is already in the local data (`result_known`), its labels are erased and only
+    the history before it counts: a retrospective prediction. Otherwise participants, teams and
+    qualifying positions come live from Jolpica; before qualifying that does not work.
     """
     history = load_all_results(data_dir)
     earlier = _races_before(history, season, round_number, project.backtest.min_train_races)
@@ -104,7 +105,7 @@ def predict_race(
     result_known = bool(is_target.any())
     if result_known:
         log.warning(
-            "%d ronde %d is al gereden: retrospectieve voorspelling met alleen eerdere races",
+            "%d round %d has already been run: retrospective prediction with earlier races only",
             season,
             round_number,
         )
@@ -115,7 +116,7 @@ def predict_race(
     combined = pd.concat([earlier, _without_labels(target)], ignore_index=True)
     table = build_features(combined, project.features)
     is_race = (table["season"] == season) & (table["round"] == round_number)
-    # Dezelfde volgorde als een fold in `run_backtest`.
+    # The same order as a fold in `run_backtest`.
     train = table.loc[~is_race].sort_values(["season", "round"], kind="stable")
     race = table.loc[is_race]
 
@@ -157,32 +158,32 @@ def prediction_path(season: int, round_number: int, output_dir: Path = PREDICTIO
 
 
 def write_prediction(payload: Mapping[str, Any], output_dir: Path = PREDICTIONS_DIR) -> Path:
-    """Schrijf de voorspelling naar `{seizoen}-{ronde}.json` en werk `latest.json` bij.
+    """Write the prediction to `{season}-{round}.json` and update `latest.json`.
 
-    Het bestand wordt alleen herschreven als de inhoud verandert (`generated_at` en `run`
-    tellen niet mee), zodat een geplande run zonder nieuws geen commit maakt. Een voorspelling
-    van vóór de race (`result_known: false`) wordt nooit vervangen door een retrospectieve:
-    alleen die eerste is een echte voorspelling vooraf, en `f1 evaluate` scoort precies die.
+    The file is only rewritten if the content changes (`generated_at` and `run` do not count),
+    so a scheduled run without news makes no commit. A pre-race prediction
+    (`result_known: false`) is never replaced by a retrospective one: only the former is a real
+    pre-race prediction, and `f1 evaluate` scores exactly that.
     """
     race = payload["race"]
     path = prediction_path(race["season"], race["round"], output_dir)
     existing = read_json(path)
     if payload["result_known"] and existing is not None and existing.get("result_known") is False:
         log.warning(
-            "%s bevat de voorspelling van vóór de race; die blijft staan en de retrospectieve "
-            "voorspelling wordt niet opgeslagen",
+            "%s contains the pre-race prediction; it stays and the retrospective prediction is "
+            "not saved",
             path,
         )
     elif write_json_if_changed(path, payload):
-        log.info("Voorspelling opgeslagen: %s", path)
+        log.info("Prediction saved: %s", path)
     else:
-        log.info("Voorspelling ongewijzigd, niet herschreven: %s", path)
+        log.info("Prediction unchanged, not rewritten: %s", path)
     _update_latest(output_dir)
     return path
 
 
 def saved_predictions(output_dir: Path = PREDICTIONS_DIR) -> list[tuple[tuple[int, int], Path]]:
-    """Alle opgeslagen voorspellingen als ((seizoen, ronde), pad), chronologisch."""
+    """All saved predictions as ((season, round), path), chronologically."""
     saved = []
     for path in output_dir.glob("*.json"):
         match = _PREDICTION_FILE.fullmatch(path.name)
@@ -192,10 +193,10 @@ def saved_predictions(output_dir: Path = PREDICTIONS_DIR) -> list[tuple[tuple[in
 
 
 def _update_latest(output_dir: Path) -> None:
-    """`latest.json` volgt de chronologisch laatste voorspelde race.
+    """`latest.json` follows the chronologically latest predicted race.
 
-    Niet het laatst geschreven bestand: een test op een oude race mag de voorspelling voor
-    de komende race niet vervangen. Een ongewijzigde kopie wordt niet opnieuw geschreven.
+    Not the most recently written file: a test on an old race must not replace the prediction
+    for the upcoming race. An unchanged copy is not written again.
     """
     saved = saved_predictions(output_dir)
     if not saved:
@@ -209,12 +210,12 @@ def _update_latest(output_dir: Path) -> None:
 
 
 def format_prediction(payload: Mapping[str, Any]) -> str:
-    """Leesbare tabel van een voorspelling voor de terminal."""
+    """Readable table of a prediction for the terminal."""
     race = payload["race"]
     lines = [
-        f"{race['race_name']} {race['season']} (ronde {race['round']}), "
+        f"{race['race_name']} {race['season']} (round {race['round']}), "
         f"model {payload['model']['name']}",
-        f"{'Pos':>3}  {'Coureur':<8} {'Team':<16} {'Kwal.':>5}",
+        f"{'Pos':>3}  {'Driver':<8} {'Team':<16} {'Qual.':>5}",
     ]
     for row in payload["predictions"]:
         quali = "-" if row["quali_position"] is None else str(row["quali_position"])
@@ -223,5 +224,5 @@ def format_prediction(payload: Mapping[str, Any]) -> str:
             f"{row['predicted_position']:>3}  {driver:<8} {row['constructor_id']:<16} {quali:>5}"
         )
     if payload["result_known"]:
-        lines.append("Retrospectief: deze race was al gereden; alleen eerdere races zijn gebruikt.")
+        lines.append("Retrospective: this race had already been run; only earlier races were used.")
     return "\n".join(lines)

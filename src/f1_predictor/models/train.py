@@ -1,7 +1,7 @@
-"""Modelspecificaties en het trainen van het eindmodel.
+"""Model specifications and training of the final model.
 
-Welke configuratie per familie gekozen is en welk model het eindmodel is, staat in
-`config/config.yaml` (zie `f1_predictor.config`).
+Which configuration is chosen per family and which model is the final model is recorded in
+`config/config.yaml` (see `f1_predictor.config`).
 """
 
 from __future__ import annotations
@@ -37,8 +37,8 @@ MODEL_FAMILIES: dict[str, Callable[..., RacePredictor]] = {
     "xgb_ranker_ndcg": XGBNDCGRankerPredictor,
 }
 
-# Featuresets die in de tuning worden vergeleken: alle groepen, of de groepen die in de
-# feature-backtest de Ridge-backtest verbeterden (zie docs/features.md).
+# Feature sets that are compared in the tuning: all groups, or the groups that improved the
+# Ridge backtest in the feature backtest (see docs/features.md).
 FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "all": tuple(FEATURE_GROUPS),
     "upto_championship": ("starting_position", "driver_form", "team_form", "championship"),
@@ -46,36 +46,36 @@ FEATURE_SETS: dict[str, tuple[str, ...]] = {
 
 _NAME_ABBREVIATIONS = {"alpha": "a", "max_depth": "d", "n_estimators": "n"}
 
-# Parameters die bewust niet instelbaar zijn, met de reden voor de foutmelding.
+# Parameters that are deliberately not configurable, with the reason for the error message.
 _FORBIDDEN_XGB_PARAMS = {
-    "objective": "de objective ligt per modelfamilie vast",
-    "subsample": "rijsampling hangt af van het aantal threads en is daardoor niet reproduceerbaar",
+    "objective": "the objective is fixed per model family",
+    "subsample": "row sampling depends on the number of threads and is therefore not reproducible",
 }
 
 
 @cache
 def _xgb_parameter_names() -> frozenset[str]:
-    """Alle parameters die XGBoost kent (regressor en ranker hebben dezelfde set)."""
+    """All parameters that XGBoost knows (regressor and ranker have the same set)."""
     return frozenset(xgb.XGBRegressor().get_params()) | frozenset(xgb.XGBRanker().get_params())
 
 
 def _check_params(family: str, params: Mapping[str, Any]) -> None:
-    """Weiger onbekende parameters (bv. tikfouten), zodat ze niet stil genegeerd worden."""
+    """Reject unknown parameters (e.g. typos), so they are not silently ignored."""
     for name, value in params.items():
         if family == "ridge":
             if name != "alpha":
-                raise ValueError(f"Onbekende parameter voor ridge: {name}; alleen alpha kan")
+                raise ValueError(f"Unknown parameter for ridge: {name}; only alpha is allowed")
         elif name in _FORBIDDEN_XGB_PARAMS:
-            raise ValueError(f"Parameter {name} is niet toegestaan: {_FORBIDDEN_XGB_PARAMS[name]}")
+            raise ValueError(f"Parameter {name} is not allowed: {_FORBIDDEN_XGB_PARAMS[name]}")
         elif name not in _xgb_parameter_names():
-            raise ValueError(f"Onbekende XGBoost-parameter voor {family}: {name}")
+            raise ValueError(f"Unknown XGBoost parameter for {family}: {name}")
         if not isinstance(value, bool | int | float | str):
-            raise ValueError(f"Parameter {name} moet een enkel getal of woord zijn")
+            raise ValueError(f"Parameter {name} must be a single number or word")
 
 
 @dataclass(frozen=True)
 class ModelSpec:
-    """Een modelfamilie met parameters en featureset; levert verse voorspellers per fold."""
+    """A model family with parameters and feature set; supplies fresh predictors per fold."""
 
     family: str
     feature_set: str = "all"
@@ -84,18 +84,18 @@ class ModelSpec:
     def __post_init__(self) -> None:
         if self.family not in MODEL_FAMILIES:
             raise ValueError(
-                f"Onbekende modelfamilie: {self.family}; kies uit {list(MODEL_FAMILIES)}"
+                f"Unknown model family: {self.family}; choose from {list(MODEL_FAMILIES)}"
             )
         if self.feature_set not in FEATURE_SETS:
             raise ValueError(
-                f"Onbekende featureset: {self.feature_set}; kies uit {list(FEATURE_SETS)}"
+                f"Unknown feature set: {self.feature_set}; choose from {list(FEATURE_SETS)}"
             )
         object.__setattr__(self, "params", dict(self.params))
         _check_params(self.family, self.params)
 
     @property
     def name(self) -> str:
-        """Leesbare, unieke naam, bv. `xgb_ranker_d3_n300_all`."""
+        """Readable, unique name, e.g. `xgb_ranker_d3_n300_all`."""
         settings = [
             f"{_NAME_ABBREVIATIONS.get(key, key)}{value:g}"
             if isinstance(value, int | float)
@@ -116,12 +116,12 @@ class ModelSpec:
 
 
 def effective_params(spec: ModelSpec, predictor: RacePredictor) -> dict[str, Any]:
-    """De parameters waarmee het model werkelijk traint, inclusief de XGBoost-defaults."""
+    """The parameters the model really trains with, including the XGBoost defaults."""
     return dict(getattr(predictor, "params", spec.params))
 
 
 def training_range(train: pd.DataFrame) -> dict[str, Any]:
-    """Eerste en laatste trainingsrace, aantal races en aantal rijen (chronologische data)."""
+    """First and last training race, number of races and number of rows (chronological data)."""
     races = train[["season", "round"]].drop_duplicates()
     first, last = races.iloc[0], races.iloc[-1]
     return {
@@ -158,11 +158,11 @@ def train_final_model(
     spec: ModelSpec,
     config: FeatureConfig | None = None,
 ) -> RacePredictor:
-    """Train het eindmodel `spec` op alle races met een uitslag; sla model en interpretatie op.
+    """Train the final model `spec` on all races with a result; save model and interpretation.
 
-    Schrijft `<naam>.joblib` (het getrainde voorspellerobject) en `<naam>.json` (metadata met
-    git-commit) in `model_dir`, plus het featurebelang op de trainingsdata naar
-    `importance_path`. De CLI (`f1 train`) haalt `spec` uit `config/config.yaml`.
+    Writes `<name>.joblib` (the trained predictor object) and `<name>.json` (metadata with
+    git commit) in `model_dir`, plus the feature importance on the training data to
+    `importance_path`. The CLI (`f1 train`) takes `spec` from `config/config.yaml`.
     """
     config = config or FeatureConfig()
     table = build_features(load_all_results(data_dir), config)
@@ -176,5 +176,5 @@ def train_final_model(
     importance = predictor.feature_importance(train)
     importance.insert(0, "model", spec.name)
     write_atomic(importance_path, partial(importance.to_csv, index=False))
-    log.info("Eindmodel %s getraind op %d rijen -> %s", spec.name, len(train), model_path)
+    log.info("Final model %s trained on %d rows -> %s", spec.name, len(train), model_path)
     return predictor

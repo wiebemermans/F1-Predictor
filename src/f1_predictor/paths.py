@@ -1,8 +1,8 @@
-"""Centrale padconstanten."""
+"""Central path constants."""
 
 from pathlib import Path
 
-# src/f1_predictor/paths.py -> repo-root (werkt met de editable install van uv)
+# src/f1_predictor/paths.py -> repo root (works with the editable install of uv)
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config" / "config.yaml"
 README_PATH = ROOT / "README.md"

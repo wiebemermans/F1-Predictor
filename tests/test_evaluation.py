@@ -36,7 +36,7 @@ def _race(season: int, round_: int, positions: list[int]) -> pd.DataFrame:
 
 
 def _finished(race: pd.DataFrame) -> pd.DataFrame:
-    """Iedereen geklasseerd: `position_text` is de finishpositie, status "Finished"."""
+    """Everyone classified: `position_text` is the finish position, status "Finished"."""
     return race.assign(position_text=race["finish_position"].astype(str), status="Finished")
 
 
@@ -68,7 +68,7 @@ def test_score_race_handles_ties_in_actual_positions_deterministically():
 def test_score_race_rejects_non_permutation_predictions():
     race = _finished(pd.DataFrame({"driver_id": ["a", "b"], "finish_position": [1, 2]}))
 
-    with pytest.raises(ValueError, match="unieke plaatsen"):
+    with pytest.raises(ValueError, match="unique places"):
         score_race(race, pd.Series([1, 1], index=race.index))
 
 
@@ -101,8 +101,8 @@ def test_score_race_perfect_and_reversed_prediction():
         "top10_overlap": 5,
         "position_score": pytest.approx(100.0),
     }
-    # Afwijkingen 4, 2, 0, 2, 4; alleen d02 staat in beide top-3's. Positiescore:
-    # 100 × (1 − 2.4 / MAE_willekeurig), met MAE_willekeurig = (25 − 1) / 15 = 1.6.
+    # Deviations 4, 2, 0, 2, 4; only d02 is in both top 3s. Position score:
+    # 100 × (1 − 2.4 / MAE_random), with MAE_random = (25 − 1) / 15 = 1.6.
     assert reversed_ == {
         "mae_positions": pytest.approx(2.4),
         "spearman": pytest.approx(-1.0),
@@ -116,8 +116,8 @@ def test_score_race_perfect_and_reversed_prediction():
 def test_score_race_top10_overlap_uses_only_the_first_ten_places():
     finish = list(range(1, 21))
     predicted = finish.copy()
-    predicted[2], predicted[3] = 4, 3  # P3 en P4 verwisseld: podium mist één coureur
-    predicted[9], predicted[10] = 11, 10  # P10 en P11 verwisseld: top 10 mist één coureur
+    predicted[2], predicted[3] = 4, 3  # P3 and P4 swapped: podium misses one driver
+    predicted[9], predicted[10] = 11, 10  # P10 and P11 swapped: top 10 misses one driver
 
     scores = _score(finish, predicted)
 
@@ -134,14 +134,14 @@ def test_position_score_is_100_when_perfect_and_0_on_average_for_a_random_order(
     ) / len(list(permutations(finish)))
 
     assert position_score(0.0, 20) == pytest.approx(100.0)
-    # MAE_willekeurig is de verwachte MAE van een willekeurige volgorde: gemiddeld 0 punten.
+    # MAE_random is the expected MAE of a random order: 0 points on average.
     assert mean_score == pytest.approx(0.0)
 
 
 def test_position_score_edge_cases():
     assert position_score(float("nan"), 0) is None
     assert position_score(0.0, 1) is None
-    # k = 2: MAE_willekeurig = 0.5; omgewisseld is MAE 1.
+    # k = 2: MAE_random = 0.5; swapped is MAE 1.
     assert _score([1, 2], [1, 2])["position_score"] == pytest.approx(100.0)
     assert _score([1, 2], [2, 1])["position_score"] == pytest.approx(-100.0)
 
@@ -158,13 +158,13 @@ def _race_with_labels(position_text: list[str], status: list[str]) -> pd.DataFra
 
 
 def test_score_race_position_score_ignores_a_retired_leader():
-    # d5 is als winnaar voorspeld, maar viel uit en staat als laatste (6e) geklasseerd: "R".
+    # d5 is predicted as winner, but retired and is classified last (6th): "R".
     race = _race_with_labels(["1", "2", "3", "4", "5", "R"], ["Finished"] * 5 + ["Engine"])
     predicted = pd.Series([2, 3, 4, 5, 6, 1], index=race.index)
 
     scores = score_race(race, predicted)
 
-    # De overige vijf staan perfect; de uitvaller telt alleen in de gewone metrics.
+    # The other five are perfect; the retirement only counts in the ordinary metrics.
     assert scores["position_score"] == pytest.approx(100.0)
     assert scores["mae_positions"] == pytest.approx(10 / 6)
 
@@ -177,7 +177,7 @@ def test_score_race_counts_classified_retirements_but_not_disqualifications():
     )  # fmt: skip
 
     assert classified_mask(race).tolist() == [True, True, True, True, False, False, False, False]
-    # Geklasseerd: d0..d3. Voorspeld in volgorde d1, d0, d3, d2 -> afwijkingen 1, 1, 1, 1.
+    # Classified: d0..d3. Predicted in order d1, d0, d3, d2 -> deviations 1, 1, 1, 1.
     predicted = pd.Series([2, 1, 4, 3, 5, 6, 7, 8], index=race.index)
     expected = 100 * (1 - 1.0 / ((16 - 1) / 12))
 
@@ -211,16 +211,16 @@ VALID_RACE = _finished(pd.DataFrame({"driver_id": ["a", "b"], "finish_position":
 @pytest.mark.parametrize(
     ("race", "predicted", "message"),
     [
-        (VALID_RACE.drop(columns="finish_position"), [1, 2], "vereiste kolommen"),
-        (VALID_RACE.drop(columns="position_text"), [1, 2], "vereiste kolommen"),
-        (VALID_RACE.drop(columns="status"), [1, 2], "vereiste kolommen"),
-        (VALID_RACE.iloc[0:0], [], "lege race"),
-        (VALID_RACE.assign(driver_id=["a", "a"]), [1, 2], "uniek en niet-leeg"),
-        (VALID_RACE.assign(driver_id=["a", None]), [1, 2], "uniek en niet-leeg"),
-        (VALID_RACE.assign(finish_position=[1, None]), [1, 2], "eindige waarde"),
-        (VALID_RACE.assign(finish_position=[1, float("inf")]), [1, 2], "eindige waarde"),
-        (VALID_RACE.assign(finish_position=[0, 2]), [1, 2], "positief"),
-        (VALID_RACE, [1, None], "Voorspelde rangen moeten eindige"),
+        (VALID_RACE.drop(columns="finish_position"), [1, 2], "required columns"),
+        (VALID_RACE.drop(columns="position_text"), [1, 2], "required columns"),
+        (VALID_RACE.drop(columns="status"), [1, 2], "required columns"),
+        (VALID_RACE.iloc[0:0], [], "empty race"),
+        (VALID_RACE.assign(driver_id=["a", "a"]), [1, 2], "unique and non-empty"),
+        (VALID_RACE.assign(driver_id=["a", None]), [1, 2], "unique and non-empty"),
+        (VALID_RACE.assign(finish_position=[1, None]), [1, 2], "finite value"),
+        (VALID_RACE.assign(finish_position=[1, float("inf")]), [1, 2], "finite value"),
+        (VALID_RACE.assign(finish_position=[0, 2]), [1, 2], "positive"),
+        (VALID_RACE, [1, None], "Predicted ranks must be finite"),
     ],
 )
 def test_score_race_rejects_invalid_input(race, predicted, message):
@@ -229,7 +229,7 @@ def test_score_race_rejects_invalid_input(race, predicted, message):
 
 
 def test_score_race_requires_prediction_with_the_race_index():
-    with pytest.raises(ValueError, match="dezelfde index"):
+    with pytest.raises(ValueError, match="same index"):
         score_race(VALID_RACE, pd.Series([1, 2], index=[5, 6]))
 
 
@@ -293,9 +293,9 @@ def test_championship_baseline_uses_driver_id_for_points_ties():
     ("race", "message"),
     [
         (pd.DataFrame({"quali_position": [1]}), "driver_id"),
-        (pd.DataFrame({"driver_id": [], "quali_position": []}), "lege race"),
-        (pd.DataFrame({"driver_id": ["a", "a"], "quali_position": [1, 2]}), "uniek"),
-        (pd.DataFrame({"driver_id": ["a", None], "quali_position": [1, 2]}), "niet-leeg"),
+        (pd.DataFrame({"driver_id": [], "quali_position": []}), "empty race"),
+        (pd.DataFrame({"driver_id": ["a", "a"], "quali_position": [1, 2]}), "unique"),
+        (pd.DataFrame({"driver_id": ["a", None], "quali_position": [1, 2]}), "non-empty"),
         (pd.DataFrame({"driver_id": ["a"]}), "quali_position"),
     ],
 )
@@ -312,11 +312,11 @@ HISTORY = pd.DataFrame(
 @pytest.mark.parametrize(
     ("train", "message"),
     [
-        (HISTORY.drop(columns="sprint_points"), "vereiste kolommen"),
-        (HISTORY.assign(season=[None]), "niet-leeg"),
-        (HISTORY.assign(driver_id=[None]), "niet-leeg"),
-        (HISTORY.assign(points=[None]), "volledig"),
-        (HISTORY.assign(sprint_points=[None]), "volledig"),
+        (HISTORY.drop(columns="sprint_points"), "required columns"),
+        (HISTORY.assign(season=[None]), "non-empty"),
+        (HISTORY.assign(driver_id=[None]), "non-empty"),
+        (HISTORY.assign(points=[None]), "complete"),
+        (HISTORY.assign(sprint_points=[None]), "complete"),
     ],
 )
 def test_championship_baseline_rejects_incomplete_history(train, message):
@@ -329,7 +329,7 @@ def test_championship_baseline_rejects_incomplete_history(train, message):
     [
         (pd.DataFrame({"driver_id": ["a"]}), "season"),
         (pd.DataFrame({"season": [None], "driver_id": ["a"]}), "season"),
-        (pd.DataFrame({"season": [2023, 2024], "driver_id": ["a", "b"]}), "één seizoen"),
+        (pd.DataFrame({"season": [2023, 2024], "driver_id": ["a", "b"]}), "one season"),
     ],
 )
 def test_championship_baseline_rejects_race_without_one_season(race, message):
@@ -363,7 +363,7 @@ def test_backtest_rejects_duplicate_driver_in_race():
     data = pd.concat([_race(2023, 1, [1, 2]), _race(2023, 2, [1, 2])])
     data.loc[data.index[-1], "round"] = 1
 
-    with pytest.raises(ValueError, match="moet uniek zijn"):
+    with pytest.raises(ValueError, match="must be unique"):
         run_backtest(data, {"quali": QualifyingPositionBaseline}, min_train_races=0)
 
 
@@ -407,7 +407,7 @@ def test_backtest_fits_only_on_strictly_prior_races():
 
 
 def test_backtest_requires_one_test_race_after_training_history():
-    with pytest.raises(ValueError, match="Onvoldoende races"):
+    with pytest.raises(ValueError, match="Insufficient races"):
         run_backtest(
             _race(2023, 1, [1, 2]),
             {"quali": QualifyingPositionBaseline},
@@ -421,14 +421,14 @@ QUALI_ONLY = {"quali": QualifyingPositionBaseline}
 @pytest.mark.parametrize(
     ("data", "min_train_races", "predictors", "message"),
     [
-        (_race(2023, 1, [1, 2]).drop(columns="points"), 0, QUALI_ONLY, "vereiste kolommen"),
-        (_race(2023, 1, [1, 2]), -1, QUALI_ONLY, "niet-negatief geheel getal"),
-        (_race(2023, 1, [1, 2]), True, QUALI_ONLY, "niet-negatief geheel getal"),
-        (_race(2023, 1, [1, 2]), 1.0, QUALI_ONLY, "niet-negatief geheel getal"),
-        (_race(2023, 1, [1, 2]), 0, {}, "minstens één predictor"),
-        (_race(2023, 1, [1, 2]), 0, {"": QualifyingPositionBaseline}, "minstens één predictor"),
-        (_race(2023, 1, [1, 2]).iloc[0:0], 0, QUALI_ONLY, "lege data"),
-        (_race(2023, 1, [1, 2]).assign(round=[1, None]), 0, QUALI_ONLY, "volledig"),
+        (_race(2023, 1, [1, 2]).drop(columns="points"), 0, QUALI_ONLY, "required columns"),
+        (_race(2023, 1, [1, 2]), -1, QUALI_ONLY, "non-negative integer"),
+        (_race(2023, 1, [1, 2]), True, QUALI_ONLY, "non-negative integer"),
+        (_race(2023, 1, [1, 2]), 1.0, QUALI_ONLY, "non-negative integer"),
+        (_race(2023, 1, [1, 2]), 0, {}, "at least one predictor"),
+        (_race(2023, 1, [1, 2]), 0, {"": QualifyingPositionBaseline}, "at least one predictor"),
+        (_race(2023, 1, [1, 2]).iloc[0:0], 0, QUALI_ONLY, "empty data"),
+        (_race(2023, 1, [1, 2]).assign(round=[1, None]), 0, QUALI_ONLY, "complete"),
     ],
 )
 def test_backtest_rejects_invalid_input(data, min_train_races, predictors, message):
@@ -452,7 +452,7 @@ def test_run_baseline_backtest_writes_csv(tmp_path):
     assert saved["model"].tolist() == ["qualifying_position", "championship_points"]
     assert saved["round"].tolist() == [2, 2]
     assert saved.columns[-1] == "position_score"
-    # De kwalificatie is in deze synthetische races de uitslag: perfect.
+    # Qualifying is the result in these synthetic races: perfect.
     assert saved.loc[0, "position_score"] == pytest.approx(100.0)
 
 
@@ -488,7 +488,7 @@ def test_ridge_predictor_requires_fit_and_feature_columns():
 
     with pytest.raises(RuntimeError, match="fit"):
         RidgeFeaturePredictor(["x"]).predict(race)
-    with pytest.raises(ValueError, match="featurekolommen"):
+    with pytest.raises(ValueError, match="feature columns"):
         RidgeFeaturePredictor(["y"]).fit(pd.DataFrame({"x": [1.0], "finish_position": [1]}))
-    with pytest.raises(ValueError, match="minstens één"):
+    with pytest.raises(ValueError, match="at least one"):
         RidgeFeaturePredictor([])

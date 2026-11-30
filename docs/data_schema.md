@@ -1,49 +1,49 @@
-# Dataschema: `data/raw/results_{season}.parquet`
+# Data schema: `data/raw/results_{season}.parquet`
 
-Eén rij per coureur per race. Sleutel: (`season`, `round`, `driver_id`).
+One row per driver per race. Key: (`season`, `round`, `driver_id`).
 
-| Kolom | Type | Bron | Betekenis |
+| Column | Type | Source | Meaning |
 |---|---|---|---|
-| season | int | results | Seizoen |
-| round | int | results | Rondenummer in het seizoen |
-| race_name | str | results | Naam van de GP |
-| circuit_id | str | results | Circuit-ID (voor circuit-historiek) |
-| date | datetime | results | Racedatum |
-| driver_id | str | results | Stabiele coureur-ID |
-| driver_code | str | results | Driveletter-code (kan ontbreken) |
-| constructor_id | str | results | Team-ID |
-| grid | int | results | Werkelijke startpositie; 0 = pitlane-start |
-| quali_position | Int64 (nullable) | qualifying | Positie in de kwalificatie; leeg als geen kwalificatietijd |
-| finish_position | int | results | Eindklassering, ook voor uitvallers |
-| position_text | str | results | Cijfer = geklasseerd; letter = R/D/E/W/F/N (uitgevallen, gediskwalificeerd, ...) |
-| status | str | results | Reden van finish/uitval ("Finished", "+1 Lap", "Engine", ...) |
-| points | float | results | Punten uit de race |
-| laps | int | results | Afgelegde ronden |
-| sprint_points | float | sprint | Sprintpunten (0.0 als er geen sprint was) |
+| season | int | results | Season |
+| round | int | results | Round number in the season |
+| race_name | str | results | Name of the GP |
+| circuit_id | str | results | Circuit ID (for circuit history) |
+| date | datetime | results | Race date |
+| driver_id | str | results | Stable driver ID |
+| driver_code | str | results | Driver letter code (may be missing) |
+| constructor_id | str | results | Team ID |
+| grid | int | results | Actual starting position; 0 = pit-lane start |
+| quali_position | Int64 (nullable) | qualifying | Position in qualifying; empty if there is no qualifying time |
+| finish_position | int | results | Final classification, also for retirements |
+| position_text | str | results | Number = classified; letter = R/D/E/W/F/N (retired, disqualified, ...) |
+| status | str | results | Reason for finish/retirement ("Finished", "+1 Lap", "Engine", ...) |
+| points | float | results | Points from the race |
+| laps | int | results | Laps completed |
+| sprint_points | float | sprint | Sprint points (0.0 if there was no sprint) |
 
-## Vóór de race bekend (mogen features worden)
+## Known before the race (may be used as features)
 `grid`, `quali_position`, `circuit_id`, `date`, `constructor_id`
 
-## Uitkomsten (nooit als feature voor dezelfde race)
+## Outcomes (never a feature for the same race)
 `finish_position`, `position_text`, `status`, `points`, `laps`, `sprint_points`
 
-## Bewust niet opgelost in de rauwe data
-Pitlane-starts (grid = 0), diskwalificaties, niet-starters: we bewaren ze ongewijzigd.
-Afhandeling gebeurt in feature engineering; zie [features.md](./features.md). De afgeleide
-featuretabel staat in `data/processed/features.parquet` (`uv run f1 features`).
+## Deliberately not resolved in the raw data
+Pit-lane starts (grid = 0), disqualifications, non-starters: we keep them unchanged.
+They are handled in feature engineering; see [features.md](./features.md). The derived feature table
+is in `data/processed/features.parquet` (`uv run f1 features`).
 
-## Van API-respons naar tabel
+## From API response to table
 
-Jolpica geeft elk request terug als een blok `MRData` met `limit`, `offset` en `total`, en
-daarbinnen `RaceTable.Races`: één blok per race met `season`, `round`, `raceName`, `Circuit`,
-`date` en `time`, plus de rijen in `Results`, `QualifyingResults` of `SprintResults`,
-naargelang het pad. Een resultaatrij heeft onder meer `position`, `positionText`, `points`, `grid`,
-`laps`, `status`, `Driver` en `Constructor`. Een kwalificatierij heeft `position`, `Driver`,
-`Constructor` en de tijden `Q1`, `Q2` en `Q3`.
+Jolpica returns each request as a `MRData` block with `limit`, `offset` and `total`, and inside it
+`RaceTable.Races`: one block per race with `season`, `round`, `raceName`, `Circuit`, `date` and
+`time`, plus the rows in `Results`, `QualifyingResults` or `SprintResults`, depending on the path. A
+result row has, among others, `position`, `positionText`, `points`, `grid`, `laps`, `status`, `Driver`
+and `Constructor`. A qualifying row has `position`, `Driver`, `Constructor` and the times `Q1`, `Q2`
+and `Q3`.
 
-- **Alles is tekst.** Ook getallen komen als string binnen (`"position": "1"`, `"points": "25"`,
-  `"grid": "0"`, en zelfs `limit`, `offset` en `total`). `parse.py` zet ze om naar `int` en
-  `float`; `position_text` en `status` blijven tekst.
-- **Kwalificatietijden.** De API levert `Q1`, `Q2` en `Q3` als tekst (bv. `"1:31.295"`). De
-  parquet-data bewaart alleen de positie in `quali_position`.
-- **Paginering.** `limit` telt rijen, geen races; zie [data_pipeline.md](./data_pipeline.md).
+- **Everything is text.** Numbers also arrive as strings (`"position": "1"`, `"points": "25"`,
+  `"grid": "0"`, and even `limit`, `offset` and `total`). `parse.py` converts them to `int` and
+  `float`; `position_text` and `status` remain text.
+- **Qualifying times.** The API delivers `Q1`, `Q2` and `Q3` as text (for example `"1:31.295"`). The
+  parquet data only keeps the position in `quali_position`.
+- **Pagination.** `limit` counts rows, not races; see [data_pipeline.md](./data_pipeline.md).

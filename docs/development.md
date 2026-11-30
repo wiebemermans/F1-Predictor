@@ -1,137 +1,133 @@
-# Ontwikkelen
+# Development
 
-## Omgeving installeren
+## Setting up the environment
 
-Het project vereist Python 3.13 of nieuwer, zoals aangegeven in `pyproject.toml`.
-Met [uv](https://docs.astral.sh/uv/) installeer je de vastgelegde runtime- en
-ontwikkelafhankelijkheden vanuit de repository-root:
+The project requires Python 3.13 or newer, as stated in `pyproject.toml`.
+With [uv](https://docs.astral.sh/uv/) you install the pinned runtime and development dependencies
+from the repository root:
 
 ```powershell
 uv sync --locked
 ```
 
-Controleer de beschikbare tools en configureer Git indien dat nog niet gebeurd is:
+Check the available tools and configure Git if you have not done so yet:
 
 ```powershell
 python --version
 git --version
 uv --version
-git config --global user.name "Jouw Naam"
-git config --global user.email "jij@voorbeeld.com"
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
 ```
 
-De importnaam is `f1_predictor`; de installeerbare CLI heet `f1`.
+The import name is `f1_predictor`; the installable CLI is called `f1`.
 
-## Projectindeling
+## Project layout
 
-Dit is de enige volledige indeling van het project, per map en module. Wat een commando doet en
-welke bestanden het schrijft, staat in [usage.md](usage.md); hier staat waar de code zit.
+This is the only complete layout of the project, per folder and module. What a command does and
+which files it writes is in [usage.md](usage.md); here you find where the code lives.
 
-### Bovenaan de repository
+### Top level of the repository
 
-- `config/config.yaml`: projectconfiguratie (seizoenen, features, gekozen modellen, backtest);
-  velden en defaults staan in [usage.md](usage.md). Alleen de CLI leest dit bestand.
-- `data/`: lokale data, niet in Git (alleen `.gitkeep`). `raw/` bevat de seizoensbestanden van
-  `f1 fetch`, `processed/` de featuretabel van `f1 features` en `cache/` de HTTP-cache van de
-  Jolpica-client.
-- `output/`: reproduceerbare rapporten, backtestresultaten, voorspellingen en de historiek. Die
-  CSV's en JSON-bestanden staan bewust wel in Git en worden door de automatisering bijgewerkt
-  ([usage.md](usage.md#uitvoerbestanden)); `output/models/` (getrainde modellen) staat niet in Git.
-- `docs/`: de documentatie per onderwerp; het overzicht staat in de [README](../README.md).
-- `tests/`: offline tests met synthetische data, één bestand per modulegebied;
-  `tests/fixtures/` bevat de mini-dataset in Jolpica-formaat voor de integratietest. Het
-  overzicht en de regels voor nieuwe tests staan in [testing.md](testing.md).
-- `.github/workflows/`: CI (`ci.yml`, zie [testing.md](testing.md#ci)) en de twee geplande
-  workflows `predict.yml` en `post-race.yml` ([automation.md](automation.md)).
-- `.github/agent-instructions.md` en `CLAUDE.md`: werkafspraken voor LLM's die aan de code werken.
-- `F1-voorspelmodel-stappenplan.md`: het stappenplan met de voortgang per fase.
+- `config/config.yaml`: project configuration (seasons, features, chosen models, backtest);
+  fields and defaults are in [usage.md](usage.md). Only the CLI reads this file.
+- `data/`: local data, not in Git (only `.gitkeep`). `raw/` contains the season files from
+  `f1 fetch`, `processed/` the feature table from `f1 features` and `cache/` the HTTP cache of the
+  Jolpica client.
+- `output/`: reproducible reports, backtest results, predictions and the history. These CSV and
+  JSON files are deliberately kept in Git and are updated by the automation
+  ([usage.md](usage.md#output-files)); `output/models/` (trained models) is not in Git.
+- `docs/`: the documentation per topic; the overview is in the [README](../README.md).
+- `tests/`: offline tests with synthetic data, one file per module area;
+  `tests/fixtures/` contains the mini dataset in Jolpica format for the integration test. The
+  overview and the rules for new tests are in [testing.md](testing.md).
+- `.github/workflows/`: CI (`ci.yml`, see [testing.md](testing.md#ci)) and the two scheduled
+  workflows `predict.yml` and `post-race.yml` ([automation.md](automation.md)).
+- `.github/agent-instructions.md` and `CLAUDE.md`: working rules for LLMs that work on the code.
+- `F1-prediction-model-roadmap.md`: the roadmap with the progress per phase.
 
 ### `src/f1_predictor/`
 
-- `cli.py`: de Typer-commando's `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
-  `evaluate` en `readme`. Alleen de CLI leest de configuratie; bibliotheekfuncties krijgen
-  expliciete argumenten.
-- `config.py`: `load_config` leest en valideert `config/config.yaml` tot een `ProjectConfig`
-  (data, features als `FeatureConfig`, model met `tuned` per familie en `final`, backtest).
-  Onbekende sleutels worden geweigerd.
-- `paths.py`: alle paden (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`, `PROCESSED_DIR`,
-  `OUTPUT_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Gebruik deze constanten in plaats van
-  relatieve paden. Standaardwaarden zoals `data_dir=RAW_DIR` liggen bij het importeren vast,
-  dus tests geven expliciete paden mee.
-- `runinfo.py`: de herkomst van een run (git-commit en `dirty`-vlag, pakketversies en
-  configuratie) voor het `run`-blok in elke JSON en voor de modelmetadata.
-- `output.py`: atomisch wegschrijven van CSV en JSON. `write_json` maakt van NaN een `null`;
-  `write_json_if_changed` negeert `generated_at` en `run`, zodat een geplande run zonder nieuwe
-  data niets wijzigt en dus niets commit. Verhoog `schema_version` als een JSON-veld wordt
-  verwijderd of hernoemd (het contract staat in
-  [usage.md](usage.md#json-formaat-contract-voor-een-website)).
-- `readme.py`: `update_readme` (`f1 readme`) werkt de twee automatische blokken in `README.md`
-  bij, tussen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->` (top 3 van de laatste
-  voorspelling vooraf) en tussen `<!-- score:start -->` en `<!-- score:end -->` (positiescore van
-  de laatst gescoorde race en het gemiddelde). Een blok zonder bron blijft zoals het is, het
-  bestand wordt alleen herschreven als een blok verandert en regeleinden blijven behouden
-  ([usage.md](usage.md#readme-blokken-f1-readme)).
+- `cli.py`: the Typer commands `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
+  `evaluate` and `readme`. Only the CLI reads the configuration; library functions receive
+  explicit arguments.
+- `config.py`: `load_config` reads and validates `config/config.yaml` into a `ProjectConfig`
+  (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest).
+  Unknown keys are rejected.
+- `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`, `PROCESSED_DIR`,
+  `OUTPUT_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these constants instead of relative paths.
+  Default values such as `data_dir=RAW_DIR` are fixed at import time, so tests pass explicit paths.
+- `runinfo.py`: the provenance of a run (git commit and `dirty` flag, package versions and
+  configuration) for the `run` block in every JSON and for the model metadata.
+- `output.py`: atomic writing of CSV and JSON. `write_json` turns NaN into `null`;
+  `write_json_if_changed` ignores `generated_at` and `run`, so a scheduled run without new data
+  changes nothing and therefore commits nothing. Increase `schema_version` when a JSON field is
+  removed or renamed (the contract is in [usage.md](usage.md#json-format-contract-for-a-website)).
+- `readme.py`: `update_readme` (`f1 readme`) updates the two automatic blocks in `README.md`,
+  between `<!-- prediction:start -->` and `<!-- prediction:end -->` (top 3 of the latest pre-race
+  prediction) and between `<!-- score:start -->` and `<!-- score:end -->` (position score of the
+  latest scored race and the average). A block without a source stays as it is; the file is only
+  rewritten when a block changes, and line endings are preserved
+  ([usage.md](usage.md#readme-blocks-f1-readme)).
 
 #### `data/`
 
-- `jolpica.py`: dunne client voor de Jolpica-API: gepageerd, met cache, pauze en retries.
-- `parse.py`: zet API-JSON om naar platte rijen.
-- `fetch.py`: de tabel per seizoen (`build_season_table`) en het atomisch wegschrijven naar
-  parquet (`fetch_seasons`). `fetch_race_entry` haalt de kwalificatielijst van één race op
-  (zonder cache, voor `f1 predict`) en `fetch_schedule` de kalender van een seizoen met de start
-  van race en kwalificatie in UTC (ook zonder cache).
-- `load.py`: `load_all_results` laadt alle `results_*.parquet` als één tabel, gesorteerd op
-  seizoen, ronde en finishpositie. Alle code die de ruwe data nodig heeft, gebruikt deze functie.
-- `calendar.py`: `next_race` en `race_to_predict` bepalen met de kalender welke race
-  `f1 predict --next` nu moet voorspellen; `now` is injecteerbaar, zodat tests een vaste klok
-  gebruiken.
+- `jolpica.py`: thin client for the Jolpica API: paginated, with cache, pause and retries.
+- `parse.py`: turns API JSON into flat rows.
+- `fetch.py`: the table per season (`build_season_table`) and the atomic writing to parquet
+  (`fetch_seasons`). `fetch_race_entry` retrieves the qualifying list of one race (without cache,
+  for `f1 predict`) and `fetch_schedule` the calendar of a season with the start of the race and
+  qualifying in UTC (also without cache).
+- `load.py`: `load_all_results` loads all `results_*.parquet` files as one table, sorted by season,
+  round and finishing position. All code that needs the raw data uses this function.
+- `calendar.py`: `next_race` and `race_to_predict` use the calendar to determine which race
+  `f1 predict --next` should predict now; `now` is injectable, so tests use a fixed clock.
 
 #### `features/`
 
-- `groups.py`: één functie per featuregroep, plus de gedeelde `retirement_mask`.
-- `build.py`: `FeatureConfig`, `build_features`, `feature_columns` en `write_feature_table`.
-  Modellen lezen alleen de kolommen uit `feature_columns(config)`; de leakage-tests in
-  `tests/test_features.py` draaien met alle groepen aan, dus nieuwe groepen vallen er
-  automatisch onder.
+- `groups.py`: one function per feature group, plus the shared `retirement_mask`.
+- `build.py`: `FeatureConfig`, `build_features`, `feature_columns` and `write_feature_table`.
+  Models read only the columns from `feature_columns(config)`; the leakage tests in
+  `tests/test_features.py` run with all groups enabled, so new groups fall under them
+  automatically.
 
 #### `models/`
 
-- `baselines.py`: het `RacePredictor`-protocol en de twee baselines. `fit(train_df)` geeft de
-  voorspeller terug en `predict(race_df)` een `pd.Series` met unieke rangen 1..n en dezelfde
-  index als `race_df`. Elk model volgt dit protocol; de contracttest in `tests/test_models.py`
-  draait voor beide baselines en elke familie in `MODEL_FAMILIES`.
-- `linear.py`: `RidgeFeaturePredictor`, het meetinstrument voor featuregroepen en een
-  lineair model.
-- `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` (`rank:pairwise`, één groep per
-  race), `XGBNDCGRankerPredictor` (`rank:ndcg`) en `DEFAULT_XGB_PARAMS`.
-- `common.py`: gedeelde invoercontroles voor voorspellers die op featurekolommen trainen.
-- `train.py`: `ModelSpec` (familie, featureset en parameters; weigert onbekende parameters en
-  `subsample`) en `train_final_model` (joblib en een metadata-JSON met de git-commit in
+- `baselines.py`: the `RacePredictor` protocol and the two baselines. `fit(train_df)` returns the
+  predictor and `predict(race_df)` a `pd.Series` with unique ranks 1..n and the same index as
+  `race_df`. Every model follows this protocol; the contract test in `tests/test_models.py` runs
+  for both baselines and every family in `MODEL_FAMILIES`.
+- `linear.py`: `RidgeFeaturePredictor`, the measuring instrument for feature groups and a linear
+  model.
+- `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` (`rank:pairwise`, one group per
+  race), `XGBNDCGRankerPredictor` (`rank:ndcg`) and `DEFAULT_XGB_PARAMS`.
+- `common.py`: shared input checks for predictors that train on feature columns.
+- `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters and
+  `subsample`) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
-- `predict.py`: `predict_race` traint het eindmodel (`model.final`) opnieuw op alle races vóór de
-  doelrace, dus de voorspelling is gelijk aan de backtestfold van die race; een race die nog moet
-  komen krijgt zijn deelnemers uit de live kwalificatie. `write_prediction` schrijft de JSON en
-  `latest.json`, herschrijft alleen bij een inhoudelijke wijziging en vervangt een voorspelling
-  vooraf nooit door een retrospectieve; `saved_predictions` somt de bewaarde voorspellingen op.
+- `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
+  target race, so the prediction equals the backtest fold of that race; a race that has yet to
+  happen gets its participants from the live qualifying. `write_prediction` writes the JSON and
+  `latest.json`, only rewrites on a substantive change, and never replaces a pre-race prediction
+  with a retrospective one; `saved_predictions` lists the stored predictions.
 
 #### `evaluation/`
 
-- `metrics.py`: `score_race`, `METRIC_COLUMNS` en de positiescore (`classified_mask`,
+- `metrics.py`: `score_race`, `METRIC_COLUMNS` and the position score (`classified_mask`,
   `classified_ranks`, `position_score`).
-- `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` en
-  `run_feature_backtest` (cumulatieve featuregroepen).
-- `model_selection.py`: `summarize_backtest` (met gepaarde ΔMAE), het tuningrooster,
-  `run_model_tuning` (alleen op validatieseizoenen), `run_model_backtest` en
-  `write_comparison_json`.
-- `history.py`: `f1 evaluate`. Scoort de bewaarde voorspellingen vooraf tegen de uitslag, op de
-  coureurs die in beide lijsten staan, met de kwalificatievolgorde als referentie; `format_history`
-  en `format_race` maken de tabellen voor de terminal en `average_position_score` het gemiddelde.
-- `explore.py`: de dataverkenning (`uv run python -m f1_predictor.evaluation.explore`): de analyses
-  en het rapport in [exploration.md](exploration.md).
+- `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` and
+  `run_feature_backtest` (cumulative feature groups).
+- `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid,
+  `run_model_tuning` (validation seasons only), `run_model_backtest` and `write_comparison_json`.
+- `history.py`: `f1 evaluate`. Scores the stored pre-race predictions against the result, for the
+  drivers that appear in both lists, with the qualifying order as reference; `format_history` and
+  `format_race` make the tables for the terminal and `average_position_score` the average.
+- `explore.py`: the data exploration (`uv run python -m f1_predictor.evaluation.explore`): the
+  analyses and the report in [exploration.md](exploration.md).
 
-## Kwaliteitscontroles
+## Quality checks
 
-Voer vóór je wijzigingen commit de tests en Ruff uit:
+Before you commit changes, run the tests and Ruff:
 
 ```powershell
 uv run pytest
@@ -139,16 +135,15 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-`uv run pytest --cov` meet daarbij de coverage en faalt onder 90%. Wat elke test afdekt, de
-integratietest en richtlijnen voor nieuwe tests staan in [testing.md](testing.md).
+`uv run pytest --cov` also measures coverage and fails below 90%. What each test covers, the
+integration test and guidelines for new tests are in [testing.md](testing.md).
 
-Installeer desgewenst de Git-hooks; die controleren Ruff en algemene
-bestandsconventies vóór een commit:
+If you wish, install the Git hooks; they check Ruff and general file conventions before a commit:
 
 ```powershell
 uv run pre-commit install
 uv run pre-commit run --all-files
 ```
 
-GitHub Actions voert dezelfde controles uit bij elke pull request en elke push naar `main`; zie
+GitHub Actions runs the same checks on every pull request and every push to `main`; see
 [testing.md](testing.md#ci).

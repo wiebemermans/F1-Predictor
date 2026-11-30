@@ -1,7 +1,7 @@
-"""De GitHub Actions-workflows passen bij de CLI en committen alleen vanaf main.
+"""The GitHub Actions workflows match the CLI and only commit from main.
 
-Een geplande workflow faalt pas op het moment dat hij draait (bv. een zaterdagavond); een
-hernoemd commando of een verdwenen optie moet dus al hier opvallen.
+A scheduled workflow only fails at the moment it runs (e.g. a Saturday evening); a
+renamed command or a removed option must therefore already show up here.
 """
 
 import re
@@ -15,7 +15,7 @@ from f1_predictor.paths import ROOT
 
 WORKFLOWS = ROOT / ".github" / "workflows"
 AUTOMATION = ["predict.yml", "post-race.yml"]
-# `uv run [uv-opties] f1 [globale opties] <commando> <argumenten>`
+# `uv run [uv-options] f1 [global options] <command> <arguments>`
 F1_CALL = re.compile(r"uv run (?:-\S+ )*f1 (?:-\S+ )*(?P<command>\w[\w-]*)(?P<args>[^\n;&|]*)")
 
 
@@ -24,7 +24,7 @@ def _workflow(name: str) -> dict:
 
 
 def _triggers(workflow: dict) -> dict:
-    # PyYAML volgt YAML 1.1 en leest de sleutel `on` als de boolean True.
+    # PyYAML follows YAML 1.1 and reads the key `on` as the boolean True.
     return workflow.get("on", workflow.get(True))
 
 
@@ -40,10 +40,10 @@ def test_workflows_only_call_existing_cli_commands_and_options():
             for match in F1_CALL.finditer(step.get("run", "")):
                 calls.append(match["command"])
                 command = commands.get(match["command"])
-                assert command is not None, f"{path.name}: onbekend commando f1 {match[0]}"
+                assert command is not None, f"{path.name}: unknown command f1 {match[0]}"
                 options = {option for param in command.params for option in param.opts}
                 for flag in re.findall(r"(?<!\S)(--?[\w-]+)", match["args"]):
-                    assert flag in options, f"{path.name}: onbekende optie {flag} in {match[0]}"
+                    assert flag in options, f"{path.name}: unknown option {flag} in {match[0]}"
 
     assert {"fetch", "predict", "backtest", "evaluate", "readme"} <= set(calls)
 
@@ -60,8 +60,8 @@ def test_automation_workflows_are_scheduled_and_commit_only_from_main(name):
     assert len(pushes) == 1
     assert pushes[0]["if"] == "github.ref == 'refs/heads/main'"
     assert "git add output/" in pushes[0]["run"]
-    # Een run uit de wachtrij moet de commit van de vorige run zien (de nieuwste stand van
-    # de branch), anders doet hij hetzelfde werk opnieuw en botst zijn commit erop.
+    # A run from the queue must see the commit of the previous run (the latest state of
+    # the branch), otherwise it redoes the same work and its commit clashes.
     checkout = next(
         step for step in _steps(workflow) if step.get("uses", "").startswith("actions/checkout")
     )
@@ -71,8 +71,8 @@ def test_automation_workflows_are_scheduled_and_commit_only_from_main(name):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("predict.yml", "f1 predict"),  # de top 3 na een nieuwe voorspelling
-        ("post-race.yml", "f1 evaluate"),  # de positiescore na een nieuwe uitslag
+        ("predict.yml", "f1 predict"),  # the top 3 after a new prediction
+        ("post-race.yml", "f1 evaluate"),  # the position score after a new result
     ],
 )
 def test_automation_workflows_update_and_commit_the_readme(name, source):

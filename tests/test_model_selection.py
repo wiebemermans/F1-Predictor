@@ -36,7 +36,7 @@ SMALL_SPECS = [
 
 
 def _raw_dir(tmp_path, seasons=range(2020, 2024), rounds: int = 3, n_drivers: int = 6):
-    """Ruwe seizoensbestanden: finish = kwalificatie met telkens twee verwisselde coureurs."""
+    """Raw season files: finish = qualifying with two swapped drivers each time."""
     rng = np.random.default_rng(0)
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
@@ -127,9 +127,9 @@ def test_summarize_backtest_requires_identical_races():
         ignore_index=True,
     )
 
-    with pytest.raises(ValueError, match="dezelfde races"):
+    with pytest.raises(ValueError, match="the same races"):
         summarize_backtest(results)
-    with pytest.raises(ValueError, match="Referentiemodel"):
+    with pytest.raises(ValueError, match="Reference model"):
         summarize_backtest(results, reference="championship_points")
 
 
@@ -147,7 +147,7 @@ def test_summarize_backtest_averages_position_score_only_over_races_with_a_score
     assert np.isnan(summary.loc["empty", "position_score"])
 
 
-# --- Modelspecificaties en tuningrooster ---
+# --- Model specifications and tuning grid ---
 
 
 def test_model_spec_builds_named_predictor_with_feature_set():
@@ -163,9 +163,9 @@ def test_model_spec_builds_named_predictor_with_feature_set():
 
 
 def test_model_spec_rejects_unknown_family_and_feature_set():
-    with pytest.raises(ValueError, match="modelfamilie"):
+    with pytest.raises(ValueError, match="model family"):
         ModelSpec("random_forest")
-    with pytest.raises(ValueError, match="featureset"):
+    with pytest.raises(ValueError, match="feature set"):
         ModelSpec("ridge", "everything")
 
 
@@ -211,17 +211,17 @@ def test_select_final_model_uses_podium_then_winner_then_mae():
     )
     tuned = {"ridge": "ridge_x", "xgb_ranker": "ranker_x", "xgb_regressor": "regressor_x"}
 
-    # Podium gelijk tussen ridge en ranker; de ranker heeft meer juiste winnaars.
+    # Podium equal between ridge and ranker; the ranker has more correct winners.
     assert select_final_model(summary, tuned) == "xgb_ranker"
-    # Podium en winnaar gelijk tussen ranker en ndcg; de lagere MAE beslist.
+    # Podium and winner equal between ranker and ndcg; the lower MAE decides.
     assert select_final_model(summary, {**tuned, "xgb_ranker_ndcg": "ndcg_x"}) == "xgb_ranker_ndcg"
-    with pytest.raises(ValueError, match="mist gekozen modellen"):
+    with pytest.raises(ValueError, match="lacks chosen models"):
         select_final_model(summary, {"ridge": "unknown"})
 
 
 def test_configured_models_follow_from_the_selection_rules():
-    # De keuze in config/config.yaml moet volgen uit de regels, toegepast op de vastgelegde
-    # tuningrun (output/model_tuning.csv, validatieraces 2015-2021).
+    # The choice in config/config.yaml must follow from the rules, applied to the recorded
+    # tuning run (output/model_tuning.csv, validation races 2015-2021).
     summary = pd.read_csv(OUTPUT_DIR / "model_tuning.csv")
     config = load_config()
 
@@ -231,7 +231,7 @@ def test_configured_models_follow_from_the_selection_rules():
     assert select_final_model(summary, tuned) == config.model.final
 
 
-# --- Tuning, modelbacktest en eindmodel ---
+# --- Tuning, model backtest and final model ---
 
 
 def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
@@ -244,7 +244,7 @@ def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
 
     saved = pd.read_csv(output_path)
     assert len(saved) == len(summary) == 2 + len(SMALL_SPECS)
-    # Seizoenen 2020-2021 hebben 6 races; na 2 trainingsraces blijven er 4 testraces over.
+    # Seasons 2020-2021 have 6 races; after 2 training races 4 test races remain.
     assert (saved["races"] == 4).all()
     families = saved.set_index("model")["family"]
     assert families["qualifying_position"] == "baseline"
@@ -272,7 +272,7 @@ def test_run_model_backtest_matches_tuning_folds_and_reports_periods(tmp_path):
         "holdout": 6,
         "all": 10,
     }
-    # Validatiescores uit de volledige backtest zijn gelijk aan die uit de tuning.
+    # Validation scores from the full backtest equal those from the tuning.
     validation = comparison[comparison["period"] == "validation"].set_index("model")
     pd.testing.assert_series_equal(
         validation["mae_positions"],
@@ -305,7 +305,7 @@ def test_train_final_model_saves_model_metadata_and_importance(tmp_path):
     assert set(importance["model"]) == {spec.name}
 
 
-# --- JSON-samenvatting en CLI ---
+# --- JSON summary and CLI ---
 
 
 def test_comparison_payload_groups_models_per_period_with_family():
@@ -339,7 +339,7 @@ def test_comparison_json_is_only_rewritten_when_the_content_changes(tmp_path):
 
     write_comparison_json(summary, {}, "qualifying_position", {"git_commit": "a"}, path)
     text = path.read_text(encoding="utf-8")
-    # Zelfde races, andere commit: geen nieuwe versie en dus geen commit in een geplande run.
+    # Same races, different commit: no new version and so no commit in a scheduled run.
     write_comparison_json(summary, {}, "qualifying_position", {"git_commit": "b"}, path)
     assert path.read_text(encoding="utf-8") == text
 
@@ -375,7 +375,7 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
     assert calls["baselines"] == {"min_train_races": 20}
     assert calls["features"] == {"min_train_races": 20, "config": config.features}
     assert calls["models"]["models"] == config.model.tuned
-    # Twee modellen in twee perioden (holdout en alles).
+    # Two models in two periods (holdout and all).
     assert calls["json"] == (4, "xgb_ranker_d2_n50_all")
 
 
@@ -383,7 +383,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     tmp_path, monkeypatch, caplog
 ):
     caplog.set_level(logging.INFO)
-    # De vastgelegde tuningrun als uitkomst; de echte grid duurt ongeveer 45 minuten.
+    # The recorded tuning run as outcome; the real grid takes about 45 minutes.
     summary = pd.read_csv(OUTPUT_DIR / "model_tuning.csv")
     calls = []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)
@@ -393,7 +393,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
 
     assert following.exit_code == 0, following.output
     assert calls == [{"min_train_races": 20, "config": load_config().features}]
-    assert "De configuratie volgt de selectieregels" in caplog.text
+    assert "The configuration follows the selection rules" in caplog.text
 
     caplog.clear()
     raw = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
@@ -404,8 +404,8 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     differing = runner.invoke(cli.app, ["--config", str(path), "tune"])
 
     assert differing.exit_code == 0, differing.output
-    assert "De selectieregels kiezen andere modellen" in caplog.text
-    assert "eindmodel xgb_ranker" in caplog.text
+    assert "The selection rules choose different models" in caplog.text
+    assert "final model xgb_ranker" in caplog.text
 
 
 def test_cli_train_uses_the_configured_final_model(monkeypatch):

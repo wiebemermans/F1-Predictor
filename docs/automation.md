@@ -1,258 +1,249 @@
-# Automatisering met GitHub Actions
+# Automation with GitHub Actions
 
-Twee geplande workflows laten het project zichzelf draaien. Na elke kwalificatie voorspelt
-`predict.yml` de race en zet de voorspelde top 3 bovenaan de README. Na het raceweekend haalt
-`post-race.yml` de uitslag op, werkt de backtests bij, zet de voorspelling van vooraf naast de
-werkelijkheid en zet de positiescore van die race in de README. Al het rekenwerk gebeurt in GitHub Actions; het resultaat zijn JSON- en
-CSV-bestanden in `output/` op `main`. Een website of een eigen server hoeft die bestanden alleen
-te lezen.
+Two scheduled workflows let the project run itself. After each qualifying session, `predict.yml`
+predicts the race and puts the predicted top 3 at the top of the README. After the race weekend,
+`post-race.yml` fetches the result, updates the backtests, places the pre-race prediction next to
+the actual outcome and adds the position score of that race to the README. All computation happens
+in GitHub Actions; the result is JSON and CSV files in `output/` on `main`. A website or your own
+server only needs to read those files.
 
-## Overzicht
+## Overview
 
-| Workflow | Wanneer | Wat | Commit naar `main` |
+| Workflow | When | What | Commits to `main` |
 |---|---|---|---|
-| [`predict.yml`](../.github/workflows/predict.yml) ("Voorspelling") | elk anderhalf uur van vrijdag tot en met zondag (UTC, op :17 en :47); handmatig; op een PR die deze workflow wijzigt | `f1 fetch`, `f1 predict --next`, daarna `f1 readme` | `output/predictions/{seizoen}-{ronde}.json`, `latest.json` en de top 3 in `README.md` |
-| [`post-race.yml`](../.github/workflows/post-race.yml) ("Na de race") | maandag en dinsdag elke 3 uur (:41 UTC); handmatig; op een PR die deze workflow wijzigt | `f1 fetch`, de drie backtestsuites, `f1 evaluate`, daarna `f1 readme` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` en de positiescore in `README.md` |
-| [`ci.yml`](../.github/workflows/ci.yml) | elke push naar `main` en elke PR | lint en tests ([testing.md](testing.md#ci)) | nooit |
+| [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` and the top 3 in `README.md` |
+| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` and the position score in `README.md` |
+| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
-Komt er niets nieuws bij, dan verandert er geen bestand en volgt er geen commit. Er zijn dus veel
-runs, maar weinig commits: normaal één per raceweekend van elke workflow.
+If nothing new arrives, no file changes and no commit follows. So there are many runs, but few
+commits: normally one per race weekend for each workflow.
 
-## Planning
+## Schedule
 
-De voorspelling kan pas na de kwalificatie en moet vóór de start van de race klaar zijn. Dat
-venster schuift per circuit: van zaterdag 04:00 UTC (Las Vegas) tot zaterdag 21:00 UTC (Austin,
-Mexico). Sommige weekenden hebben een race op zaterdag en de kwalificatie op vrijdag (Bahrein en
-Saoedi-Arabië in 2024). Eén vaste cron op "zaterdagavond en zondagochtend" mist daarom races: in
-Australië en Japan begint de race al zondag rond 05:00 UTC.
+The prediction can only be made after qualifying and must be ready before the race starts. That
+window shifts per circuit: from Saturday 04:00 UTC (Las Vegas) to Saturday 21:00 UTC (Austin,
+Mexico). Some weekends have the race on Saturday and qualifying on Friday (Bahrain and Saudi Arabia
+in 2024). A single fixed cron on "Saturday evening and Sunday morning" would therefore miss races:
+in Australia and Japan the race already starts on Sunday around 05:00 UTC.
 
-Daarom draait `predict.yml` vaak en beslist de kalender of er iets te doen is (zie hieronder).
-Hij draait elk anderhalf uur van vrijdag tot en met zondag: om :17 elke drie uur (00:17, 03:17,
-...) en om :47 daartussen (01:47, 04:47, ...). Cron kent geen interval van 90 minuten, vandaar
-twee regels. Tussen het einde van de kwalificatie en de start van de race zit minstens zo'n
-twintig uur, dus elk venster krijgt een twaalftal geplande pogingen. Dat zijn er bewust veel:
-GitHub vertraagt geplande runs of laat ze weg (zie [Aandachtspunten](#aandachtspunten)). De
-runs vallen niet op het hele uur, omdat GitHub dan het drukst is. Een run zonder werk duurt
-ongeveer een halve minuut: installeren, het lopende seizoen ophalen en de kalender bekijken (een
-publieke repository heeft onbeperkt Actions-minuten).
+That is why `predict.yml` runs often, and the calendar decides whether there is anything to do (see
+below). It runs every 90 minutes from Friday through Sunday: at :17 every three hours (00:17, 03:17,
+...) and at :47 in between (01:47, 04:47, ...). Cron has no 90-minute interval, hence two lines.
+Between the end of qualifying and the start of the race there is at least about twenty hours, so
+each window gets about twelve scheduled attempts. There are deliberately many: GitHub delays
+scheduled runs or drops them (see [Points of attention](#points-of-attention)). The runs do not fall
+on the full hour, because GitHub is busiest then. A run without work takes about half a minute:
+installing, fetching the running season and checking the calendar (a public repository has
+unlimited Actions minutes).
 
-| Race (2026) | Kwalificatie (UTC) | Race (UTC) | Eerste geplande run na de kwalificatie |
+| Race (2026) | Qualifying (UTC) | Race (UTC) | First scheduled run after qualifying |
 |---|---|---|---|
-| Las Vegas | za 04:00 | zo 04:00 | za 06:17 (de run van 04:47 valt tijdens de kwalificatie) |
-| Qatar | za 18:00 | zo 16:00 | za 19:47 (de run van 18:17 valt tijdens de kwalificatie) |
-| Verenigde Staten | za 21:00 | zo 20:00 | za 22:47 (de run van 21:17 valt tijdens de kwalificatie) |
+| Las Vegas | Sat 04:00 | Sun 04:00 | Sat 06:17 (the 04:47 run falls during qualifying) |
+| Qatar | Sat 18:00 | Sun 16:00 | Sat 19:47 (the 18:17 run falls during qualifying) |
+| United States | Sat 21:00 | Sun 20:00 | Sat 22:47 (the 21:17 run falls during qualifying) |
 
-Staat de uitslag dan nog niet in Jolpica, dan probeert de volgende run het opnieuw.
+If the result is not yet in Jolpica, the next run tries again.
 
-`post-race.yml` draait maandag en dinsdag elke 3 uur (00:41, 03:41, ... 21:41 UTC), omdat GitHub
-geplande runs niet garandeert. De eerste run na de verwerking van de uitslag in Jolpica commit de
-update; de latere runs veranderen niets en committen niets.
+`post-race.yml` runs on Monday and Tuesday every 3 hours (00:41, 03:41, ... 21:41 UTC), because
+GitHub does not guarantee scheduled runs. The first run after the result has been processed in
+Jolpica commits the update; the later runs change nothing and commit nothing.
 
-## Hoe `f1 predict --next` beslist
+## How `f1 predict --next` decides
 
-1. Haal de racekalender van het lopende jaar (UTC) op bij Jolpica (`/{seizoen}/`, zonder cache:
-   een verplaatste race moet meteen tellen).
-2. De volgende race is de eerste race waarvan de start nog niet voorbij is. Is er geen meer
-   (seizoen voorbij, of de kalender van het nieuwe jaar is nog niet gepubliceerd): niets te
-   doen.
-3. Is de kwalificatie van die race nog niet begonnen: niets te doen. Daardoor faalt een run op
-   zondagavond ook niet als de uitslag van de race van die middag nog niet in Jolpica staat.
-4. Staat de kwalificatie-uitslag nog niet in Jolpica (de sessie loopt nog, of is nog niet
-   verwerkt): niets te doen; een volgende run probeert het opnieuw.
-5. Anders: voorspel de race met `f1 predict`, zoals beschreven in [usage.md](usage.md).
+1. Fetch the race calendar of the current year (UTC) from Jolpica (`/{season}/`, without cache: a
+   rescheduled race must count immediately).
+2. The next race is the first race whose start has not yet passed. If there is none (the season is
+   over, or the calendar of the new year is not yet published): nothing to do.
+3. If qualifying for that race has not started yet: nothing to do. As a result, a run on Sunday
+   evening does not fail if the result of that afternoon's race is not yet in Jolpica.
+4. If the qualifying result is not yet in Jolpica (the session is still running, or not yet
+   processed): nothing to do; a next run tries again.
+5. Otherwise: predict the race with `f1 predict`, as described in [usage.md](usage.md).
 
-"Niets te doen" eindigt met exitcode 0 en een regel in het log; de run is groen. Er wordt nooit
-na de start van een race voorspeld. Echte fouten blijven fouten (exitcode 1, een rode run en een
-mail van GitHub): Jolpica onbereikbaar, of een eerdere ronde die in de data ontbreekt.
+"Nothing to do" ends with exit code 0 and a line in the log; the run is green. A prediction is never
+made after the start of a race. Real errors remain errors (exit code 1, a red run and an email from
+GitHub): Jolpica unreachable, or an earlier round missing from the data.
 
-## Wat de workflows doen
+## What the workflows do
 
-Beide workflows beginnen hetzelfde:
+Both workflows start the same way:
 
-1. Checkout van de nieuwste stand van de branch bij de start van de job (`ref: github.ref`),
-   met de volledige historie (`fetch-depth: 0`), zodat `git pull --rebase` werkt. Zonder die
-   `ref` neemt GitHub de commit van het moment waarop de run werd aangemaakt. Een run die in de
-   wachtrij stond, deed dan het werk van de run vóór hem opnieuw en botste bij het committen op
-   diens commit (zo gebeurd bij de eerste run na de merge).
-2. uv installeren en `uv sync --locked`, met `UV_NO_DEV=1`: zonder de dev-tools (pytest,
-   ruff), ook niet bij `uv run`.
-3. `data/raw/` uit de cache halen en `uv run f1 fetch` uitvoeren. Afgesloten seizoenen staan al
-   in de cache, dus normaal wordt alleen het lopende seizoen opgehaald. Is de data veranderd,
-   dan gaat ze meteen terug in de cache, ook als een latere stap faalt.
+1. Checkout of the latest state of the branch at the start of the job (`ref: github.ref`), with the
+   full history (`fetch-depth: 0`), so that `git pull --rebase` works. Without that `ref`, GitHub
+   takes the commit from the moment the run was created. A run that was queued then redid the work
+   of the run before it and collided on its commit (this happened on the first run after the merge).
+2. Install uv and `uv sync --locked`, with `UV_NO_DEV=1`: without the dev tools (pytest, ruff), also
+   not with `uv run`.
+3. Restore `data/raw/` from the cache and run `uv run f1 fetch`. Closed seasons are already in the
+   cache, so normally only the running season is fetched. If the data has changed, it goes back into
+   the cache immediately, even if a later step fails.
 
-Daarna doet `predict.yml` `f1 predict --next`, of `f1 predict --season S --round R` als die
-invoer bij een handmatige run is ingevuld. Daarna volgt altijd `f1 readme`, ook als er niets te
-voorspellen was: dat zet de top 3 van de laatste voorspelling van vóór de race tussen de
-markeringen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->` in `README.md`
-([usage.md](usage.md#readme-blokken-f1-readme)). `post-race.yml` doet
-`f1 backtest --suite baselines`, `--suite features` en `f1 backtest` (samen enkele minuten),
-daarna `f1 evaluate` en `f1 readme`. Dat laatste zet de positiescore van de laatst gescoorde race
-en het gemiddelde over alle gescoorde races tussen `<!-- score:start -->` en
-`<!-- score:end -->`. `f1 readme` werkt in beide workflows altijd beide blokken bij; een blok
-verandert alleen als zijn bron veranderd is.
+Then `predict.yml` runs `f1 predict --next`, or `f1 predict --season S --round R` if those inputs
+were filled in for a manual run. After that `f1 readme` always follows, even if there was nothing to
+predict: it puts the top 3 of the latest pre-race prediction between the markers
+`<!-- prediction:start -->` and `<!-- prediction:end -->` in `README.md`
+([usage.md](usage.md#readme-blocks-f1-readme)). `post-race.yml` runs `f1 backtest --suite baselines`,
+`--suite features` and `f1 backtest` (together a few minutes), then `f1 evaluate` and `f1 readme`.
+The last one sets the position score of the last scored race and the average over all scored races
+between `<!-- score:start -->` and `<!-- score:end -->`. In both workflows `f1 readme` always updates
+both blocks; a block only changes when its source has changed.
 
-Tot slot de commit, alleen op `main`: `git add output/ README.md`; is er niets gewijzigd, dan
-stopt de stap. Anders volgt een commit door `github-actions[bot]`, `git pull --rebase` en een push. Op een
-andere branch of een PR wordt er nooit gecommit: de uitvoer komt dan als artefact bij de run. Zo
-kan een wijziging aan een workflow op de PR zelf getest worden.
+Finally the commit, only on `main`: `git add output/ README.md`; if nothing has changed, the step
+stops. Otherwise a commit by `github-actions[bot]`, a `git pull --rebase` and a push follow. On
+another branch or a PR nothing is ever committed: the output then comes out as an artifact of the
+run. That way a change to a workflow can be tested on the PR itself.
 
-Beide workflows delen de concurrency-groep `output-commit`: er commit er altijd maar één
-tegelijk. Wacht er al een run, dan vervangt een nieuwe geplande run die wachtende run; omdat de
-runs elkaars werk overdoen, gaat er niets verloren.
+Both workflows share the concurrency group `output-commit`: only one commit runs at a time. If a run
+is already waiting, a new scheduled run replaces that waiting run; because the runs redo each
+other's work, nothing is lost.
 
-## Wanneer er een commit komt
+## When a commit happens
 
-- **Alleen bij een inhoudelijke wijziging.** JSON-bestanden worden alleen herschreven als hun
-  inhoud verandert. `generated_at` en het `run`-blok tellen niet mee, want die veranderen bij
-  elke run. `generated_at` is daardoor het moment waarop deze inhoud voor het eerst ontstond:
-  bij een voorspelling de run na de kwalificatie, niet de laatste run van het weekend. De CSV's
-  van de backtests zijn deterministisch en veranderen alleen bij nieuwe of gecorrigeerde races.
-- **De voorspelling van vooraf blijft staan.** Een voorspelling met `result_known: false`
-  wordt nooit vervangen door een retrospectieve (`result_known: true`), ook niet bij een
-  handmatige run na de race. Een gecorrigeerde kwalificatie vóór de race geeft wel een nieuwe
-  versie. Zo kan `f1 evaluate` na de race precies de voorspelling scoren die vooraf vastlag.
-- **De README alleen bij een nieuwe top 3 of een nieuwe score.** Het voorspellingsblok in
-  `README.md` verandert bij de voorspelling van een nieuwe GP, of als een gecorrigeerde
-  kwalificatie vóór de race de top 3 van dezelfde GP verandert; na de race blijft de top 3 staan
-  tot de volgende kwalificatie. Het scoreblok verandert alleen als `post-race.yml` een nieuwe
-  race scoort. Er staat geen tijdstip in de blokken, dus een run zonder nieuws wijzigt niets.
-- **De eerste run na de positiescore herschrijft alles.** De run van `post-race.yml` die als
-  eerste de code met de positiescore draait, schrijft alle backtest-CSV's,
-  `model_comparison.csv/.json` en `prediction_history.json` opnieuw (nieuwe kolom
-  `position_score` en nieuwe velden, ook zonder nieuwe race) en vult het scoreblok. In
-  `model_comparison.csv` staat de nieuwe kolom vóór `delta_mae`. `model_tuning.csv` krijgt de
-  kolom pas bij de volgende `f1 tune`; de keuzeregels gebruiken hem niet.
-- **Linux en Windows verschillen bij XGBoost.** De vastgelegde CSV's zijn op Windows gemaakt,
-  de workflows draaien op Linux. Een test op de PR (november 2026, zelfde data en
-  bibliotheekversies) gaf voor de baselines, Ridge en de featurebacktest byte-identieke CSV's.
-  De drie XGBoost-modellen rangschikken in een deel van de races anders: de MAE verschilde in
-  446 van de 1518 rijen en de voorspelde winnaar in 20 races. Op de holdout verschuiven de
-  gemiddelden weinig: het eindmodel haalde een MAE van 3,306 op Windows en 3,291 op Linux, en een
-  podiumoverlap van 2,018 en 2,053. Op dezelfde machine blijven de resultaten reproduceerbaar.
-  Daarom vervangt de eerste commit van `post-race.yml` de modelrijen door de Linux-cijfers. Vanaf
-  dan rekenen backtest en voorspellingen op dezelfde runner, maar de cijfers in
-  [model.md](model.md) en een lokale run op Windows kunnen licht afwijken.
+- **Only on a substantive change.** JSON files are only rewritten when their content changes.
+  `generated_at` and the `run` block do not count, because they change on every run.
+  `generated_at` is therefore the moment this content first came into being: for a prediction the
+  run after qualifying, not the last run of the weekend. The backtest CSVs are deterministic and
+  change only with new or corrected races.
+- **The pre-race prediction stays.** A prediction with `result_known: false` is never replaced by a
+  retrospective prediction (`result_known: true`), not even by a manual run after the race. A
+  corrected qualifying result before the race does produce a new version. This way `f1 evaluate`
+  after the race scores exactly the prediction that was fixed beforehand.
+- **The README only changes on a new top 3 or a new score.** The prediction block in `README.md`
+  changes with the prediction for a new GP, or when a corrected qualifying before the race changes
+  the top 3 of the same GP; after the race the top 3 stays until the next qualifying. The score block
+  changes only when `post-race.yml` scores a new race. No timestamp is stored in the blocks, so a run
+  without news changes nothing.
+- **The first run after the position score rewrites everything.** The run of `post-race.yml` that
+  first runs the code with the position score rewrites all backtest CSVs, `model_comparison.csv/.json`
+  and `prediction_history.json` (new column `position_score` and new fields, even without a new race)
+  and fills the score block. In `model_comparison.csv` the new column comes before `delta_mae`.
+  `model_tuning.csv` gets the column only at the next `f1 tune`; the selection rules do not use it.
+- **Linux and Windows differ for XGBoost.** The committed CSVs were made on Windows, the workflows
+  run on Linux. A test on the PR (November 2026, same data and library versions) gave byte-identical
+  CSVs for the baselines, Ridge and the feature backtest. The three XGBoost models rank differently in
+  part of the races: the MAE differed in 446 of the 1518 rows and the predicted winner in 20 races.
+  On the holdout the averages shift little: the final model reached a MAE of 3.306 on Windows and
+  3.291 on Linux, and a podium overlap of 2.018 and 2.053. On the same machine the results stay
+  reproducible. Therefore the first commit of `post-race.yml` replaces the model rows with the Linux
+  figures. From then on the backtest and the predictions run on the same runner, but the figures in
+  [model.md](model.md) and a local run on Windows may deviate slightly.
 
-## Rechten en secrets
+## Rights and secrets
 
-Er zijn geen secrets nodig: Jolpica is een open API. De workflows vragen voor het automatische
-`GITHUB_TOKEN` alleen `contents: write`, om te kunnen pushen. De bot pusht rechtstreeks naar
-`main` en raakt daarbij alleen `output/` en de twee automatische blokken in `README.md`. Dat is een
-bewuste keuze. De regel "nooit naar `main`
-pushen" uit de LLM-instructies geldt voor agents die code wijzigen, niet voor deze bot. Een push
-met `GITHUB_TOKEN` start geen nieuwe workflows, dus ook geen CI. Dat is hier geen gemis: de bot
-wijzigt geen code.
+No secrets are needed: Jolpica is an open API. The workflows ask for only `contents: write` for the
+automatic `GITHUB_TOKEN`, so they can push. The bot pushes directly to `main` and touches only
+`output/` and the two automatic blocks in `README.md`. That is a deliberate choice. The rule "never
+push to `main`" from the LLM instructions applies to agents that change code, not to this bot. A push
+with `GITHUB_TOKEN` starts no new workflows, so no CI either. That is no loss here: the bot changes
+no code.
 
-`main` heeft geen branch protection. Komt die er, dan moet de bot een uitzondering krijgen, of
-moeten de workflows naar een aparte branch committen.
+`main` has no branch protection. If it gets one, the bot must receive an exception, or the workflows
+must commit to a separate branch.
 
 ## Caching
 
-- **Pakketten.** `setup-uv` bewaart de uv-cache (eigen sleutel met `cache-suffix: automation`,
-  omdat deze workflows andere pakketten installeren dan `ci.yml`).
-- **Ruwe data.** `data/raw/*.parquet` (ongeveer 200 kB) staat in de Actions-cache met de sleutel
-  `jolpica-raw-{jaar}-{hash van de bestanden}`. Een run haalt de jongste versie van dat jaar op
-  en bewaart alleen een nieuwe versie als de data veranderd is. Het jaar staat in de sleutel
-  omdat `f1 fetch` een afgesloten seizoen niet opnieuw ophaalt zolang het bestand bestaat.
-  In januari begint zo elke cache leeg: één volledige fetch (ongeveer 140 requests, 1 à 2
-  minuten) legt dan ook de laatste races van vorig jaar vast. GitHub wist een cache die 7 dagen
-  niet gebruikt is; ook dan volgt gewoon een volledige fetch.
-- **Niet gecachet.** De HTTP-cache van de Jolpica-client (`data/cache/`, verloopt na een uur)
-  en FastF1. FastF1 wordt (nog) niet gebruikt; het stappenplan noemde het als mogelijke
-  uitbreiding.
+- **Packages.** `setup-uv` stores the uv cache (its own key with `cache-suffix: automation`, because
+  these workflows install other packages than `ci.yml`).
+- **Raw data.** `data/raw/*.parquet` (about 200 kB) is in the Actions cache with the key
+  `jolpica-raw-{year}-{hash of the files}`. A run fetches the newest version for that year and saves a
+  new version only if the data has changed. The year is in the key because `f1 fetch` does not
+  re-fetch a closed season as long as the file exists. In January each cache therefore starts empty:
+  one full fetch (about 140 requests, 1 to 2 minutes) then also captures the last races of the
+  previous year. GitHub deletes a cache that has not been used for 7 days; even then a full fetch
+  simply follows.
+- **Not cached.** The HTTP cache of the Jolpica client (`data/cache/`, expires after an hour) and
+  FastF1. FastF1 is not used (yet); the roadmap mentioned it as a possible extension.
 
-## Gegenereerde bestanden
+## Generated files
 
-| Bestand | Workflow | Inhoud |
+| File | Workflow | Content |
 |---|---|---|
-| `output/predictions/{seizoen}-{ronde}.json` | `predict.yml` | de voorspelling van vóór de race ([contract](usage.md#voorspelling-outputpredictionsseizoen-rondejson)) |
-| `output/predictions/latest.json` | `predict.yml` | kopie van de chronologisch laatste voorspelling |
-| `README.md` (het voorspellingsblok) | `predict.yml` | de voorspelde top 3 van de laatste race, met een link naar de JSON |
-| `README.md` (het scoreblok) | `post-race.yml` | de positiescore van de vorige race en het gemiddelde, voor voorspelling en kwalificatievolgorde |
-| `output/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race en samenvattingen, nu inclusief de laatste race |
-| `output/model_comparison.json` | `post-race.yml` | samenvatting voor een website ([contract](usage.md#modelvergelijking-outputmodel_comparisonjson)) |
-| `output/prediction_history.json` | `post-race.yml` | elke voorspelling van vooraf naast de uitslag ([contract](usage.md#historiek-outputprediction_historyjson)) |
+| `output/predictions/{season}-{round}.json` | `predict.yml` | the pre-race prediction ([contract](usage.md#prediction-outputpredictionsseason-roundjson)) |
+| `output/predictions/latest.json` | `predict.yml` | copy of the chronologically latest prediction |
+| `README.md` (the prediction block) | `predict.yml` | the predicted top 3 of the latest race, with a link to the JSON |
+| `README.md` (the score block) | `post-race.yml` | the position score of the previous race and the average, for prediction and qualifying order |
+| `output/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race and summaries, now including the latest race |
+| `output/model_comparison.json` | `post-race.yml` | summary for a website ([contract](usage.md#model-comparison-outputmodel_comparisonjson)) |
+| `output/prediction_history.json` | `post-race.yml` | every pre-race prediction next to the result ([contract](usage.md#history-outputprediction_historyjson)) |
 
-De cijfers in [features.md](features.md) en [model.md](model.md) zijn momentopnamen van de run
-van 2026-11-24. De bestanden in `output/` lopen voortaan met elke race mee; de actuele
-vergelijking met de baselines staat in `output/model_comparison.json`
-([model.md](model.md#vergelijking-met-de-baselines)).
+The figures in [features.md](features.md) and [model.md](model.md) are snapshots of the run of
+2026-11-24. The files in `output/` now keep pace with every race; the current comparison with the
+baselines is in `output/model_comparison.json` ([model.md](model.md#comparison-with-the-baselines)).
 
-## Handmatig uitvoeren
+## Running manually
 
-Via het tabblad Actions → workflow → "Run workflow", of met de GitHub CLI:
+Via the Actions tab → workflow → "Run workflow", or with the GitHub CLI:
 
 ```powershell
-gh workflow run predict.yml                                # volgende race, zoals de planning
-gh workflow run predict.yml -f season=2026 -f round=22     # één bepaalde race
-gh workflow run post-race.yml                              # uitslag, backtests, historiek, score
-gh run list --workflow predict.yml                         # recente runs
-gh run view --log                                          # log van een run (kies er een)
-gh run rerun <run-id>                                      # een mislukte run opnieuw
+gh workflow run predict.yml                                # next race, as the schedule does
+gh workflow run predict.yml -f season=2026 -f round=22     # one specific race
+gh workflow run post-race.yml                              # result, backtests, history, score
+gh run list --workflow predict.yml                         # recent runs
+gh run view --log                                          # log of a run (pick one)
+gh run rerun <run-id>                                      # rerun a failed run
 ```
 
-Met `season` en `round` voorspelt de workflow die race, zoals `f1 predict --season --round`. Is
-de race al gereden, dan is dat een retrospectieve voorspelling. Die vervangt een bestaande
-voorspelling van vooraf niet en telt niet mee in de historiek.
+With `season` and `round` the workflow predicts that race, like `f1 predict --season --round`. If the
+race has already been run, it is a retrospective prediction. That does not replace an existing
+pre-race prediction and does not count in the history.
 
-Lokaal werken dezelfde commando's ([usage.md](usage.md)). Doe eerst `git pull`: de bot commit
-in `output/` en `README.md`, en een lokale voorspelling van een race die de bot al voorspelde,
-geeft anders een conflict.
+The same commands work locally ([usage.md](usage.md)). First do a `git pull`: the bot commits to
+`output/` and `README.md`, and a local prediction of a race that the bot already predicted gives a
+conflict otherwise.
 
-## Aandachtspunten
+## Points of attention
 
-- **Vertraagde of overgeslagen runs.** GitHub garandeert geen exacte starttijd voor geplande
-  workflows; bij drukte schuiven ze op of vallen ze weg, zonder spoor in de lijst met runs.
-  Sinds eind augustus 2026 melden veel gebruikers runs die uren te laat starten of grotendeels
-  wegvallen. Bij dit project draaiden van 25 tot 28 november 2026 maar 3 van de ongeveer 13
-  geplande runs (de cron stond toen nog op elke 3 uur), één ervan ruim twee uur te laat. Daarom
-  draait de workflow elk anderhalf uur. Een garantie is dat niet: wil je de voorspelling snel na
-  de kwalificatie, start de workflow dan met de hand zodra de uitslag in Jolpica staat
-  (`https://api.jolpi.ca/ergast/f1/{seizoen}/{ronde}/qualifying.json`). Een betrouwbare
-  oplossing is een externe timer (bv. een eigen server) die `gh workflow run predict.yml`
-  aanroept.
-- **Uitgeschakeld na 60 dagen.** In een publieke repository schakelt GitHub geplande workflows
-  uit als er 60 dagen geen activiteit (commits) is geweest, en mailt het vooraf. De winterstop is
-  langer: na de laatste race (6 december 2026) en de bijbehorende commit valt dat rond begin
-  februari 2027, tenzij er tussendoor gecommit wordt. Zet de workflows vóór het nieuwe seizoen
-  weer aan met `gh workflow enable predict.yml` en `gh workflow enable post-race.yml` (of via het
-  tabblad Actions); `gh workflow list --all` toont de status. Een commit die de cron van een
-  workflow wijzigt, zet die workflow ook weer aan.
-- **Stille misser.** Verwerkt Jolpica de kwalificatie pas na de start van de race, dan komt er
-  geen voorspelling, en ook geen foutmelding: elke run eindigt met "niets te doen". Kijk bij
-  twijfel zondag in de log van de laatste run, of start de workflow met de hand.
-- **`git_dirty` in bot-uitvoer.** In `post-race.yml` schrijven de backtests hun CSV's vóór het
-  JSON-bestand, dus het `run`-blok van een nieuwe `model_comparison.json` meldt
-  `git_dirty: true`. Dat zijn die net geschreven CSV's, geen handmatige wijzigingen.
-- **Sprintweekends.** Het model voorspelt de hoofdrace na de gewone kwalificatie. De
-  sprintkwalificatie op vrijdag en de sprint zelf veranderen daar niets aan; de sprintpunten van
-  dat weekend zijn een label.
+- **Delayed or skipped runs.** GitHub guarantees no exact start time for scheduled workflows; under
+  load they slip or are dropped, without a trace in the list of runs. Since late August 2026 many
+  users report runs that start hours late or largely fail to run. For this project, from 25 to 28
+  November 2026 only 3 of the roughly 13 scheduled runs ran (the cron was still every 3 hours then),
+  one of them more than two hours late. That is why the workflow runs every 90 minutes. It is no
+  guarantee: if you want the prediction soon after qualifying, start the workflow by hand as soon as
+  the result is in Jolpica
+  (`https://api.jolpi.ca/ergast/f1/{season}/{round}/qualifying.json`). A reliable solution is an
+  external timer (for example your own server) that calls `gh workflow run predict.yml`.
+- **Disabled after 60 days.** In a public repository GitHub disables scheduled workflows when there
+  have been 60 days without activity (commits), and it emails in advance. The winter break is longer:
+  after the last race (6 December 2026) and the accompanying commit, that falls around early February
+  2027, unless there is a commit in between. Re-enable the workflows before the new season with
+  `gh workflow enable predict.yml` and `gh workflow enable post-race.yml` (or via the Actions tab);
+  `gh workflow list --all` shows the status. A commit that changes the cron of a workflow also
+  re-enables that workflow.
+- **Silent miss.** If Jolpica processes the qualifying only after the race has started, there is no
+  prediction and also no error message: every run ends with "nothing to do". If in doubt, check the
+  log of the last run on Sunday, or start the workflow by hand.
+- **`git_dirty` in bot output.** In `post-race.yml` the backtests write their CSVs before the JSON
+  file, so the `run` block of a new `model_comparison.json` reports `git_dirty: true`. Those are the
+  CSVs that were just written, not manual changes.
+- **Sprint weekends.** The model predicts the main race after the regular qualifying. The sprint
+  qualifying on Friday and the sprint itself do not change that; the sprint points of that weekend are
+  a label.
 
-## Later een eigen server
+## Later: a server of your own
 
-Houd het rekenwerk in GitHub Actions; een eigen (thuis)server hoeft dan geen Python of
-machine learning te draaien. Twee manieren om de uitvoer daar te krijgen:
+Keep the computation in GitHub Actions; a server of your own (at home) then does not need to run
+Python or machine learning. There are two ways to get the output there:
 
-- **De JSON rechtstreeks lezen.** Bijvoorbeeld
+- **Read the JSON directly.** For example
   `https://raw.githubusercontent.com/wiebemermans/F1-Predictor/main/output/predictions/latest.json`
-  (idem voor `model_comparison.json` en `prediction_history.json`). Het formaat is een vast
-  contract ([usage.md](usage.md#json-formaat-contract-voor-een-website)).
-- **Een kopie bijhouden.** Een cronjob met `git pull` in een clone van de repository.
+  (likewise for `model_comparison.json` and `prediction_history.json`). The format is a fixed contract
+  ([usage.md](usage.md#json-format-contract-for-a-website)).
+- **Keep a copy.** A cron job with `git pull` in a clone of the repository.
 
-Moet de server toch zelf rekenen, dan volstaat dezelfde CLI in een cronjob:
-`uv run f1 fetch && uv run f1 predict --next` tijdens het raceweekend, en na de race
+If the server must compute the output itself, the same CLI suffices in a cron job:
+`uv run f1 fetch && uv run f1 predict --next` during the race weekend, and after the race
 `uv run f1 backtest && uv run f1 evaluate && uv run f1 readme`.
 
-## Problemen oplossen
+## Troubleshooting
 
-| Wat je ziet | Oorzaak en oplossing |
+| What you see | Cause and solution |
 |---|---|
-| Rode run bij "Data ophalen" of "Voorspellen" met `Jolpica-API niet bereikbaar` | Jolpica is tijdelijk onbereikbaar of beperkt het aantal requests (de client probeert HTTP 429/5xx tot vijf keer). Wacht en start de run opnieuw (`gh run rerun`). |
-| `Ronde(s) [21] van 2026 ontbreken in de lokale data` | De uitslag van de vorige race staat nog niet in Jolpica, of de fetch mislukte. Start de run later opnieuw. |
-| Geen voorspelling na de kwalificatie | Kijk in de log van de laatste run: "begint pas op" (de kalender wijkt af), "staat nog niet in Jolpica" (nog niet verwerkt). Staat er geen run na de kwalificatie in de lijst, dan heeft GitHub de geplande runs weggelaten. Start `predict.yml` met de hand zodra de uitslag er is. |
-| Rode run bij "README bijwerken (top 3 en score)" of "Score in de README" | `README.md` heeft niet precies één blok tussen `<!-- voorspelling:start -->` en `<!-- voorspelling:end -->` en één tussen `<!-- score:start -->` en `<!-- score:end -->`, of de blokken overlappen, bv. na een handmatige bewerking. De commitstap is dan overgeslagen, dus ook een nieuwe voorspelling of historiek staat nog niet op `main`. Zet de markeringen terug en start de workflow opnieuw. |
-| Het scoreblok blijft "Nog geen gescoorde race." na een race | `post-race.yml` heeft nog niet gedraaid sinds de uitslag in Jolpica staat, of er was geen voorspelling van vóór die race (`result_known: false`). Kijk in de log van "Voorspellingen vooraf tegen de uitslag", of start `post-race.yml` met de hand. |
-| De commitstap faalt bij `git pull --rebase` | Iemand wijzigde tegelijk dezelfde bestanden in `output/`. Start de workflow opnieuw: hij begint dan van de nieuwste stand en commit alleen wat nog ontbreekt. |
-| De push faalt met 403 | `GITHUB_TOKEN` mag niet schrijven. Controleer Settings → Actions → General → Workflow permissions en eventuele branch protection op `main`. |
-| Geen geplande runs meer | De workflow is uitgeschakeld (60 dagen zonder activiteit) of staat nog niet op `main`. Zet hem aan met `gh workflow enable`. |
-| CSV-wijzigingen zonder nieuwe race | Jolpica corrigeerde een eerdere uitslag van het lopende seizoen (straf, diskwalificatie), of het is de eerste run op Linux (zie hierboven). |
+| Red run at "Fetch data" or "Predict" with `Jolpica API not reachable` | Jolpica is temporarily unreachable or limits the number of requests (the client retries HTTP 429/5xx up to five times). Wait and start the run again (`gh run rerun`). |
+| `Round(s) [21] of 2026 missing from the local data` | The result of the previous race is not yet in Jolpica, or the fetch failed. Start the run again later. |
+| No prediction after qualifying | Check the log of the last run: "begins only at" (the calendar differs), "not yet in Jolpica" (not yet processed). If no run after qualifying appears in the list, GitHub has dropped the scheduled runs. Start `predict.yml` by hand as soon as the result is in. |
+| Red run at "Update README (top 3 and score)" or "Score in the README" | `README.md` does not have exactly one block between `<!-- prediction:start -->` and `<!-- prediction:end -->`, and one between `<!-- score:start -->` and `<!-- score:end -->`, or the blocks overlap, for example after a manual edit. The commit step was then skipped, so a new prediction or history is not yet on `main` either. Restore the markers and start the workflow again. |
+| The score block stays "No scored race yet." after a race | `post-race.yml` has not run since the result appeared in Jolpica, or there was no pre-race prediction for that race (`result_known: false`). Check the log of "Pre-race predictions against the result", or start `post-race.yml` by hand. |
+| The commit step fails at `git pull --rebase` | Someone changed the same files in `output/` at the same time. Start the workflow again: it then begins from the latest state and commits only what is still missing. |
+| The push fails with 403 | `GITHUB_TOKEN` may not write. Check Settings → Actions → General → Workflow permissions and any branch protection on `main`. |
+| No scheduled runs any more | The workflow is disabled (60 days without activity) or is not yet on `main`. Enable it with `gh workflow enable`. |
+| CSV changes without a new race | Jolpica corrected an earlier result of the running season (penalty, disqualification), or it is the first run on Linux (see above). |

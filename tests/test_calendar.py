@@ -9,7 +9,7 @@ from f1_predictor.data.jolpica import JolpicaClient
 
 
 class ScheduleClient(JolpicaClient):
-    """Client zonder netwerk die een vaste kalender teruggeeft en de paden onthoudt."""
+    """Client without network that returns a fixed calendar and remembers the paths."""
 
     def __init__(self, races: list[dict]) -> None:
         self._races = races
@@ -20,7 +20,7 @@ class ScheduleClient(JolpicaClient):
         return iter(self._races)
 
 
-# --- Volgende race volgens de kalender ---
+# --- Next race according to the calendar ---
 
 
 def _schedule() -> pd.DataFrame:
@@ -42,10 +42,10 @@ def _utc(text: str) -> datetime:
 @pytest.mark.parametrize(
     ("now", "expected_round"),
     [
-        ("2026-11-25 12:00", 22),  # vóór de kwalificatie
-        ("2026-11-28 20:00", 22),  # tussen kwalificatie en race
-        ("2026-11-29 16:00", 23),  # exact op de starttijd telt de race als begonnen
-        ("2026-12-06 13:00", None),  # na de start van de laatste race
+        ("2026-11-25 12:00", 22),  # before qualifying
+        ("2026-11-28 20:00", 22),  # between qualifying and race
+        ("2026-11-29 16:00", 23),  # exactly at the start time the race counts as started
+        ("2026-12-06 13:00", None),  # after the start of the last race
     ],
 )
 def test_next_race_is_the_first_race_that_has_not_started(now, expected_round):
@@ -55,7 +55,7 @@ def test_next_race_is_the_first_race_that_has_not_started(now, expected_round):
 
 
 def test_next_race_needs_a_timezone_and_handles_an_empty_calendar():
-    with pytest.raises(ValueError, match="tijdzone"):
+    with pytest.raises(ValueError, match="time zone"):
         next_race(_schedule(), datetime(2026, 11, 25))
     assert next_race(_schedule().iloc[0:0], _utc("2026-11-25 12:00")) is None
 
@@ -83,10 +83,10 @@ CALENDAR = [
 @pytest.mark.parametrize(
     ("now", "expected", "message"),
     [
-        ("2026-11-25 12:00", None, "de kwalificatie begint pas op 2026-11-28T18:00:00+00:00"),
-        ("2026-11-28 18:00", (2026, 22), "Volgende race: Race 22 (2026 ronde 22)"),
-        ("2026-11-29 20:00", None, "de kwalificatie begint pas op 2026-12-05"),
-        ("2026-12-07 08:00", None, "Geen komende race in de kalender van 2026"),
+        ("2026-11-25 12:00", None, "qualifying only starts at 2026-11-28T18:00:00+00:00"),
+        ("2026-11-28 18:00", (2026, 22), "Next race: Race 22 (2026 round 22)"),
+        ("2026-11-29 20:00", None, "qualifying only starts at 2026-12-05"),
+        ("2026-12-07 08:00", None, "No upcoming race in the 2026 calendar"),
     ],
 )
 def test_race_to_predict_waits_until_qualifying_has_started(now, expected, message, caplog):

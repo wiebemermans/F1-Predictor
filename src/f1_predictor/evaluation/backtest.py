@@ -1,4 +1,4 @@
-"""Chronologische walk-forward-evaluatie van racevoorspellers."""
+"""Chronological walk-forward evaluation of race predictors."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def run_backtest(
     predictor_factories: Mapping[str, Callable[[], RacePredictor]],
     min_train_races: int = 20,
 ) -> pd.DataFrame:
-    """Evalueer elke predictor op dezelfde races, met alleen eerdere races als training."""
+    """Evaluate every predictor on the same races, with only earlier races as training."""
     required = {
         "season",
         "round",
@@ -47,29 +47,29 @@ def run_backtest(
     }
     missing = required.difference(df.columns)
     if missing:
-        raise ValueError(f"Data mist vereiste kolommen: {sorted(missing)}")
+        raise ValueError(f"Data lacks required columns: {sorted(missing)}")
     if (
         isinstance(min_train_races, bool)
         or not isinstance(min_train_races, int)
         or min_train_races < 0
     ):
-        raise ValueError("min_train_races moet een niet-negatief geheel getal zijn")
+        raise ValueError("min_train_races must be a non-negative integer")
     if not predictor_factories or any(not name for name in predictor_factories):
-        raise ValueError("Geef minstens één predictor met een niet-lege naam op")
+        raise ValueError("Give at least one predictor with a non-empty name")
     if df.empty:
-        raise ValueError("Kan geen backtest uitvoeren op lege data")
+        raise ValueError("Cannot run a backtest on empty data")
     if df[["season", "round", "driver_id"]].isna().any().any():
-        raise ValueError("season, round en driver_id moeten volledig zijn")
+        raise ValueError("season, round and driver_id must be complete")
     if df.duplicated(["season", "round", "driver_id"]).any():
-        raise ValueError("(season, round, driver_id) moet uniek zijn")
+        raise ValueError("(season, round, driver_id) must be unique")
 
     ordered = df.reset_index(drop=True).sort_values(["season", "round"], kind="stable")
     race_keys = ordered[["season", "round"]].drop_duplicates().itertuples(index=False, name=None)
     races = list(race_keys)
     if len(races) <= min_train_races:
         raise ValueError(
-            f"Onvoldoende races: {len(races)} beschikbaar voor minimaal "
-            f"{min_train_races} trainingsraces en één testrace"
+            f"Insufficient races: {len(races)} available for at least "
+            f"{min_train_races} training races and one test race"
         )
     records: list[dict[str, object]] = []
     for race_index in range(min_train_races, len(races)):
@@ -108,7 +108,7 @@ def run_baseline_backtest(
     output_path: Path = OUTPUT_DIR / "backtest_baselines.csv",
     min_train_races: int = 20,
 ) -> pd.DataFrame:
-    """Laad de seizoensparquets, voer beide baselines uit en schrijf race-scores weg."""
+    """Load the season parquets, run both baselines and write the race scores."""
     data = load_all_results(data_dir)
     results = run_backtest(data, BASELINE_FACTORIES, min_train_races=min_train_races)
     _write_csv(results, output_path)
@@ -118,7 +118,7 @@ def run_baseline_backtest(
 def feature_experiments(
     config: FeatureConfig | None = None,
 ) -> dict[str, Callable[[], RacePredictor]]:
-    """Ridge-experimenten waarin de featuregroepen één voor één cumulatief worden toegevoegd."""
+    """Ridge experiments in which the feature groups are added one by one, cumulatively."""
     config = config or FeatureConfig()
     experiments: dict[str, Callable[[], RacePredictor]] = {}
     enabled = config.enabled_groups
@@ -134,10 +134,10 @@ def run_feature_backtest(
     min_train_races: int = 20,
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:
-    """Score de baselines en de cumulatieve feature-experimenten op exact dezelfde races.
+    """Score the baselines and the cumulative feature experiments on exactly the same races.
 
-    De features worden één keer op alle data gebouwd; dat is lekvrij omdat elke feature van
-    race N alleen eerdere races en de kwalificatie van race N gebruikt (zie de leakage-tests).
+    The features are built once on all data; that is leakage-free because every feature of
+    race N uses only earlier races and the qualifying of race N (see the leakage tests).
     """
     config = config or FeatureConfig()
     data = build_features(load_all_results(data_dir), config)

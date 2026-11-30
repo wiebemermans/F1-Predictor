@@ -1,4 +1,4 @@
-"""Gradient boosting (XGBoost) achter dezelfde `fit`/`predict`-interface als de baselines."""
+"""Gradient boosting (XGBoost) behind the same `fit`/`predict` interface as the baselines."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ import xgboost as xgb
 from .baselines import _rank_by, _validate_drivers
 from .common import check_feature_columns, feature_matrix, finish_target
 
-# Conservatieve standaardinstellingen. Bewust geen `subsample`: rijsampling hangt in XGBoost af
-# van het aantal threads, waardoor dezelfde code per machine andere voorspellingen geeft.
-# Kolomsampling (`colsample_bytree`) heeft dat probleem niet.
+# Conservative defaults. Deliberately no `subsample`: row sampling in XGBoost depends on the
+# number of threads, so the same code gives different predictions per machine.
+# Column sampling (`colsample_bytree`) does not have that problem.
 DEFAULT_XGB_PARAMS: dict[str, Any] = {
     "max_depth": 3,
     "n_estimators": 300,
@@ -26,10 +26,10 @@ DEFAULT_XGB_PARAMS: dict[str, Any] = {
 
 
 class _XGBoostPredictor:
-    """Gemeenschappelijke basis: featurekolommen, parameters en interpretatie.
+    """Common base: feature columns, parameters and interpretation.
 
-    Ontbrekende featurewaarden (NaN) worden niet aangevuld; XGBoost leert per split zelf
-    naar welke kant ontbrekende waarden gaan.
+    Missing feature values (NaN) are not imputed; XGBoost learns per split itself
+    which side missing values go to.
     """
 
     objective: str
@@ -37,13 +37,13 @@ class _XGBoostPredictor:
     def __init__(self, feature_columns: Sequence[str], **params: Any) -> None:
         self.feature_columns = check_feature_columns(feature_columns)
         if "objective" in params:
-            raise ValueError(f"De objective ligt vast op {self.objective}")
+            raise ValueError(f"The objective is fixed at {self.objective}")
         self.params: dict[str, Any] = {**DEFAULT_XGB_PARAMS, **params}
         self._model: xgb.XGBModel | None = None
 
     def _fitted_model(self) -> xgb.XGBModel:
         if self._model is None:
-            raise RuntimeError("Roep fit aan vóór predict")
+            raise RuntimeError("Call fit before predict")
         return self._model
 
     def _race_scores(self, race: pd.DataFrame) -> np.ndarray:
@@ -52,10 +52,10 @@ class _XGBoostPredictor:
         return model.predict(feature_matrix(race, self.feature_columns, "Race"))
 
     def feature_importance(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Aandeel in de totale gain en gemiddelde absolute SHAP-waarde per feature over `data`.
+        """Share of the total gain and mean absolute SHAP value per feature over `data`.
 
-        SHAP-waarden komen uit XGBoost zelf (`pred_contribs`, exacte TreeSHAP) en staan op de
-        schaal van de modeluitvoer: voorspelde finish bij de regressor, rangscore bij de ranker.
+        SHAP values come from XGBoost itself (`pred_contribs`, exact TreeSHAP) and are on the
+        scale of the model output: predicted finish for the regressor, rank score for the ranker.
         """
         booster = self._fitted_model().get_booster()
         gain = booster.get_score(importance_type="total_gain")
@@ -75,16 +75,16 @@ class _XGBoostPredictor:
 
 
 class XGBRegressorPredictor(_XGBoostPredictor):
-    """XGBoost-regressie op `finish_position`; een lagere voorspelde finish geeft een betere rang.
+    """XGBoost regression on `finish_position`; a lower predicted finish gives a better rank.
 
-    Gelijke voorspellingen worden op `driver_id` alfabetisch gesorteerd.
+    Equal predictions are sorted alphabetically on `driver_id`.
     """
 
     objective = "reg:squarederror"
 
     def fit(self, train: pd.DataFrame) -> Self:
         target = finish_target(train)
-        features = feature_matrix(train, self.feature_columns, "Trainingsdata")
+        features = feature_matrix(train, self.feature_columns, "Training data")
         self._model = xgb.XGBRegressor(objective=self.objective, **self.params).fit(
             features, target
         )
@@ -98,11 +98,11 @@ class XGBRegressorPredictor(_XGBoostPredictor):
 
 
 class XGBRankerPredictor(_XGBoostPredictor):
-    """XGBoost learning-to-rank (`rank:pairwise`) met één groep per race.
+    """XGBoost learning-to-rank (`rank:pairwise`) with one group per race.
 
-    Label per race: aantal deelnemers min `finish_position` (de winnaar krijgt het hoogste
-    label, de laatste 0). Een hogere score geeft een betere rang; gelijke scores worden op
-    `driver_id` alfabetisch gesorteerd.
+    Label per race: number of participants minus `finish_position` (the winner gets the highest
+    label, the last 0). A higher score gives a better rank; equal scores are sorted
+    alphabetically on `driver_id`.
     """
 
     objective = "rank:pairwise"
@@ -111,18 +111,18 @@ class XGBRankerPredictor(_XGBoostPredictor):
         target = finish_target(train)
         missing = {"season", "round", "driver_id"}.difference(train.columns)
         if missing:
-            raise ValueError(f"Trainingsdata mist vereiste kolommen: {sorted(missing)}")
+            raise ValueError(f"Training data lacks required columns: {sorted(missing)}")
         if train[["season", "round", "driver_id"]].isna().any().any():
-            raise ValueError("season, round en driver_id moeten in trainingsdata volledig zijn")
+            raise ValueError("season, round and driver_id must be complete in training data")
 
         race_id = train.groupby(["season", "round"], sort=True).ngroup()
         label = race_id.map(race_id.value_counts()) - target
         if (label < 0).any():
-            raise ValueError("finish_position mag niet groter zijn dan het aantal deelnemers")
-        # XGBoost eist rijen gesorteerd per groep; binnen een race op driver_id, zodat de
-        # volgorde van de invoerrijen het model niet beïnvloedt.
+            raise ValueError("finish_position must not exceed the number of participants")
+        # XGBoost requires rows sorted per group; within a race on driver_id, so that the
+        # order of the input rows does not influence the model.
         order = np.lexsort((train["driver_id"].astype(str).to_numpy(), race_id.to_numpy()))
-        features = feature_matrix(train.iloc[order], self.feature_columns, "Trainingsdata")
+        features = feature_matrix(train.iloc[order], self.feature_columns, "Training data")
         self._model = xgb.XGBRanker(objective=self.objective, **self.params).fit(
             features, label.iloc[order].astype("int64"), qid=race_id.iloc[order].to_numpy()
         )
@@ -136,11 +136,11 @@ class XGBRankerPredictor(_XGBoostPredictor):
 
 
 class XGBNDCGRankerPredictor(XGBRankerPredictor):
-    """Als `XGBRankerPredictor`, maar met `rank:ndcg`: fouten bovenaan het veld wegen zwaarder.
+    """Like `XGBRankerPredictor`, but with `rank:ndcg`: errors at the top of the field weigh more.
 
-    XGBoost gebruikt standaard een exponentiële gain (2^label − 1), dus de winnaar (label
-    n − 1) telt veel zwaarder dan de achterhoede. Labels moeten kleiner zijn dan 32; met
-    hoogstens 22 deelnemers per race is dat ruim voldaan.
+    XGBoost uses an exponential gain (2^label − 1) by default, so the winner (label
+    n − 1) counts far more than the back of the field. Labels must be smaller than 32; with
+    at most 22 participants per race that is amply satisfied.
     """
 
     objective = "rank:ndcg"
