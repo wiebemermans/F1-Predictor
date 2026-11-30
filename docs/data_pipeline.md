@@ -4,10 +4,16 @@
 
 Racedata komt van de Ergast-compatibele Jolpica-F1 API. De client haalt
 resultaten, kwalificatie en sprintuitslagen per seizoen op. Requests worden
-gepageerd (maximaal 100 races per pagina), gecachet in `data/cache/` en met
+gepageerd (maximaal 100 rijen per pagina), gecachet in `data/cache/` en met
 een timeout van 30 seconden uitgevoerd. Succesvolle live requests krijgen
 een pauze; HTTP 429- en 5xx-responses krijgen maximaal vijf pogingen. De cache
 verloopt standaard na één uur.
+
+De paginering telt rijen, geen races: `limit=100` geeft 100 resultaatrijen, bij 20 coureurs dus
+5 races (zonder `limit` levert de API 30 rijen). Een seizoen met 440 rijen kost daarom vijf
+pagina's, en een race kan over twee pagina's gesplitst zijn. De client geeft de race-blokken per
+pagina terug en het parsen leest per blok, zodat er geen rijen verloren gaan. Hoe een respons
+eruitziet staat in [data_schema.md](./data_schema.md#van-api-respons-naar-tabel).
 
 Haal data op met:
 

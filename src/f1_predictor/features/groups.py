@@ -67,7 +67,7 @@ def starting_position(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     """Kwalificatiepositie van race N; ontbrekend telt als laatste plaats van het veld.
 
     Bewust `quali_position` en niet `grid`: het voorspelmoment ligt na de kwalificatie,
-    vóór eventuele gridstraffen (zie `docs/phase5_baselines.md`).
+    vóór eventuele gridstraffen (zie `docs/evaluation.md`).
     """
     field_size = df.groupby("race_index")["driver_id"].transform("size").astype("float64")
     quali = _as_float(df["quali_position"])

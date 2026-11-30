@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FeatureConfig, build_features, feature_columns
 from f1_predictor.models.baselines import (
     ChampionshipPointsBaseline,
@@ -95,13 +96,6 @@ def run_backtest(
     return pd.DataFrame.from_records(records, columns=BACKTEST_COLUMNS)
 
 
-def _load_raw_results(data_dir: Path) -> pd.DataFrame:
-    data_files = sorted(data_dir.glob("results_*.parquet"))
-    if not data_files:
-        raise FileNotFoundError(f"Geen results_*.parquet-bestanden gevonden in {data_dir}")
-    return pd.concat((pd.read_parquet(path) for path in data_files), ignore_index=True)
-
-
 def _write_csv(results: pd.DataFrame, output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = output_path.with_suffix(output_path.suffix + ".tmp")
@@ -115,7 +109,7 @@ def run_baseline_backtest(
     min_train_races: int = 20,
 ) -> pd.DataFrame:
     """Laad de seizoensparquets, voer beide baselines uit en schrijf race-scores weg."""
-    data = _load_raw_results(data_dir)
+    data = load_all_results(data_dir)
     results = run_backtest(data, BASELINE_FACTORIES, min_train_races=min_train_races)
     _write_csv(results, output_path)
     return results
@@ -146,7 +140,7 @@ def run_feature_backtest(
     race N alleen eerdere races en de kwalificatie van race N gebruikt (zie de leakage-tests).
     """
     config = config or FeatureConfig()
-    data = build_features(_load_raw_results(data_dir), config)
+    data = build_features(load_all_results(data_dir), config)
     predictors = {**BASELINE_FACTORIES, **feature_experiments(config)}
     results = run_backtest(data, predictors, min_train_races=min_train_races)
     _write_csv(results, output_path)

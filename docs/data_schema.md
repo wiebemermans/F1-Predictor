@@ -31,3 +31,19 @@ Eén rij per coureur per race. Sleutel: (`season`, `round`, `driver_id`).
 Pitlane-starts (grid = 0), diskwalificaties, niet-starters: we bewaren ze ongewijzigd.
 Afhandeling gebeurt in feature engineering; zie [features.md](./features.md). De afgeleide
 featuretabel staat in `data/processed/features.parquet` (`uv run f1 features`).
+
+## Van API-respons naar tabel
+
+Jolpica geeft elk request terug als een blok `MRData` met `limit`, `offset` en `total`, en
+daarbinnen `RaceTable.Races`: één blok per race met `season`, `round`, `raceName`, `Circuit`,
+`date` en `time`, plus de rijen in `Results`, `QualifyingResults` of `SprintResults`,
+naargelang het pad. Een resultaatrij heeft onder meer `position`, `positionText`, `points`, `grid`,
+`laps`, `status`, `Driver` en `Constructor`. Een kwalificatierij heeft `position`, `Driver`,
+`Constructor` en de tijden `Q1`, `Q2` en `Q3`.
+
+- **Alles is tekst.** Ook getallen komen als string binnen (`"position": "1"`, `"points": "25"`,
+  `"grid": "0"`, en zelfs `limit`, `offset` en `total`). `parse.py` zet ze om naar `int` en
+  `float`; `position_text` en `status` blijven tekst.
+- **Kwalificatietijden.** De API levert `Q1`, `Q2` en `Q3` als tekst (bv. `"1:31.295"`). De
+  parquet-data bewaart alleen de positie in `quali_position`.
+- **Paginering.** `limit` telt rijen, geen races; zie [data_pipeline.md](./data_pipeline.md).

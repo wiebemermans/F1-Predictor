@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from f1_predictor.evaluation.explore import load_all_results
+from f1_predictor.data.load import load_all_results
 from f1_predictor.paths import PROCESSED_DIR, RAW_DIR
 
 from .groups import (

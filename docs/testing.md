@@ -1,4 +1,4 @@
-# Fase 9: Tests
+# Tests
 
 De testsuite bewaakt drie dingen: dat elke stap van de pipeline doet wat de documentatie
 belooft, dat er geen informatie van na het voorspelmoment in een voorspelling lekt, en dat
@@ -30,24 +30,24 @@ Coverage wordt gemeten met `pytest-cov`. De instellingen staan in `pyproject.tom
   bestanden over;
 - onder **90%** faalt de run (`fail_under`), lokaal met `--cov` en in CI.
 
-Bij het afronden van fase 9 was de dekking 96,8%, na fase 10 97,0% en na de positiescore 97,3%. Wat overblijft zijn vooral verdedigende
-invoercontroles en het hoofdscript van het fase 4-rapport (`explore.py`). Een test die zo'n
-regel alleen uitvoert zonder gedrag te controleren voegt weinig toe, dus 100% is geen doel. De
-ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder tests
-(bijvoorbeeld uit fase 10 en 11).
+De dekking was 96,8% bij de eerste versie van de suite, 97,0% na de automatisering en 97,3% na de
+positiescore. Wat overblijft zijn vooral verdedigende invoercontroles en het hoofdscript van het
+verkenningsrapport (`explore.py`). Een test die zo'n regel alleen uitvoert zonder gedrag te
+controleren voegt weinig toe, dus 100% is geen doel. De ondergrens van 90% laat ruimte voor zulke
+regels, maar vangt nieuwe code zonder tests.
 
 ## Overzicht van de testbestanden
 
 | Bestand | Wat het afdekt |
 |---|---|
-| `test_smoke.py` | Het package laadt. |
-| `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen) en de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache). |
-| `test_explore.py` | Het fase 4-rapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
+| `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen), de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache) en het laden van de seizoensbestanden (`load_all_results`: volgorde, een lege map). |
+| `test_calendar.py` | De volgende race volgens de kalender (`next_race` en `race_to_predict` met een vaste klok: vóór, tijdens en na de kwalificatie, op de starttijd, na de laatste race). |
+| `test_explore.py` | Het verkenningsrapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
 | `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer). De positiescore: 100 bij perfect, gemiddeld 0 over alle volgordes van vier coureurs, randgevallen k = 0, 1 en 2, een uitgevallen voorspelde winnaar telt niet, geklasseerde late uitvallers wel, diskwalificaties (ook met een getal als `position_text`) niet, ontbrekende `position_text`, elke metric aanwezig. Verder baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
 | `test_features.py` | Elke featuregroep, `FeatureConfig`, de leakage-tests, de featuretabel, `f1 features` en de featurebacktest. |
 | `test_models.py` | Het contract van elke `RacePredictor` (zie [Leakage bewaken](#leakage-bewaken)), de XGBoost-modellen (signaal volgen, determinisme, groepen per race, ontbrekende waarden, parameters) en featurebelang. |
 | `test_model_selection.py` | `summarize_backtest` met gepaarde ΔMAE en een positiescore die lege races overslaat, `ModelSpec`, de tuninggrid en selectieregels, de controle dat `config/config.yaml` uit de vastgelegde tuningrun volgt, tuning alleen op validatieseizoenen, de modelbacktest, het eindmodel, `model_comparison.json` (alleen herschreven bij een inhoudelijke wijziging) en `f1 backtest`, `f1 tune` en `f1 train`. |
-| `test_predict.py` | Deelnemerslijst uit de kwalificatie, de volgende race volgens de kalender (`next_race` en `race_to_predict` met een vaste klok: vóór, tijdens en na de kwalificatie, op de starttijd, na de laatste race), `predict_race` (retrospectief gelijk aan de backtestfold, negeert de eigen uitslag, live kwalificatie met nieuwe coureurs, te weinig historie), het JSON-contract, `latest.json`, de schrijfregels (alleen bij een inhoudelijke wijziging, een voorspelling vooraf blijft staan), het `run`-blok en `f1 predict` met `--season`/`--round` of `--next`. |
+| `test_predict.py` | Deelnemerslijst uit de kwalificatie, `predict_race` (retrospectief gelijk aan de backtestfold, negeert de eigen uitslag, live kwalificatie met nieuwe coureurs, te weinig historie), het JSON-contract, `latest.json`, de schrijfregels (alleen bij een inhoudelijke wijziging, een voorspelling vooraf blijft staan), het `run`-blok en `f1 predict` met `--season`/`--round` of `--next`. |
 | `test_history.py` | `f1 evaluate`: met de hand gecontroleerde scores van een voorspelling vooraf tegen de uitslag (ook als beide coureurslijsten verschillen), de positiescore alleen op geklasseerde coureurs (uitvaller, diskwalificatie met een getal, vooral uitvallers) met rang en verschil per coureur, alleen voorspellingen vooraf met een uitslag, de modelnaam per race, een gemiddelde zonder races zonder score, een lege historiek, niet herschrijven zonder wijziging, de tabel per race en de tabel per coureur. |
 | `test_readme.py` | `f1 readme`: de top 3 in voorspelde volgorde met een link naar de JSON, niet herschrijven zonder nieuws, een nieuwe GP of een gecorrigeerde top 3, retrospectieve voorspellingen overslaan, geen voorspelling, CRLF-regeleinden behouden. Het scoreblok: vorige race en gemiddelde met het aantal races, races zonder score overslaan, ongemoeid zonder (bruikbare) historiek of in het oude formaat, bijgewerkt zonder voorspelling vooraf, afronding. Een ontbrekend, dubbel of overlappend blok, en beide blokken in de echte `README.md`. Elke test geeft een tijdelijke historiek mee, zodat de echte niet gelezen wordt. |
 | `test_workflows.py` | De workflows in `.github/workflows/`: elke `uv run f1 ...` noemt een bestaand commando met bestaande opties, de twee automatische workflows zijn gepland, delen de concurrency-groep en committen alleen vanaf `main`, en beide werken de README bij en committen die mee: `predict.yml` na `predict`, `post-race.yml` na `evaluate`. |
@@ -185,8 +185,9 @@ uitkomst niet van het aantal threads afhangt.
 ## Richtlijnen voor nieuwe tests
 
 - **Offline.** Vervang Jolpica door een nepclient (`FakeClient`, `CalendarClient` en
-  `ScriptedSession` in `test_data.py`, `QualifyingClient` in `test_predict.py`, `FixtureClient`
-  in `test_pipeline.py`) en `time.sleep` door een functie die de wachttijd alleen onthoudt.
+  `ScriptedSession` in `test_data.py`, `ScheduleClient` in `test_calendar.py`,
+  `QualifyingClient` in `test_predict.py`, `FixtureClient` in `test_pipeline.py`) en
+  `time.sleep` door een functie die de wachttijd alleen onthoudt.
 - **Deterministisch.** Vaste seeds (`np.random.default_rng(0)`, `random_state`); geen
   afhankelijkheid van de huidige datum, behalve waar dat bewust getest wordt. Code die de klok
   nodig heeft, neemt een `now`-argument (zoals `race_to_predict`); de test geeft een vast

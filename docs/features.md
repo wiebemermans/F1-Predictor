@@ -1,4 +1,4 @@
-# Fase 6: Features
+# Features
 
 Deze pagina beschrijft de features voor de voorspelling na de kwalificatie en vóór de race:
 wat elke feature betekent, hoe de featuretabel wordt gebouwd, hoe leakage is getest en wat
@@ -13,7 +13,7 @@ Teamfeatures worden eerst per (team, race) samengevat en pas daarna verschoven; 
 op coureursrijen zou anders het resultaat van de teamgenoot in dezelfde race meenemen.
 
 `grid` wordt bewust niet gebruikt: die kan gridstraffen bevatten die pas na het voorspelmoment
-bekend zijn (zie [phase5_baselines.md](phase5_baselines.md)). De uitslag, punten, status,
+bekend zijn (zie [evaluation.md](evaluation.md)). De uitslag, punten, status,
 rondes en sprintpunten van race N zijn uitsluitend labels.
 
 ## Featuretabel bouwen
@@ -78,9 +78,9 @@ Elke groep is één functie in [`groups.py`](../src/f1_predictor/features/groups
 | `driver_points_mean_{w}` | gemiddelde racepunten (zonder sprint) in de vorige w races | `points` | vóór race N | idem |
 | `driver_retirement_rate_{r}` | aandeel uitval (DNF of DNS) in de vorige r races | `status` | vóór race N | idem |
 
-Uitval volgt dezelfde definitie als fase 4: alles behalve gefinisht (`Finished`, `+N Lap(s)` in
-oudere seizoenen, `Lapped` in recentere) en gediskwalificeerd. De finishpositie is de officiële
-klassering, dus ook voor uitvallers.
+Uitval volgt dezelfde definitie als in de [dataverkenning](exploration.md): alles behalve
+gefinisht (`Finished`, `+N Lap(s)` in oudere seizoenen, `Lapped` in recentere) en
+gediskwalificeerd. De finishpositie is de officiële klassering, dus ook voor uitvallers.
 
 ### `team_form`
 
@@ -108,7 +108,8 @@ in het [dataschema](data_schema.md) een uitkomst. Dit is gelijk aan
 | `circuit_delta_shrunk` | n / (n + k) × (gemiddelde finish op dit circuit − gemiddelde finish over alle vorige races) | `finish_position`, `circuit_id` | vóór race N | 0 zonder circuithistorie |
 
 Negatief betekent beter dan normaal. De shrinkage beschermt tegen ruis bij weinig races per
-coureur-circuitcombinatie, wat in fase 4 als risico naar voren kwam.
+coureur-circuitcombinatie, wat in de [dataverkenning](exploration.md) als risico naar voren
+kwam.
 
 ### `teammate`
 
@@ -157,12 +158,12 @@ de tests gevangen.
 
 ## Meetinstrument
 
-Het model van fase 7 staat in [model.md](model.md). Om featuregroepen te meten, gebruikt fase 6
-`RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py)): mediaan-imputatie,
-standaardisatie en Ridge-regressie (`alpha = 1.0`) op `finish_position`, in elke
-walk-forward-fold opnieuw getraind op alleen eerdere races. De voorspelde finish wordt omgezet in
-een rangschikking; gelijke voorspellingen worden op `driver_id` gesorteerd. De groepen worden
-cumulatief toegevoegd in de vaste volgorde van `FeatureConfig`. Alle experimenten en beide
+Het uiteindelijke model staat in [model.md](model.md). Om featuregroepen te meten, gebruikt dit
+onderzoek `RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py)):
+mediaan-imputatie, standaardisatie en Ridge-regressie (`alpha = 1.0`) op `finish_position`, in
+elke walk-forward-fold opnieuw getraind op alleen eerdere races. De voorspelde finish wordt
+omgezet in een rangschikking; gelijke voorspellingen worden op `driver_id` gesorteerd. De groepen
+worden cumulatief toegevoegd in de vaste volgorde van `FeatureConfig`. Alle experimenten en beide
 baselines draaien in één `run_backtest`-aanroep met `min_train_races=20`, dus op exact dezelfde
 races.
 
@@ -176,15 +177,13 @@ kolommen als `output/backtest_baselines.csv`.
 ## Experimentenlogboek
 
 Run van 2026-11-24 op 13 seizoenen (2014 tot en met ronde 21 van 2026): 273 races, waarvan 253
-testraces per model.
-De baselines geven exact dezelfde scores als in fase 5. ΔMAE is het gemiddelde verschil per race
-met de vorige regel (gepaard over dezelfde races), met de standaardfout tussen haakjes; negatief
-is beter.
+testraces per model. De scores van de baselines op dezelfde races staan in
+[model.md](model.md#vergelijking-met-de-baselines). ΔMAE is het gemiddelde verschil per race
+met de vorige regel (gepaard over dezelfde races), met de standaardfout tussen haakjes;
+negatief is beter.
 
 | Experiment | MAE | Spearman | Winnaar juist | Podiumoverlap | Top-10-overlap | ΔMAE (SE) |
 |---|---:|---:|---:|---:|---:|---:|
-| Baseline kwalificatiepositie | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | – |
-| Baseline kampioenschapspunten | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | – |
 | `starting_position` | 3.527 | 0.635 | 56.1% | 2.024 | 7.648 | +0.010 (0.005)* |
 | + `driver_form` | 3.467 | 0.650 | 54.5% | 1.988 | 7.771 | −0.059 (0.023) |
 | + `team_form` | 3.454 | 0.653 | 54.5% | 2.028 | 7.767 | −0.014 (0.013) |
@@ -207,19 +206,19 @@ is beter.
 4. `championship`: een kleine, randgeldige verbetering (ongeveer 1.9 standaardfouten) en de
    beste MAE en Spearman van de reeks.
 5. `circuit_history`: geen winst in een lineair model, in lijn met de kleine aantallen per
-   coureur-circuitcombinatie uit fase 4.
+   coureur-circuitcombinatie uit de [dataverkenning](exploration.md).
 6. `teammate`: geen winst; de kwalificatieposities bevatten de onderlinge vergelijking
    waarschijnlijk al grotendeels.
 7. Over alles: de beste combinatie (t/m `championship`) verbetert de MAE met 0.080 posities ten
    opzichte van de kwalificatiebaseline (ongeveer 2.8 standaardfouten) en is in 51% van de races
-   beter en in 39% slechter. Het aandeel juiste winnaars daalt wel van 56.1% naar 53.8%. Een
-   waarschijnlijke verklaring is dat Ridge de fout over het hele veld minimaliseert en de
-   polesitter door vormfeatures soms terugzet. Fase 7 bekijkt dit opnieuw met
-   rangschikkingsmodellen; zie [model.md](model.md).
+   beter en in 39% slechter. Het aandeel juiste winnaars daalt wel van 56.1% (de
+   kwalificatiebaseline) naar 53.8%. Een waarschijnlijke verklaring is dat Ridge de fout over het
+   hele veld minimaliseert en de polesitter door vormfeatures soms terugzet.
+   [model.md](model.md) bekijkt dit opnieuw met rangschikkingsmodellen.
 
 De verschillen zijn klein, en dit zijn historische backtestscores, geen garantie voor
 toekomstige races. Alle groepen blijven standaard aan in de featuretabel. De featurekeuze per
-model is in fase 7 gemaakt op de validatieraces (2015–2021); zie [model.md](model.md).
+model is bij de modelkeuze gemaakt op de validatieraces (2015–2021); zie [model.md](model.md).
 
 ## Beperkingen
 
@@ -233,5 +232,5 @@ model is in fase 7 gemaakt op de validatieraces (2015–2021); zie [model.md](mo
 - De circuitfeature corrigeert niet voor teamsterkte: een coureur die van team wisselt, vergelijkt
   zijn circuitresultaten met een gemiddelde uit verschillende auto's.
 - Finishposities zijn niet genormaliseerd voor de veldgrootte (18–22 deelnemers).
-- Kwalificatietijden, weer, bandenstrategie en trainingsdata zitten niet in de data en vallen
-  buiten deze fase.
+- Kwalificatietijden, weer, bandenstrategie en trainingsdata zitten niet in de data en worden
+  niet gebruikt.

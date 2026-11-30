@@ -24,13 +24,14 @@ from typer.testing import CliRunner
 from f1_predictor import cli
 from f1_predictor.config import ProjectConfig, load_config
 from f1_predictor.data import fetch as fetch_module
+from f1_predictor.data.calendar import race_to_predict
 from f1_predictor.data.fetch import fetch_seasons
 from f1_predictor.data.jolpica import PAGE_LIMIT, JolpicaClient
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
 from f1_predictor.evaluation.history import evaluate_predictions, write_prediction_history
 from f1_predictor.evaluation.model_selection import run_model_backtest, write_comparison_json
 from f1_predictor.features.build import feature_columns, write_feature_table
-from f1_predictor.models.predict import predict_race, race_to_predict, write_prediction
+from f1_predictor.models.predict import predict_race, write_prediction
 from f1_predictor.models.train import train_final_model
 from f1_predictor.paths import ROOT
 from f1_predictor.readme import (

@@ -1,4 +1,4 @@
-"""Fase 7: hyperparameters kiezen op validatieraces en modellen vergelijken op de holdout.
+"""Hyperparameters kiezen op validatieraces en modellen vergelijken op de holdout.
 
 De validatieperiode zijn de testraces tot en met `VALIDATION_LAST_SEASON`; daarop worden
 hyperparameters, featureset en het eindmodel gekozen. De holdout (vanaf `HOLDOUT_FIRST_SEASON`)
@@ -16,6 +16,7 @@ from typing import Any
 
 import pandas as pd
 
+from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.models.baselines import RacePredictor
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec
@@ -23,7 +24,7 @@ from f1_predictor.output import write_json_if_changed
 from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
 from f1_predictor.runinfo import utc_now
 
-from .backtest import BASELINE_FACTORIES, _load_raw_results, _write_csv, run_backtest
+from .backtest import BASELINE_FACTORIES, _write_csv, run_backtest
 from .metrics import METRIC_COLUMNS
 
 log = logging.getLogger(__name__)
@@ -179,7 +180,7 @@ def run_model_tuning(
     """
     config = config or FeatureConfig()
     specs = list(candidates or tuning_candidates())
-    data = build_features(_load_raw_results(data_dir), config)
+    data = build_features(load_all_results(data_dir), config)
     validation = data.loc[data["season"] <= last_season]
     results = run_backtest(validation, _predictors(specs, config), min_train_races)
 
@@ -234,7 +235,7 @@ def run_model_backtest(
     uit `config/config.yaml`.
     """
     config = config or FeatureConfig()
-    data = build_features(_load_raw_results(data_dir), config)
+    data = build_features(load_all_results(data_dir), config)
     results = run_backtest(data, _predictors(models.values(), config), min_train_races)
     _write_csv(results, output_path)
     _write_csv(summarize_periods(results), summary_path)

@@ -1,4 +1,4 @@
-"""Lineaire voorspeller: meetinstrument voor featuregroepen (fase 6) en eerste model (fase 7)."""
+"""Lineaire voorspeller: meetinstrument voor featuregroepen en lineair model."""
 
 from __future__ import annotations
 

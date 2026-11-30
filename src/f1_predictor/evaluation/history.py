@@ -17,13 +17,13 @@ from typing import Any
 
 import pandas as pd
 
+from f1_predictor.data.load import load_all_results
 from f1_predictor.models.baselines import QualifyingPositionBaseline
 from f1_predictor.models.predict import saved_predictions
 from f1_predictor.output import json_ready, read_json, write_json_if_changed
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, RAW_DIR
 from f1_predictor.runinfo import utc_now
 
-from .backtest import _load_raw_results
 from .metrics import classified_mask, classified_ranks, score_race
 from .model_selection import summarize_backtest
 
@@ -111,7 +111,7 @@ def evaluate_predictions(
     latere wijziging van de configuratie herschrijft de historiek niet. De samenvatting is
     `summarize_backtest` met de kwalificatiebaseline als referentie.
     """
-    results = _load_raw_results(data_dir)
+    results = load_all_results(data_dir)
     races: list[dict[str, Any]] = []
     records: list[dict[str, Any]] = []
     for (season, round_number), path in saved_predictions(predictions_dir):

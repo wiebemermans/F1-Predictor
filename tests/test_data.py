@@ -17,6 +17,7 @@ from f1_predictor.data.jolpica import (
     JolpicaClient,
     JolpicaError,
 )
+from f1_predictor.data.load import load_all_results
 from f1_predictor.data.parse import flatten_results, flatten_schedule
 
 
@@ -233,6 +234,43 @@ def test_fetch_seasons_continues_after_failure(tmp_path, monkeypatch):
     assert not (tmp_path / "results_2022.parquet").exists()
     saved = pd.read_parquet(tmp_path / "results_2023.parquet")
     assert len(saved) == 2
+
+
+# --- Laden van de seizoensbestanden ---
+
+
+def test_load_all_results_sorts_on_season_round_and_finish_position(tmp_path):
+    for season in (2024, 2023):  # bewust in omgekeerde volgorde weggeschreven
+        pd.DataFrame(
+            {
+                "season": season,
+                "round": [2, 1, 1, 2],
+                "driver_id": ["b", "b", "a", "a"],
+                "finish_position": [2, 2, 1, 1],
+            }
+        ).to_parquet(tmp_path / f"results_{season}.parquet", index=False)
+    # Alleen `results_*.parquet` telt mee, geen ander bestand in de map.
+    pd.DataFrame({"x": [1]}).to_parquet(tmp_path / "features.parquet", index=False)
+
+    loaded = load_all_results(tmp_path)
+
+    order = list(zip(loaded["season"], loaded["round"], loaded["driver_id"], strict=True))
+    assert order == [
+        (season, round_, driver)
+        for season in (2023, 2024)
+        for round_ in (1, 2)
+        for driver in ("a", "b")
+    ]
+    assert loaded.index.tolist() == list(range(8))
+    assert "x" not in loaded.columns
+
+
+def test_load_all_results_without_files_names_the_folder(tmp_path):
+    with pytest.raises(FileNotFoundError) as error:
+        load_all_results(tmp_path)
+
+    assert "Geen results_*.parquet-bestanden gevonden" in str(error.value)
+    assert str(tmp_path) in str(error.value)
 
 
 # --- Racekalender ---

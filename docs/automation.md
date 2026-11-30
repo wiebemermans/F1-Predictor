@@ -1,4 +1,4 @@
-# Fase 10: Automatisering met GitHub Actions
+# Automatisering met GitHub Actions
 
 Twee geplande workflows laten het project zichzelf draaien. Na elke kwalificatie voorspelt
 `predict.yml` de race en zet de voorspelde top 3 bovenaan de README. Na het raceweekend haalt
@@ -74,8 +74,8 @@ Beide workflows beginnen hetzelfde:
    `ref` neemt GitHub de commit van het moment waarop de run werd aangemaakt. Een run die in de
    wachtrij stond, deed dan het werk van de run vóór hem opnieuw en botste bij het committen op
    diens commit (zo gebeurd bij de eerste run na de merge).
-2. uv installeren en `uv sync --locked`, met `UV_NO_DEV=1`: zonder de dev-tools (jupyter,
-   pytest, ruff), ook niet bij `uv run`.
+2. uv installeren en `uv sync --locked`, met `UV_NO_DEV=1`: zonder de dev-tools (pytest,
+   ruff), ook niet bij `uv run`.
 3. `data/raw/` uit de cache halen en `uv run f1 fetch` uitvoeren. Afgesloten seizoenen staan al
    in de cache, dus normaal wordt alleen het lopende seizoen opgehaald. Is de data veranderd,
    dan gaat ze meteen terug in de cache, ook als een latere stap faalt.
@@ -173,9 +173,10 @@ moeten de workflows naar een aparte branch committen.
 | `output/model_comparison.json` | `post-race.yml` | samenvatting voor een website ([contract](usage.md#modelvergelijking-outputmodel_comparisonjson)) |
 | `output/prediction_history.json` | `post-race.yml` | elke voorspelling van vooraf naast de uitslag ([contract](usage.md#historiek-outputprediction_historyjson)) |
 
-De cijfers in de fasedocumenten ([phase5_baselines.md](phase5_baselines.md),
-[features.md](features.md), [model.md](model.md)) zijn momentopnamen bij het afronden van die
-fase. De bestanden in `output/` lopen voortaan met elke race mee.
+De cijfers in [features.md](features.md) en [model.md](model.md) zijn momentopnamen van de run
+van 2026-11-24. De bestanden in `output/` lopen voortaan met elke race mee; de actuele
+vergelijking met de baselines staat in `output/model_comparison.json`
+([model.md](model.md#vergelijking-met-de-baselines)).
 
 ## Handmatig uitvoeren
 

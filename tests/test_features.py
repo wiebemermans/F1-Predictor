@@ -390,7 +390,7 @@ def test_cli_features_builds_table_with_configured_features(monkeypatch):
 
 def test_cli_features_reports_missing_raw_data(monkeypatch, caplog):
     def missing_data(**kwargs):
-        raise FileNotFoundError("Geen parquet-bestanden gevonden in data/raw")
+        raise FileNotFoundError("Geen results_*.parquet-bestanden gevonden in data/raw")
 
     monkeypatch.setattr(cli, "write_feature_table", missing_data)
 

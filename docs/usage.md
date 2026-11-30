@@ -49,8 +49,8 @@ De featuregroepen staan in [features.md](features.md), de modelfamilies en de tu
 [model.md](model.md). `subsample` is verboden omdat rijsampling in XGBoost afhangt van het
 aantal threads: dezelfde configuratie zou per machine een ander model geven.
 
-De vastgelegde keuze in `model` volgt uit de selectieregels van fase 7, toegepast op
-`output/model_tuning.csv`. De test `test_configured_models_follow_from_the_selection_rules`
+De vastgelegde keuze in `model` volgt uit de selectieregels in [model.md](model.md), toegepast
+op `output/model_tuning.csv`. De test `test_configured_models_follow_from_the_selection_rules`
 bewaakt dat. Kies je bewust een ander model, pas dan ook die test aan en leg de reden vast in
 [model.md](model.md). Na een wijziging in `features` is de tuning niet meer vergelijkbaar;
 voer dan `f1 tune` opnieuw uit.
@@ -75,17 +75,22 @@ race om te voorspellen is geen fout (exitcode 0).
 | `f1 evaluate` | zet elke voorspelling van vóór de race naast de uitslag (met de positiescore), schrijft `output/prediction_history.json` en toont een tabel per coureur van de laatste race | seconden |
 | `f1 readme` | werkt de twee blokken in `README.md` bij: de top 3 van de laatste voorspelling vooraf en de positiescore van de vorige race met het gemiddelde | seconden |
 
+De dataverkenning is geen `f1`-commando: `uv run python -m f1_predictor.evaluation.explore`
+leest `data/raw/`, schrijft de analyse-CSV's naar `output/` en het rapport naar
+[exploration.md](exploration.md).
+
 Voorbeelden:
 
 ```powershell
 uv run f1 fetch --start 2020 --end 2021   # alleen 2020 en 2021
 uv run f1 fetch --force                    # ook afgesloten seizoenen opnieuw ophalen
-uv run f1 backtest --suite baselines       # fase 5: output/backtest_baselines.csv
-uv run f1 backtest --suite features        # fase 6: output/backtest_features.csv
+uv run f1 backtest --suite baselines       # alleen de baselines: output/backtest_baselines.csv
+uv run f1 backtest --suite features        # de featuregroepen: output/backtest_features.csv
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # de volgende race, als de kwalificatie verwerkt is
 uv run f1 evaluate                         # voorspellingen vooraf tegen de uitslag
 uv run f1 readme                           # top 3 en positiescore in README.md
+uv run python -m f1_predictor.evaluation.explore   # dataverkenning: CSV's en rapport
 ```
 
 ### Hoe `f1 predict` werkt
@@ -119,7 +124,7 @@ Beperkingen:
 - Het veld is de kwalificatie-uitslag. Een coureur zonder kwalificatieresultaat ontbreekt in
   de voorspelling; in de historische data is het veld de race-uitslag, inclusief niet-starters.
 - Gridstraffen die na de kwalificatie bekend worden, zitten er niet in (`quali_position`, zie
-  [phase5_baselines.md](phase5_baselines.md)).
+  [evaluation.md](evaluation.md)).
 - Met `--season` en `--round` wordt een ronde na het einde van het seizoen gemeld als
   ontbrekende ronden of ontbrekende kwalificatie; `--next` gebruikt de kalender.
 - Voor ronde 1 van een nieuw seizoen kan `f1 predict` niet controleren of het vorige seizoen
@@ -150,7 +155,7 @@ Niet geklasseerd, telt niet mee: ALB (R), HAM (R)
 ```
 
 De plaatsen in de tabel zijn die binnen de geklasseerde coureurs, precies wat de positiescore
-telt ([phase5_baselines.md](phase5_baselines.md#positiescore)). Een positief verschil betekent
+telt ([evaluation.md](evaluation.md#positiescore)). Een positief verschil betekent
 dat de coureur verder achteraan eindigde dan voorspeld. Een race zonder score toont `-`.
 
 ### README-blokken (`f1 readme`)
@@ -201,10 +206,10 @@ Voor beide blokken:
 | `data/processed/features.parquet` | `features` | nee | ruwe kolommen plus features |
 | `output/backtest_baselines.csv` | `backtest --suite baselines` | ja | scores per race van de baselines |
 | `output/backtest_features.csv` | `backtest --suite features` | ja | scores per race van de feature-experimenten |
-| `output/backtest_models.csv` | `backtest` | ja | scores per race van baselines en gekozen modellen |
-| `output/model_comparison.csv` | `backtest` | ja | samenvatting per periode (validatie, holdout, alles) |
+| `output/backtest_models.csv` | `backtest` | ja | scores per race van de baselines en de gekozen modellen, met dezelfde kolommen als de andere backtest-CSV's |
+| `output/model_comparison.csv` | `backtest` | ja | samenvatting per periode (`validation`, `holdout`, `all`) |
 | `output/model_comparison.json` | `backtest` | ja | dezelfde samenvatting als JSON voor een website |
-| `output/model_tuning.csv` | `tune` | ja | samenvatting per configuratie op de validatieraces |
+| `output/model_tuning.csv` | `tune` | ja | samenvatting per configuratie op de validatieraces, met familie, featureset en parameters |
 | `output/models/<model>.joblib` en `.json` | `train` | nee | getraind eindmodel en metadata (opnieuw te bouwen) |
 | `output/model_feature_importance.csv` | `train` | ja | featurebelang van het eindmodel |
 | `output/predictions/{seizoen}-{ronde}.json` | `predict` | ja | voorspelling per race |
@@ -284,7 +289,7 @@ Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–20
 }
 ```
 
-De metrics staan in [phase5_baselines.md](phase5_baselines.md); `delta_mae` en de andere
+De metrics staan in [evaluation.md](evaluation.md); `delta_mae` en de andere
 vergelijkingskolommen in [model.md](model.md). `position_score` is het gemiddelde over de races
 met een score; `races` telt alle races. `family` is `baseline` voor de baselines.
 `final_model` is de naam van het eindmodel, zodat een website dat kan uitlichten.
@@ -338,7 +343,7 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
 | `drivers_scored` | het aantal coureurs dat zowel in de voorspelling als in de uitslag staat |
 | `not_in_result` / `not_in_prediction` | coureurs die voorspeld werden maar niet in de uitslag staan (bv. niet gestart na een vervanging), en omgekeerd (bv. een reserve zonder kwalificatie) |
 | `not_classified` | `driver_id`'s van de gescoorde coureurs die niet geklasseerd zijn (uitvaller, niet-starter, diskwalificatie) en dus niet in de positiescore tellen |
-| `scores` | de metrics van [phase5_baselines.md](phase5_baselines.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
+| `scores` | de metrics van [evaluation.md](evaluation.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
 | `drivers` | per gescoorde coureur, in voorspelde volgorde: de voorspelde en de officiële positie, `position_text` en `status` uit de uitslag |
 | `classified_predicted_rank` / `classified_finish_rank` | voorspelde en echte plaats binnen de geklasseerde coureurs (1..k); `null` als de coureur niet geklasseerd is |
 | `classified_error` | `classified_finish_rank − classified_predicted_rank`: positief is verder achteraan dan voorspeld; het gemiddelde van de absolute waarden is de MAE achter `position_score` |

@@ -1,4 +1,4 @@
-# Fase 4: Data verkennen
+# Data verkennen
 
 Dit rapport wordt gegenereerd door `uv run python -m f1_predictor.evaluation.explore`.
 
@@ -46,7 +46,7 @@ Numerieke bereiken zijn gecontroleerd op onmogelijke waarden. Een generieke IQR-
 2. Er zijn geen duplicaten en slechts 22 ontbrekende `quali_position`-waarden; de dataset is consistent.
 3. Het uitvalpercentage per seizoen ligt tussen 10.9% en 23.8%; per team tussen 7.8% en 38.2%. Teams met weinig starts (nieuwe teams, lopend seizoen) hebben onbetrouwbare percentages; kijk daarom ook naar het aantal starts.
 4. Circuits verschillen in voorspelbaarheid: de gemiddelde Spearman-correlatie tussen start en finish loopt van 0.35 tot 0.75 (circuits met minstens 3 races). Op chaotische circuits weegt de startpositie minder.
-5. Sommige coureurs presteren op bepaalde circuits beter of slechter dan hun eigen gemiddelde, maar het aantal races per combinatie is klein en teamsterkte is niet gecorrigeerd. Een circuit-feature in fase 6 heeft shrinkage nodig.
+5. Sommige coureurs presteren op bepaalde circuits beter of slechter dan hun eigen gemiddelde, maar het aantal races per combinatie is klein en teamsterkte is niet gecorrigeerd. Een circuit-feature voor het model heeft shrinkage nodig.
 
 ## Uitvalpercentage per seizoen
 
@@ -146,4 +146,4 @@ De sterkste afwijkingen ten opzichte van de eigen gemiddelde finish van de coure
 
 ## Conclusie
 
-De dataset is goed genoeg voor fase 5 en fase 6. De startpositie is de sterkste enkele voorspeller; teamsterkte, uitvalrisico en circuitkarakter zijn aanvullende signalen. Uitval- en circuitfeatures moeten rekening houden met kleine aantallen en met beide statusvocabulaires van Jolpica.
+De dataset is goed genoeg voor de baselines en de features. De startpositie is de sterkste enkele voorspeller; teamsterkte, uitvalrisico en circuitkarakter zijn aanvullende signalen. Uitval- en circuitfeatures moeten rekening houden met kleine aantallen en met beide statusvocabulaires van Jolpica.

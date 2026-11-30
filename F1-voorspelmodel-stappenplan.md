@@ -24,7 +24,7 @@ Persoonlijk project om de uitkomst van F1-races te voorspellen. Vink de taken af
 | 7 | Het model | 1-2 weekends |
 | 8-9 | Config, CLI, tests | 1-2 weekends |
 | 10 | Automatisering | 1 weekend |
-| 11 | Opruimen en herorganiseren | 1 weekend |
+| 11 | Opruimen en herorganiseren | 1 weekend (in twee delen) |
 | 12 | Uitbreidingen: kansen en Elo | 2-3 weekends |
 | 13 | Website (draagbare F1-pagina) | 1-2 weekends |
 | 14 | Afwerking en release | 1 weekend |
@@ -42,10 +42,12 @@ Zo ziet de repo eruit na fase 11 (opruimen). De website uit fase 13 komt er late
 
 ```
 f1-predictor/
-├── .github/workflows/
-│   ├── ci.yml              # tests + linting bij elke push en pull request
-│   ├── predict.yml         # elk anderhalf uur vr-zo: data ophalen + volgende race voorspellen + top 3 in README
-│   └── post-race.yml       # na de race: uitslag, backtests, voorspelling vs. realiteit + positiescore in README
+├── .github/
+│   ├── agent-instructions.md  # werkafspraken voor LLM's (taal, branches, commits)
+│   └── workflows/
+│       ├── ci.yml              # tests + linting bij elke push en pull request
+│       ├── predict.yml         # elk anderhalf uur vr-zo: data ophalen + volgende race voorspellen + top 3 in README
+│       └── post-race.yml       # na de race: uitslag, backtests, voorspelling vs. realiteit + positiescore in README
 ├── config/
 │   └── config.yaml         # seizoenen, features, gekozen modellen, backtest
 ├── src/f1_predictor/
@@ -53,9 +55,10 @@ f1-predictor/
 │   ├── features/           # feature engineering
 │   ├── models/             # baselines, modellen, training, voorspellen
 │   ├── evaluation/         # metrics, backtests, modelselectie, historiek, verkenning
-│   └── cli.py              # `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`, `evaluate`, `readme`
-├── tests/
-├── data/                   # in .gitignore (raw/processed)
+│   ├── cli.py              # `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`, `evaluate`, `readme`
+│   └── config.py, paths.py, output.py, readme.py, runinfo.py   # gedeelde modules (zie docs/development.md)
+├── tests/                  # offline, met synthetische data en een mini-dataset
+├── data/                   # in .gitignore (raw/processed/cache)
 ├── output/
 │   ├── predictions/        # JSON per race + latest.json (contract voor de website)
 │   ├── backtests/          # CSV's van backtests en tuning
@@ -63,6 +66,7 @@ f1-predictor/
 │   ├── model_comparison.json
 │   └── prediction_history.json
 ├── docs/                   # documentatie per onderwerp
+├── CLAUDE.md               # projectcontext voor Claude Code (importeert docs/development.md)
 ├── pyproject.toml
 ├── README.md               # met de voorspelde top 3 en de positiescore van de vorige race (bijgewerkt door de bot)
 └── .gitignore
@@ -94,7 +98,7 @@ f1-predictor/
 **Doel:** een lege maar professionele basis op GitHub.
 
 - [x] Repo maken op GitHub (bv. `f1-predictor`) met Python-`.gitignore` en MIT-licentie, daarna clonen
-- [x] Project initialiseren:
+- [x] Project initialiseren (`jupyter` is in fase 11 weer geschrapt):
 
   ```bash
   uv init --package f1-predictor
@@ -123,7 +127,7 @@ f1-predictor/
 
 - [x] Ruff configureren in `pyproject.toml` (lijnlengte, import-sortering); gebruik `uv run ruff check .` en `uv run ruff format .`
 - [x] `.pre-commit-config.yaml` met ruff, daarna `uv run pre-commit install`
-- [x] Eerste test in `tests/test_smoke.py`; `uv run pytest` slaagt
+- [x] Eerste test in `tests/test_smoke.py`; `uv run pytest` slaagt (die smoketest is in fase 11 verwijderd)
 - [x] CI-workflow `.github/workflows/ci.yml`: `uv sync`, `ruff check` en `pytest` bij elke push en pull request
 - [x] **Documentatie bijgewerkt:** test-, lint-, format- en pre-commit-instructies staan in [`docs/development.md`](docs/development.md); CI-gedrag is beschreven.
 
@@ -136,12 +140,12 @@ f1-predictor/
 **Doel:** een lokale, gecachete dataset met meerdere seizoenen (Jolpica-F1).
 
 - [x] Branch `feat/fetch-data`
-- [x] API verkennen in `notebooks/00_api_exploration.ipynb` (structuur, strings vs. getallen, paginering)
+- [x] API verkennen in `notebooks/00_api_exploration.ipynb` (structuur, strings vs. getallen, paginering); de notebooks zijn in fase 11 verwijderd, de bevindingen staan in `docs/data_schema.md` en `docs/data_pipeline.md`
 - [x] Dataschema vastleggen in `docs/data_schema.md`
 - [x] `JolpicaClient` met paginering, pauze, retry bij 429/5xx en `requests-cache`
 - [x] Parse-functies voor results, qualifying en sprint (`parse.py`)
 - [x] `build_season_table` + opslaan als parquet in `data/raw/` (atomisch schrijven)
-- [x] CLI: `f1 fetch --start 2014 --end 2026` (bestaande seizoenen overslaan, lopend seizoen verversen)
+- [x] CLI: `f1 fetch --start 2014 --end 2026` (bestaande seizoenen overslaan, lopend seizoen verversen); sinds fase 8 komen de standaardwaarden uit `data.start_season` en `data.end_season` in de config
 - [x] Foutafhandeling per seizoen, exitcode 1 bij mislukkingen
 - [x] Tests op synthetische data, geen live API (pytest + CI groen)
 - [x] Gemerged naar `main`
@@ -163,8 +167,8 @@ f1-predictor/
 - [x] Uitvalpercentages ook per circuit en seizoen vergelijken
 - [x] Circuit-effecten: zijn sommige coureurs structureel beter op bepaalde banen?
 - [x] Teamsterkte per seizoen berekenen en rapporteren (gemiddelde finish per team per jaar)
-- [x] Bevindingen noteren in [`docs/phase4_exploration.md`](docs/phase4_exploration.md)
-- [x] **Documentatie bijgewerkt:** methode, datasetkwaliteit, domeincontrole en bevindingen staan in [`docs/phase4_exploration.md`](docs/phase4_exploration.md); de rapportgenerator bewaart de domeincontrole bij opnieuw genereren.
+- [x] Bevindingen noteren in [`docs/exploration.md`](docs/exploration.md)
+- [x] **Documentatie bijgewerkt:** methode, datasetkwaliteit, domeincontrole en bevindingen staan in [`docs/exploration.md`](docs/exploration.md); de rapportgenerator bewaart de domeincontrole bij opnieuw genereren.
 
 **Klaar wanneer:** je kunt in eigen woorden uitleggen wat de beste voorspeller lijkt en waar de ruis zit.
 
@@ -196,7 +200,7 @@ Alle modellen en baselines moeten exact dezelfde races en dezelfde evaluatierege
 
 - Baseline A: voorspelde rang is de startvolgorde volgens het gekozen voorspelmoment (kwalificatiepositie of definitieve `grid`)
 - Baseline B: kampioenschapsstand vóór de race, berekend uitsluitend met punten uit eerdere races (inclusief sprintpunten waar van toepassing); leg tie-break en puntenbron vast
-- Optioneel Baseline C: gemiddelde finish van de laatste 5 races
+- Optioneel Baseline C: gemiddelde finish van de laatste 5 races (niet gebouwd: die vorm zit als feature in fase 6)
 
 **Walk-forward backtest** (`evaluation/backtest.py`):
 
@@ -211,14 +215,14 @@ results = run_backtest(
 )
 ```
 
-De racevolgorde wordt uit `season` en `round` bepaald. De eerste twintig races zijn trainingshistorie; elke daaropvolgende race wordt apart getest met uitsluitend eerdere races als training. Metrics, tie-breaks en outputformaat staan in [`docs/phase5_baselines.md`](docs/phase5_baselines.md).
+De racevolgorde wordt uit `season` en `round` bepaald. De eerste twintig races zijn trainingshistorie; elke daaropvolgende race wordt apart getest met uitsluitend eerdere races als training. Metrics, tie-breaks en outputformaat staan in [`docs/evaluation.md`](docs/evaluation.md).
 
 - [x] Voorspelmoment, gebruikte startvolgorde en uitsluitingen (weer, betrouwbaarheid, late gridstraffen) vastgelegd
 - [x] Metrics geïmplementeerd en met de hand gecontroleerd op een klein voorbeeld
 - [x] Baselines A en B geïmplementeerd; kampioenschapspunten zijn strikt van vóór de race
 - [x] Walk-forward backtest geïmplementeerd: trainen op alle eerdere races, testen op de volgende race; geen willekeurige splitsing
 - [x] Resultaten per model, seizoen en race opgeslagen; baseline-uitvoer in `output/backtest_baselines.csv`
-- [x] **Documentatie bijgewerkt:** metricdefinities, baseline-regels, tie-breaks, backtestprotocol, output en actuele resultaten staan in [`docs/phase5_baselines.md`](docs/phase5_baselines.md).
+- [x] **Documentatie bijgewerkt:** metricdefinities, baseline-regels, tie-breaks, backtestprotocol, output en de resultaten van de baselines staan in [`docs/evaluation.md`](docs/evaluation.md).
 
 **Klaar wanneer:** je reproduceerbare scores per baseline hebt over dezelfde races, inclusief gekozen voorspelmoment en evaluatieregels. Dit zijn de getallen waarmee je latere model wordt vergeleken; de startgrid en kampioenschapsstand zijn betekenisvolle referenties, geen garantie die het model moet verslaan.
 
@@ -245,7 +249,7 @@ df["driver_form_5"] = df.groupby("driver")["finish_position"].transform(
 - [x] Kampioenschapspositie vóór de race
 - [x] Circuit-historiek van de coureur (met shrinkage naar het gemiddelde bij weinig data)
 - [x] Teamgenoot-vergelijking
-- [ ] Later: weer, bandenstrategie, rondetijden uit trainingen (FP2-longruns); zie de backlog
+- Weer, bandenstrategie en rondetijden uit trainingen (FP2-longruns) vallen buiten deze fase; ze staan in de backlog
 
 **Praktisch**
 
@@ -336,41 +340,46 @@ backtest:
 
 ---
 
-## Fase 11: Opruimen en herorganiseren (±1 weekend)
+## Fase 11: Opruimen en herorganiseren (±1 weekend, in twee delen)
 
 **Doel:** een opgeruimde repo met een logische indeling, vóór er nieuwe functionaliteit bijkomt.
 Na deze fase werkt alles nog zoals voorheen; alleen de structuur en documentatie veranderen.
 
-**Timing:** de bot commit tijdens raceweekenden naar `output/`. Herindelen van `output/` gebeurt
-pas na de laatste race van 2026 (6 december), en altijd na een `git pull`.
+**Timing:** de bot commit tijdens raceweekenden naar `output/`, dus de fase gaat in twee pull
+requests. Deel 1 (repo-hygiëne, codestructuur en documentatie, zonder `output/` aan te raken)
+kan meteen. Deel 2 (de map `output/` herindelen, de workflows handmatig draaien en de release)
+begint pas na de laatste race van 2026 (6 december) en de laatste geplande `post-race.yml`-run
+(dinsdag 8 december), dus vanaf woensdag 9 december, en altijd na een `git pull`.
 
 **Repo-hygiëne**
 
-- [ ] Branches die al in `main` gemerged zijn verwijderen (lokaal en op `origin`); op GitHub "Automatically delete head branches" aanzetten
-- [ ] `notebooks/` verwijderen (de bevindingen staan in [`docs/data_schema.md`](docs/data_schema.md)) en de dev-dependency `jupyter` schrappen
-- [ ] `.gitignore` inkorten tot de regels die voor dit project gelden (nu ~200 regels GitHub-template)
-- [ ] `tests/test_smoke.py` verwijderen (elke andere test importeert het pakket al)
+- [ ] Branches die al in `main` gemerged zijn verwijderen (lokaal en op `origin`) zodra deel 1 gemerged is; op GitHub "Automatically delete head branches" aanzetten (instelling van de repo-eigenaar)
+- [x] `notebooks/` verwijderen (de bevindingen staan in [`docs/data_schema.md`](docs/data_schema.md) en [`docs/data_pipeline.md`](docs/data_pipeline.md): API-structuur, getallen als tekst en paginering per rij) en de dev-dependency `jupyter` schrappen (`uv.lock` verliest 84 pakketten; geen enkel overgebleven pakket verandert van versie)
+- [x] `.gitignore` inkorten tot de regels die voor dit project gelden (was ~200 regels GitHub-template, nu 29 regels met Nederlandse groepscomments; `/site` is weggehaald, want het zou de websitemap van fase 13 negeren; geen gevolgd bestand wordt genegeerd en dezelfde lokale bestanden blijven genegeerd)
+- [x] `tests/test_smoke.py` verwijderen (elke andere test importeert het pakket al; het testoverzicht in [`docs/testing.md`](docs/testing.md) is bijgewerkt)
 
 **Codestructuur**
 
-- [ ] `load_all_results` van `evaluation/explore.py` naar `data/` verplaatsen: `features/` en `models/` mogen niet afhangen van het verkenningsrapport
-- [ ] Kalenderlogica (`next_race`, `race_to_predict`) uit `models/predict.py` in een eigen module zetten, met de bijbehorende tests apart
-- [ ] Eenmalig controleren op ongebruikte code en dependencies (bv. `uvx vulture`, `uvx deptry`); geen nieuwe dependency toevoegen
+- [x] `load_all_results` van `evaluation/explore.py` naar `data/` verplaatsen: `features/` en `models/` mogen niet afhangen van het verkenningsrapport (nu `data/load.py`, ook als vervanger van het privé-duplicaat `_load_raw_results` in `backtest.py` dat drie andere modules importeerden; op de lokale data geven beide hetzelfde frame, dus de uitvoer verandert niet)
+- [x] Kalenderlogica (`next_race`, `race_to_predict`) uit `models/predict.py` in een eigen module zetten, met de bijbehorende tests apart (`data/calendar.py` en `tests/test_calendar.py`; `cli.race_to_predict` blijft bestaan, dus de tests die dat vervangen werken ongewijzigd)
+- [x] Eenmalig controleren op ongebruikte code en dependencies (bv. `uvx vulture`, `uvx deptry`); geen nieuwe dependency toevoegen (alleen valse meldingen, dus niets verwijderd: vulture op `src` en `tests` meldde de Typer-commando's `tune` en `evaluate`, de velden van `QualitySummary` en de parameter `timeout` van een testsessie; deptry meldde alleen `pyarrow`, de parquet-engine van pandas)
 
 **Map `output/`**
 
-- [ ] CSV's groeperen: `output/exploration/` (verkenning, nu `phase4_*.csv`) en `output/backtests/` (backtests, tuning, modelvergelijking, feature importance)
+- [ ] CSV's groeperen: `output/exploration/` (verkenning, nu `phase4_*.csv`, straks zonder `phase4_`-voorvoegsel) en `output/backtests/` (backtests, tuning, modelvergelijking, feature importance; die houden hun naam)
 - [ ] De JSON voor de website blijft bovenaan: `predictions/`, `model_comparison.json`, `prediction_history.json`
 - [ ] `paths.py`, workflows, tests (`test_workflows.py`, de repo-snapshotcontrole in `test_pipeline.py`) en docs aanpassen; oude bestanden verwijderen
+- [ ] Het verkenningsrapport opnieuw genereren met het volledige seizoen 2026 (`uv run python -m f1_predictor.evaluation.explore`); de cijfers in `docs/exploration.md` komen nu van een eerdere stand
 - [ ] Na de verplaatsing beide automatiseringsworkflows één keer handmatig draaien (`workflow_dispatch`) en controleren dat ze niets onverwachts committen
 
 **Documentatie**
 
-- [ ] Docs per onderwerp in plaats van per fase: bv. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `baselines.md`; README-links zonder fasenummers
-- [ ] Eén plek voor de actuele resultaten (model vs. baselines); andere docs linken ernaar in plaats van getallen te herhalen
-- [ ] Dubbele uitleg wegwerken (bv. projectindeling in `CLAUDE.md` en `docs/development.md`)
-- [ ] `.github/agent-instructions.md` en `CLAUDE.md` op elkaar afstemmen (o.a. de Copilot-co-auteursregel)
-- [ ] Release/tag `v0.1.0`: mijlpaal "de pipeline werkt van data tot automatische voorspelling"
+- [x] Docs per onderwerp in plaats van per fase: bv. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `evaluation.md`; README-links zonder fasenummers (ook de titels, de lopende tekst, de verwijzingen in code en de helptekst van `f1 backtest`; de `phase4_*.csv`-namen volgen bij het herindelen van `output/`)
+- [x] Eén plek voor de actuele resultaten (model vs. baselines); andere docs linken ernaar in plaats van getallen te herhalen ([`docs/model.md`](docs/model.md#vergelijking-met-de-baselines) met de datum, de aantallen races en `output/model_comparison.json` als bron)
+- [ ] De getallen in [`docs/model.md`](docs/model.md#vergelijking-met-de-baselines) verversen uit `output/model_comparison.json` (nu nog de run van 24 november) en de conclusies eerlijk herlezen: o.a. de samenvatting, "Winnaar versus polesitter", "Nieuwe races als onafhankelijke test" en de zin over de holdout in de README. Op de holdout van 30 november haalt het model minder winnaars (52,6%) dan de polesitter (58,8%)
+- [x] Dubbele uitleg wegwerken (bv. projectindeling in `CLAUDE.md` en `docs/development.md`) (de indeling staat alleen nog in [`docs/development.md`](docs/development.md), `CLAUDE.md` importeert die en houdt alleen de agentregels; ook de README-commandolijst, de CI-alinea in `development.md` en de uitvoertabel in `model.md` zijn links geworden)
+- [x] `.github/agent-instructions.md` en `CLAUDE.md` op elkaar afstemmen (o.a. de Copilot-co-auteursregel) (de co-auteursregel per tool, de taalregel, de branchvoorvoegsels met pull requests en de uitzondering voor de bot staan nu in `agent-instructions.md`; `CLAUDE.md` verwijst ernaar)
+- [ ] Release/tag `v0.1.0` na de herindeling van `output/` en de handmatige workflowruns: mijlpaal "de pipeline werkt van data tot automatische voorspelling"
 - [ ] **Documentatie bijgewerkt:** nieuwe paden, bestandsnamen en indeling staan in README, `CLAUDE.md` en de docs; geen dode links.
 
 **Klaar wanneer:** tests, coverage en Ruff slagen, beide workflows draaien met de nieuwe paden, en
@@ -401,13 +410,13 @@ validatieseizoenen (≤ 2021), de holdout (≥ 2022) alleen om te rapporteren.
 **Positiescore per race** (november 2026, vóór de rest van deze fase: `post-race.yml` levert hem na elke race)
 
 - [x] Positiescore gedefinieerd en geïmplementeerd in `score_race`: `100 × (1 − MAE / MAE_willekeurig)` met `MAE_willekeurig = (k² − 1) / (3k)`, alleen op geklasseerde coureurs (numerieke `position_text`, geen diskwalificatie), binnen die groep hernummerd tot 1..k; leeg bij k < 2; met de hand gecontroleerd (100 bij perfect, gemiddeld 0 over alle volgordes, randgevallen k = 1 en k = 2)
-- [x] In de walk-forward backtest: kolom `position_score` in de backtest-CSV's, `model_comparison.csv` en `model_comparison.json`, met de holdoutscores in [`docs/model.md`](docs/model.md) (eindmodel 61.5, kwalificatievolgorde 58.3); de bestaande metrics, met uitvallers, blijven ongewijzigd. De gecommitte CSV's en JSON krijgen de kolom bij de eerste run van `post-race.yml` na de merge; `model_tuning.csv` bij de volgende `f1 tune`
+- [x] In de walk-forward backtest: kolom `position_score` in de backtest-CSV's, `model_comparison.csv` en `model_comparison.json`, met de holdoutscores in [`docs/model.md`](docs/model.md#vergelijking-met-de-baselines); de bestaande metrics, met uitvallers, blijven ongewijzigd. De gecommitte CSV's en JSON krijgen de kolom bij de eerste run van `post-race.yml` na de merge; `model_tuning.csv` bij de volgende `f1 tune`
 - [x] In `output/prediction_history.json`: per race de positiescore van de voorspelling en van de kwalificatievolgorde op dezelfde coureurs, `not_classified`, per coureur `status`, rang en verschil binnen de geklasseerde coureurs, en het gemiddelde in `summary` (nieuwe velden, geen nieuwe `schema_version`)
 - [x] `f1 evaluate` toont de score per race en een tabel per coureur (voorspeld, uitslag, verschil) voor de laatst gescoorde race
 - [x] README-blok met de score van de vorige race (voorspelling tegen kwalificatievolgorde) en het gemiddelde over alle gescoorde races, met het aantal races tussen haakjes; alleen herschreven als het blok verandert
 - [x] `post-race.yml` werkt na `f1 evaluate` de README bij en commit `README.md` mee; `test_workflows.py` controleert dat voor beide automatiseringsworkflows
 - [x] Tests met de hand gecontroleerd (uitgevallen voorspelde winnaar, diskwalificatie met een getal, geklasseerde late uitvaller, vooral uitvallers), het README-blok en het raceweekend in `test_pipeline.py`; coverage 97,3%
-- [x] **Documentatie bijgewerkt:** definitie en motivatie in [`docs/phase5_baselines.md`](docs/phase5_baselines.md#positiescore); JSON-velden, `f1 evaluate` en de README-blokken in [`docs/usage.md`](docs/usage.md); workflows in [`docs/automation.md`](docs/automation.md); tests in [`docs/testing.md`](docs/testing.md); scorekolom in [`docs/model.md`](docs/model.md); README en `CLAUDE.md`
+- [x] **Documentatie bijgewerkt:** definitie en motivatie in [`docs/evaluation.md`](docs/evaluation.md#positiescore); JSON-velden, `f1 evaluate` en de README-blokken in [`docs/usage.md`](docs/usage.md); workflows in [`docs/automation.md`](docs/automation.md); tests in [`docs/testing.md`](docs/testing.md); scorekolom in [`docs/model.md`](docs/model.md); README en `CLAUDE.md`
 
 **Historiek van voorspellingen**
 
@@ -446,7 +455,7 @@ Mogelijke plaatsen, zonder dat de pagina zelf verandert:
 
 **Publiceren**
 
-- [ ] Kiezen hoe de JSON bij de pagina komt (bv. een workflow die `site/` en de JSON samen naar Pages deployt, of ophalen via een raw-URL) en die keuze vastleggen
+- [ ] Kiezen hoe de JSON bij de pagina komt (bv. een workflow die `site/` en de JSON samen naar Pages deployt, of ophalen via een raw-URL) en die keuze vastleggen. Let op: een commit van de bot met het standaard `GITHUB_TOKEN` start geen andere workflows via `on: push`; laat een deploy dus draaien als stap in `predict.yml` en `post-race.yml`, via `workflow_run`, of met een tijdschema
 - [ ] Publiceren via GitHub Pages van deze repo als eerste, werkende versie
 - [ ] Lokaal testen beschrijven (bv. `uv run python -m http.server` vanuit de juiste map)
 - [ ] **Documentatie bijgewerkt:** welke JSON de site inleest, lokaal testen, publiceren via Pages, overzetten naar een andere host, en de betekenis en actualiteit van wat getoond wordt (bv. in `docs/website.md`).
@@ -458,8 +467,8 @@ aanpassingen, en wordt na elke race automatisch actueel.
 
 ## Fase 14: Afwerking en release (±1 weekend)
 
-- [ ] README: wat het doet, link en screenshot van de site, actuele backtestresultaten, installatie en gebruik, projectstructuur, methodologie, beperkingen
-- [ ] Badges (CI-status, Python-versie, licentie)
+- [ ] README: wat het doet, link en screenshot van de site, de backtestresultaten (een korte samenvatting met een link naar `docs/model.md`, dat de enige plek met de cijfers blijft), installatie en gebruik, projectstructuur (link naar `docs/development.md`), methodologie, beperkingen
+- [ ] Badges: de CI-status staat er al; Python-versie en licentie nog toevoegen
 - [ ] Beschrijving, website-link en topics op GitHub (`formula1`, `machine-learning`, `xgboost`)
 - [ ] Sectie "ideeën voor uitbreiding" (verwijst naar de backlog) of `CONTRIBUTING.md`
 - [ ] Eerlijk vermelden wat het model niet weet (weer, uitvallers, strategie, gridstraffen na kwalificatie)
@@ -473,6 +482,9 @@ aanpassingen, en wordt na elke race automatisch actueel.
 Ideeën voor later. Wat hiervan wordt opgepakt, krijgt dan een eigen fase met dezelfde regels.
 
 - [ ] Kwalificatie voorspellen met trainingsdata (FP1-FP3)
+- [ ] Kwalificatietijden (Q1-Q3) bewaren: de API levert ze al, maar `parse.py` slaat alleen de positie op; daarmee kan het gat tot de polesitter een feature worden
+- [ ] Recente races zwaarder wegen (sample weights met een halfwaardetijd), vanwege reglementswissels
+- [ ] Een aparte winnaarsvoorspelling (bv. een classifier op "wint deze race"), als de kansen uit fase 12 de winnaar niet genoeg verbeteren; het model haalt nu minder winnaars dan de polesitter
 - [ ] Weerdata (bv. Open-Meteo, gratis) en regenkans als feature
 - [ ] Bandenstrategie en rondetijden uit trainingen (FP2-longruns), bv. via FastF1
 - [ ] Modelvergelijking: LightGBM, CatBoost
@@ -485,5 +497,5 @@ Ideeën voor later. Wat hiervan wordt opgepakt, krijgt dan een eigen fase met de
 
 - **Data leakage:** gebruik nooit informatie die je vóór de race niet had; splits altijd op tijd, nooit willekeurig.
 - **Weinig data:** ~24 races per seizoen, dus houd het model eenvoudig en let op overfitting.
-- **Regelwijzigingen:** reglementswissels (bv. 2022, 2026) maken oude seizoenen minder relevant; overweeg recente seizoenen zwaarder te wegen.
+- **Regelwijzigingen:** reglementswissels (bv. 2022, 2026) maken oude seizoenen minder relevant; overweeg recente seizoenen zwaarder te wegen (zie de backlog).
 - **Ruis:** safety cars, regen, uitvallers en gridstraffen zijn onvoorspelbaar. Een model dat de startgrid maar licht verslaat is al een goed resultaat.
