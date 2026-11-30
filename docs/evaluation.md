@@ -1,151 +1,131 @@
-# Baselines en walk-forward-backtest
+# Baselines and walk-forward backtest
 
-## Voorspelmoment en input
+## Prediction moment and input
 
-De voorspelling is bedoeld voor na de kwalificatie en vóór de race. De eerste
-baseline gebruikt `quali_position`, omdat de huidige parquet-data geen
-kwalificatietijden bevat. `grid` is de feitelijke startpositie en kan
-gridstraffen bevatten; die baseline hoort bij een ander voorspelmoment en
-wordt niet met de kwalificatiebaseline vermengd.
+The prediction is meant for after qualifying and before the race. The first baseline uses
+`quali_position`, because the current parquet data does not contain qualifying times. `grid` is
+the actual starting position and can include grid penalties; that baseline belongs to a different
+prediction moment and is not mixed with the qualifying baseline.
 
-De uitslag van de test race wordt alleen gebruikt als evaluatielabel
-(`finish_position`). De kampioenschapsbaseline gebruikt uitsluitend
-`points` en `sprint_points` uit eerdere races van hetzelfde seizoen. De stand
-wordt aan het begin van elk seizoen opnieuw opgebouwd. Punten worden niet
-teruggewogen met de officiële countbackregels.
+The result of the test race is used only as an evaluation label (`finish_position`). The
+championship baseline uses exclusively `points` and `sprint_points` from earlier races of the same
+season. The standings are rebuilt from scratch at the start of each season. Points are not
+recounted with the official countback rules.
 
-## Baselines en tie-breaks
+## Baselines and tie-breaks
 
-- `QualifyingPositionBaseline`: lagere kwalificatiepositie voorspelt een
-  hogere eindrang. Ontbrekende posities komen achteraan. Gelijke posities
-  worden op `driver_id` alfabetisch gesorteerd.
-- `ChampionshipPointsBaseline`: meer eerdere race- plus sprintpunten voorspelt
-  een hogere eindrang. Een coureur zonder punten in dat seizoen krijgt nul;
-  gelijke punten worden op `driver_id` alfabetisch gesorteerd.
+- `QualifyingPositionBaseline`: a lower qualifying position predicts a higher final rank. Missing
+  positions go to the back. Equal positions are sorted alphabetically by `driver_id`.
+- `ChampionshipPointsBaseline`: more earlier race plus sprint points predicts a higher final rank.
+  A driver without points in that season gets zero; equal points are sorted alphabetically by
+  `driver_id`.
 
-Beide predictors bieden `fit(train).predict(race)` en geven per inputrij een
-unieke voorspelde rang van 1 tot en met het aantal deelnemers terug.
+Both predictors provide `fit(train).predict(race)` and return, per input row, a unique predicted
+rank from 1 up to and including the number of participants.
 
 ## Metrics
 
-`score_race` rapporteert per race:
+`score_race` reports per race:
 
-- `mae_positions`: gemiddelde absolute afwijking van voorspelde rang versus
-  officiële `finish_position`; lager is beter.
-- `spearman`: Spearman-correlatie tussen voorspelde rang en finishpositie;
-  hoger is beter. Gelijke officiële posities krijgen de standaard gemiddelde
-  rang. Bij één deelnemer is de correlatie niet gedefinieerd en wordt deze
-  leeg (`None`) gerapporteerd.
-- `winner_hit`: 1 als de voorspelde en officiële winnaar overeenkomen,
-  anders 0. Bij gelijke winnaarspositie bepaalt `driver_id` de volgorde.
-- `podium_overlap`: aantal gedeelde coureurs in voorspeld en officieel
-  podium (0–3).
-- `top10_overlap`: aantal gedeelde coureurs in voorspelde en officiële top 10;
-  bij minder dan tien deelnemers is de overlap maximaal het deelnemersaantal.
-- `position_score`: de positiescore van 0 tot 100 (hoger is beter), alleen over
-  de geklasseerde coureurs; zie [Positiescore](#positiescore).
+- `mae_positions`: average absolute deviation of the predicted rank from the official
+  `finish_position`; lower is better.
+- `spearman`: Spearman correlation between predicted rank and finishing position; higher is
+  better. Equal official positions get the standard average rank. With one participant the
+  correlation is undefined and is reported as empty (`None`).
+- `winner_hit`: 1 if the predicted and official winner match, otherwise 0. With equal winner
+  positions, `driver_id` determines the order.
+- `podium_overlap`: number of shared drivers in the predicted and official podium (0–3).
+- `top10_overlap`: number of shared drivers in the predicted and official top 10; with fewer than
+  ten participants the overlap is at most the number of participants.
+- `position_score`: the position score from 0 to 100 (higher is better), over the classified
+  drivers only; see [Position score](#position-score).
 
-Behalve voor `position_score` wordt de officiële finishpositie ook voor
-uitvallers gebruikt. De evaluatie vereist een unieke, eindige voorspelde
-rangschikking, een geldige finishpositie voor iedere coureur en de kolommen
-`position_text` en `status` (voor de positiescore).
+Except for `position_score`, the official finishing position is also used for retirements. The
+evaluation requires a unique, finite predicted ranking, a valid finishing position for every
+driver, and the columns `position_text` and `status` (for the position score).
 
-## Positiescore
+## Position score
 
-Eén getal per race dat zegt hoe goed de voorspelde volgorde was, ook als een
-coureur niet op de juiste plaats staat: hoe verder ernaast, hoe meer punten
-het kost.
+One number per race that says how good the predicted order was, also when a driver is not in the
+right place: the further off, the more points it costs.
 
 ```text
-position_score  = 100 × (1 − MAE / MAE_willekeurig)
-MAE_willekeurig = (k² − 1) / (3k)
+position_score  = 100 × (1 − MAE / MAE_random)
+MAE_random      = (k² − 1) / (3k)
 ```
 
-- **MAE** is de gemiddelde afstand tussen de voorspelde en de echte plaats,
-  over de k geklasseerde coureurs. Een exacte plaats telt 0, twee plaatsen
-  ernaast telt 2.
-- **MAE_willekeurig** is de verwachte MAE van een volledig willekeurige
-  volgorde van k coureurs, bijvoorbeeld 7.3 bij 22 en 6.0 bij 18 coureurs.
-  Doordat de score hierdoor deelt, blijft hij vergelijkbaar tussen races met
-  meer of minder uitvallers.
-- **Schaal:** 100 is een perfecte voorspelling, 0 is even goed als gokken,
-  negatief is slechter dan gokken. De omgekeerde volgorde geeft ongeveer −50
-  (−100 bij twee coureurs). Bij minder dan twee geklasseerde coureurs is er
-  niets te ordenen en blijft de score leeg (`None`); dat kwam in de data nog
-  niet voor (minstens 11 geklasseerde coureurs per race).
-- **Voorbeeld:** een MAE van 3.0 bij 18 geklasseerde coureurs geeft
-  `100 × (1 − 3.0 / 5.98) ≈ 50`.
+- **MAE** is the average distance between the predicted and the actual place, over the k
+  classified drivers. An exact place scores 0, two places off scores 2.
+- **MAE_random** is the expected MAE of a completely random order of k drivers, for example 7.3 for
+  22 and 6.0 for 18 drivers. Because the score divides by this, it stays comparable between races
+  with more or fewer retirements.
+- **Scale:** 100 is a perfect prediction, 0 is as good as guessing, negative is worse than
+  guessing. The reversed order gives about −50 (−100 with two drivers). With fewer than two
+  classified drivers there is nothing to order and the score stays empty (`None`); this did not
+  occur in the data (at least 11 classified drivers per race).
+- **Example:** an MAE of 3.0 with 18 classified drivers gives `100 × (1 − 3.0 / 5.98) ≈ 50`.
 
-| k (geklasseerd) | 10 | 15 | 18 | 20 | 22 |
+| k (classified) | 10 | 15 | 18 | 20 | 22 |
 |---|---:|---:|---:|---:|---:|
-| MAE_willekeurig | 3.30 | 4.98 | 5.98 | 6.65 | 7.32 |
+| MAE_random | 3.30 | 4.98 | 5.98 | 6.65 | 7.32 |
 
-### Wie telt: alleen geklasseerde coureurs
+### Who counts: only classified drivers
 
-Een coureur is geklasseerd als `position_text` een getal is en zijn `status`
-geen diskwalificatie is (`Disqualified` of `Excluded`):
+A driver is classified if `position_text` is a number and his `status` is not a disqualification
+(`Disqualified` or `Excluded`):
 
-- Niet geklasseerd zijn uitvallers (`R`), niet-starters (`W`) en
-  diskwalificaties (`D`). Drie diskwalificaties hebben in de bron toch een
-  getal als `position_text` (2023 ronde 18: Hamilton "19" en Leclerc "20";
-  2024 ronde 14: Russell "20"); de status sluit ze uit.
-- Wie laat uitviel maar toch geklasseerd werd (meestal na 90% van de
-  raceafstand), heeft een getal en telt mee op die plaats.
-- Alleen `position_text` en twee diskwalificatiestatussen worden gebruikt; de
-  regel werkt dus voor beide statusvocabulaires (zie
-  [data_schema.md](data_schema.md)).
+- Not classified are retirements (`R`), non-starters (`W`) and disqualifications (`D`). Three
+  disqualifications nevertheless have a number as `position_text` in the source (2023 round 18:
+  Hamilton "19" and Leclerc "20"; 2024 round 14: Russell "20"); the status excludes them.
+- A driver who retired late but was still classified (usually after 90% of the race distance) has
+  a number and counts at that place.
+- Only `position_text` and two disqualification statuses are used; the rule therefore works for
+  both status vocabularies (see [data_schema.md](data_schema.md)).
 
-Binnen de geklasseerde coureurs worden de voorspelde en de officiële volgorde
-allebei hernummerd tot 1..k, met `driver_id` als tie-break (zoals in de andere
-metrics). Valt de voorspelde winnaar uit, dan is de coureur die als tweede
-voorspeld was en wint dus een exacte treffer. De kwalificatiebaseline krijgt
-exact dezelfde coureurs, zodat model en baseline op hetzelfde worden
-vergeleken.
+Within the classified drivers, both the predicted and the official order are renumbered to 1..k,
+with `driver_id` as tie-break (as in the other metrics). If the predicted winner retires, the
+driver who was predicted second and wins is therefore an exact hit. The qualifying baseline gets
+exactly the same drivers, so model and baseline are compared on the same drivers.
 
-**Waarom zonder uitvallers.** Het model voorspelt een volgorde in de
-veronderstelling dat iedereen finisht; motorpech of een crash in de eerste
-ronde kan het niet zien aankomen. Als een coureur die P2 voorspeld had
-uitvalt en als P20 geklasseerd wordt, kost dat bij 22 coureurs ongeveer 11
-punten. Een score per race zou dan vooral pech meten. De volgorde ván de
-uitvallers (op afgelegde ronden) valt bovendien niet te voorspellen. Het
-nadeel: het model krijgt geen punten voor het lager inschatten van een
-onbetrouwbare coureur. `mae_positions` en de andere metrics tellen uitvallers
-wel, op hun officiële positie; daar verandert niets aan.
+**Why without retirements.** The model predicts an order on the assumption that everyone
+finishes; engine failure or a crash on the first lap cannot be foreseen. If a driver predicted P2
+retires and is classified P20, that costs about 11 points with 22 drivers. A score per race would
+then mainly measure bad luck. Moreover, the order of retirements (by laps completed) cannot be
+predicted. The downside: the model gets no points for ranking an unreliable driver lower.
+`mae_positions` and the other metrics do count retirements, at their official position; nothing
+changes there.
 
-De score staat in elke backtest-CSV, in `model_comparison.csv/.json`, in
-`output/prediction_history.json` (per race en gemiddeld), in de uitvoer van
-`f1 evaluate` en in het scoreblok van de README; zie [usage.md](usage.md).
-Een gemiddelde over races telt alleen races mét een score.
+The score is in every backtest CSV, in `model_comparison.csv/.json`, in
+`output/prediction_history.json` (per race and on average), in the output of `f1 evaluate` and in
+the score block of the README; see [usage.md](usage.md). An average over races counts only races
+with a score.
 
-## Walk-forward en output
+## Walk-forward and output
 
-`run_backtest` sorteert op seizoen en ronde. Met de standaard
-`min_train_races=20` zijn de eerste twintig historische races alleen
-trainingshistorie; vanaf de volgende race wordt iedere race afzonderlijk
-gescoord. Elke predictor krijgt alleen races die strikt eerder zijn
-verreden. Beide baselines gebruiken identieke test-races.
+`run_backtest` sorts by season and round. With the default `min_train_races=20`, the first twenty
+historical races are only training history; from the next race onwards, each race is scored
+separately. Each predictor gets only races that were run strictly earlier. Both baselines use
+identical test races.
 
-Genereer de CSV vanuit de beschikbare parquet-bestanden:
+Generate the CSV from the available parquet files:
 
 ```powershell
 uv run f1 backtest --suite baselines
 ```
 
-De output is `output/backtest_baselines.csv`, met één rij per baseline en
-test-race. De data wordt atomisch weggeschreven. Om de testfolds op een kleine
-synthetische dataset te inspecteren, kan `run_backtest` rechtstreeks worden
-aangeroepen met een DataFrame en predictor factories.
+The output is `output/backtest_baselines.csv`, with one row per baseline and test race. The data
+is written atomically. To inspect the test folds on a small synthetic dataset, `run_backtest` can be
+called directly with a DataFrame and predictor factories.
 
-## Resultaten
+## Results
 
-De scores van beide baselines staan naast die van de modellen, op exact dezelfde races, in
-[model.md](model.md#vergelijking-met-de-baselines). `output/backtest_baselines.csv` heeft de
-scores per race en baseline; `output/model_comparison.json` en `.csv` vatten ze samen en worden
-na elke race bijgewerkt.
+The scores of both baselines are shown next to those of the models, on exactly the same races, in
+[model.md](model.md#comparison-with-the-baselines). `output/backtest_baselines.csv` has the scores
+per race and baseline; `output/model_comparison.json` and `.csv` summarise them and are updated
+after every race.
 
-Dit zijn geaggregeerde historische scores, geen garantie voor toekomstige races of
-onafhankelijk gehouden testdata. Ze vormen de reproduceerbare referentie voor de modellen. De
-implementatiedetails staan in
+These are aggregated historical scores, not a guarantee for future races or independently held-out
+test data. They form the reproducible reference for the models. The implementation details are in
 [`metrics.py`](../src/f1_predictor/evaluation/metrics.py),
-[`baselines.py`](../src/f1_predictor/models/baselines.py) en
+[`baselines.py`](../src/f1_predictor/models/baselines.py) and
 [`backtest.py`](../src/f1_predictor/evaluation/backtest.py).

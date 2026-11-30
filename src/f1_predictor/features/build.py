@@ -1,4 +1,4 @@
-"""Bouw de featuretabel: ruwe kolommen, `race_index` en de ingeschakelde featuregroepen."""
+"""Build the feature table: raw columns, `race_index` and the enabled feature groups."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .groups import (
 
 log = logging.getLogger(__name__)
 
-# Vaste volgorde: bepaalt ook de kolomvolgorde in de featuretabel.
+# Fixed order: also determines the column order in the feature table.
 FEATURE_GROUPS: dict[str, Callable[[pd.DataFrame, FeatureConfig], pd.DataFrame]] = {
     "starting_position": starting_position,
     "driver_form": driver_form,
@@ -56,10 +56,10 @@ def _is_positive_int(value: object) -> bool:
 
 @dataclass(frozen=True)
 class FeatureConfig:
-    """Welke featuregroepen aanstaan en met welke vensters ze worden berekend.
+    """Which feature groups are enabled and with which windows they are computed.
 
-    De CLI leest deze waarden uit de sectie `features` van `config/config.yaml`; de defaults
-    hier zijn dezelfde als in dat bestand.
+    The CLI reads these values from the `features` section of `config/config.yaml`; the
+    defaults here are the same as in that file.
     """
 
     groups: tuple[str, ...] = tuple(FEATURE_GROUPS)
@@ -68,25 +68,25 @@ class FeatureConfig:
     circuit_shrinkage: float = 3.0
 
     def __post_init__(self) -> None:
-        # Lijsten (bv. uit YAML) worden tuples, zodat de config onveranderlijk blijft.
+        # Lists (e.g. from YAML) become tuples, so the config stays immutable.
         object.__setattr__(self, "groups", tuple(self.groups))
         object.__setattr__(self, "form_windows", tuple(self.form_windows))
 
         if not self.groups:
-            raise ValueError("Kies minstens één featuregroep")
+            raise ValueError("Choose at least one feature group")
         unknown = [group for group in self.groups if group not in FEATURE_GROUPS]
         if unknown:
             raise ValueError(
-                f"Onbekende featuregroepen: {unknown}; kies uit {list(FEATURE_GROUPS)}"
+                f"Unknown feature groups: {unknown}; choose from {list(FEATURE_GROUPS)}"
             )
         if len(set(self.groups)) != len(self.groups):
-            raise ValueError("Elke featuregroep mag maar één keer voorkomen")
+            raise ValueError("Every feature group may occur only once")
         if not self.form_windows or not all(map(_is_positive_int, self.form_windows)):
-            raise ValueError("form_windows moet positieve gehele getallen bevatten")
+            raise ValueError("form_windows must contain positive integers")
         if len(set(self.form_windows)) != len(self.form_windows):
-            raise ValueError("form_windows mag geen dubbele vensters bevatten")
+            raise ValueError("form_windows must not contain duplicate windows")
         if not _is_positive_int(self.rate_window):
-            raise ValueError("rate_window moet een positief geheel getal zijn")
+            raise ValueError("rate_window must be a positive integer")
         shrinkage = self.circuit_shrinkage
         if (
             isinstance(shrinkage, bool)
@@ -94,16 +94,16 @@ class FeatureConfig:
             or not math.isfinite(shrinkage)
             or shrinkage < 0
         ):
-            raise ValueError("circuit_shrinkage moet een eindig, niet-negatief getal zijn")
+            raise ValueError("circuit_shrinkage must be a finite, non-negative number")
 
     @property
     def enabled_groups(self) -> list[str]:
-        """Ingeschakelde groepen in de vaste volgorde van `FEATURE_GROUPS`."""
+        """Enabled groups in the fixed order of `FEATURE_GROUPS`."""
         return [group for group in FEATURE_GROUPS if group in self.groups]
 
 
 def group_columns(group: str, config: FeatureConfig) -> list[str]:
-    """Namen van de featurekolommen die één groep met deze config oplevert."""
+    """Names of the feature columns that one group yields with this config."""
     windows = config.form_windows
     rate = config.rate_window
     columns = {
@@ -122,18 +122,18 @@ def group_columns(group: str, config: FeatureConfig) -> list[str]:
         "teammate": ["teammate_quali_gap", f"teammate_beat_rate_{rate}"],
     }
     if group not in columns:
-        raise ValueError(f"Onbekende featuregroep: {group}")
+        raise ValueError(f"Unknown feature group: {group}")
     return columns[group]
 
 
 def feature_columns(config: FeatureConfig | None = None) -> list[str]:
-    """Alle featurekolommen voor de config; modellen lezen alleen deze kolommen."""
+    """All feature columns for the config; models read only these columns."""
     config = config or FeatureConfig()
     return [column for group in config.enabled_groups for column in group_columns(group, config)]
 
 
 def add_race_index(df: pd.DataFrame) -> pd.DataFrame:
-    """Voeg `race_index` toe: chronologisch racenummer 0..n-1 op (`season`, `round`)."""
+    """Add `race_index`: chronological race number 0..n-1 on (`season`, `round`)."""
     race_index = df.groupby(["season", "round"], sort=True).ngroup().astype("int64")
     return df.assign(race_index=race_index)
 
@@ -141,26 +141,26 @@ def add_race_index(df: pd.DataFrame) -> pd.DataFrame:
 def _validate_input(df: pd.DataFrame, config: FeatureConfig) -> None:
     missing = REQUIRED_COLUMNS.difference(df.columns)
     if missing:
-        raise ValueError(f"Data mist vereiste kolommen: {sorted(missing)}")
+        raise ValueError(f"Data lacks required columns: {sorted(missing)}")
     if df.empty:
-        raise ValueError("Kan geen features bouwen op lege data")
+        raise ValueError("Cannot build features on empty data")
     if not df.index.is_unique:
-        raise ValueError("De index van de data moet uniek zijn")
+        raise ValueError("The index of the data must be unique")
     if df[["season", "round", "driver_id"]].isna().any().any():
-        raise ValueError("season, round en driver_id moeten volledig zijn")
+        raise ValueError("season, round and driver_id must be complete")
     if df.duplicated(["season", "round", "driver_id"]).any():
-        raise ValueError("(season, round, driver_id) moet uniek zijn")
+        raise ValueError("(season, round, driver_id) must be unique")
     clashes = {"race_index", *feature_columns(config)}.intersection(df.columns)
     if clashes:
-        raise ValueError(f"Data bevat al featurekolommen: {sorted(clashes)}")
+        raise ValueError(f"Data already contains feature columns: {sorted(clashes)}")
 
 
 def build_features(df: pd.DataFrame, config: FeatureConfig | None = None) -> pd.DataFrame:
-    """Geef een nieuwe tabel terug: ruwe kolommen + `race_index` + featurekolommen.
+    """Return a new table: raw columns + `race_index` + feature columns.
 
-    Index en rijvolgorde blijven gelijk aan de invoer; de ruwe kolommen worden niet
-    aangepast. Labels zoals `finish_position` blijven staan voor training, maar mogen
-    nooit als feature worden gebruikt; gebruik daarvoor `feature_columns(config)`.
+    Index and row order stay equal to the input; the raw columns are not
+    modified. Labels such as `finish_position` stay for training, but must
+    never be used as a feature; use `feature_columns(config)` for that.
     """
     config = config or FeatureConfig()
     _validate_input(df, config)
@@ -174,7 +174,7 @@ def write_feature_table(
     output_path: Path = PROCESSED_DIR / "features.parquet",
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:
-    """Bouw de featuretabel uit alle seizoensparquets en schrijf die atomisch weg."""
+    """Build the feature table from all season parquets and write it atomically."""
     config = config or FeatureConfig()
     table = build_features(load_all_results(raw_dir), config)
 
@@ -183,7 +183,7 @@ def write_feature_table(
     table.to_parquet(temporary_path, index=False)
     temporary_path.replace(output_path)
     log.info(
-        "Featuretabel: %d rijen, %d races, %d features -> %s",
+        "Feature table: %d rows, %d races, %d features -> %s",
         len(table),
         table["race_index"].nunique(),
         len(feature_columns(config)),

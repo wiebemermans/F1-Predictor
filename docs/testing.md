@@ -1,205 +1,201 @@
 # Tests
 
-De testsuite bewaakt drie dingen: dat elke stap van de pipeline doet wat de documentatie
-belooft, dat er geen informatie van na het voorspelmoment in een voorspelling lekt, en dat
-uitvoer voor een website het vastgelegde JSON-formaat volgt. Alle tests draaien offline op
-kleine synthetische data: geen netwerk, geen echte Jolpica-data en geen schrijfacties buiten een
-tijdelijke map. De volledige suite duurt minder dan een minuut.
+The test suite guards three things: that each step of the pipeline does what the documentation
+promises, that no information from after the prediction moment leaks into a prediction, and that
+output for a website follows the fixed JSON format. All tests run offline on small synthetic data:
+no network, no real Jolpica data, and no writes outside a temporary folder. The full suite takes
+less than a minute.
 
-## Tests uitvoeren
+## Running the tests
 
-Vanuit de repository-root:
+From the repository root:
 
 ```powershell
-uv run pytest                              # alle tests
-uv run pytest tests/test_pipeline.py       # alleen de integratietest
-uv run pytest -k leakage                   # tests met "leakage" in de naam
-uv run pytest --cov                        # alle tests plus coverage, faalt onder 90%
-uv run pytest --cov --cov-report=html      # idem, met een HTML-rapport in htmlcov/
+uv run pytest                              # all tests
+uv run pytest tests/test_pipeline.py       # only the integration test
+uv run pytest -k leakage                   # tests with "leakage" in the name
+uv run pytest --cov                        # all tests plus coverage, fails below 90%
+uv run pytest --cov --cov-report=html      # same, with an HTML report in htmlcov/
 ```
 
-`uv run pytest` zonder `--cov` meet geen coverage en blijft zo sneller tijdens het werken.
+`uv run pytest` without `--cov` does not measure coverage and stays faster while you work.
 
 ## Coverage
 
-Coverage wordt gemeten met `pytest-cov`. De instellingen staan in `pyproject.toml` onder
-`[tool.coverage.run]` en `[tool.coverage.report]`:
+Coverage is measured with `pytest-cov`. The settings are in `pyproject.toml` under
+`[tool.coverage.run]` and `[tool.coverage.report]`:
 
-- gemeten wordt het package `f1_predictor`, inclusief branches (beide kanten van elke `if`);
-- het rapport toont per bestand de regels die geen test raakt, en slaat volledig gedekte
-  bestanden over;
-- onder **90%** faalt de run (`fail_under`), lokaal met `--cov` en in CI.
+- the package `f1_predictor` is measured, including branches (both sides of every `if`);
+- the report shows, per file, the lines that no test touches, and skips files that are fully
+  covered;
+- below **90%** the run fails (`fail_under`), locally with `--cov` and in CI.
 
-De dekking was 96,8% bij de eerste versie van de suite, 97,0% na de automatisering en 97,3% na de
-positiescore. Wat overblijft zijn vooral verdedigende invoercontroles en het hoofdscript van het
-verkenningsrapport (`explore.py`). Een test die zo'n regel alleen uitvoert zonder gedrag te
-controleren voegt weinig toe, dus 100% is geen doel. De ondergrens van 90% laat ruimte voor zulke
-regels, maar vangt nieuwe code zonder tests.
+Coverage was 96.8% in the first version of the suite, 97.0% after the automation and 97.3% after
+the position score. What remains are mostly defensive input checks and the main script of the
+exploration report (`explore.py`). A test that only executes such a line without checking
+behaviour adds little, so 100% is not the goal. The 90% floor leaves room for such lines, but
+still catches new code without tests.
 
-## Overzicht van de testbestanden
+## Overview of the test files
 
-| Bestand | Wat het afdekt |
+| File | What it covers |
 |---|---|
-| `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen), de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache) en het laden van de seizoensbestanden (`load_all_results`: volgorde, een lege map). |
-| `test_calendar.py` | De volgende race volgens de kalender (`next_race` en `race_to_predict` met een vaste klok: vóór, tijdens en na de kwalificatie, op de starttijd, na de laatste race). |
-| `test_explore.py` | Het verkenningsrapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
-| `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer). De positiescore: 100 bij perfect, gemiddeld 0 over alle volgordes van vier coureurs, randgevallen k = 0, 1 en 2, een uitgevallen voorspelde winnaar telt niet, geklasseerde late uitvallers wel, diskwalificaties (ook met een getal als `position_text`) niet, ontbrekende `position_text`, elke metric aanwezig. Verder baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
-| `test_features.py` | Elke featuregroep, `FeatureConfig`, de leakage-tests, de featuretabel, `f1 features` en de featurebacktest. |
-| `test_models.py` | Het contract van elke `RacePredictor` (zie [Leakage bewaken](#leakage-bewaken)), de XGBoost-modellen (signaal volgen, determinisme, groepen per race, ontbrekende waarden, parameters) en featurebelang. |
-| `test_model_selection.py` | `summarize_backtest` met gepaarde ΔMAE en een positiescore die lege races overslaat, `ModelSpec`, de tuninggrid en selectieregels, de controle dat `config/config.yaml` uit de vastgelegde tuningrun volgt, tuning alleen op validatieseizoenen, de modelbacktest, het eindmodel, `model_comparison.json` (alleen herschreven bij een inhoudelijke wijziging) en `f1 backtest`, `f1 tune` en `f1 train`. |
-| `test_predict.py` | Deelnemerslijst uit de kwalificatie, `predict_race` (retrospectief gelijk aan de backtestfold, negeert de eigen uitslag, live kwalificatie met nieuwe coureurs, te weinig historie), het JSON-contract, `latest.json`, de schrijfregels (alleen bij een inhoudelijke wijziging, een voorspelling vooraf blijft staan), het `run`-blok en `f1 predict` met `--season`/`--round` of `--next`. |
-| `test_history.py` | `f1 evaluate`: met de hand gecontroleerde scores van een voorspelling vooraf tegen de uitslag (ook als beide coureurslijsten verschillen), de positiescore alleen op geklasseerde coureurs (uitvaller, diskwalificatie met een getal, vooral uitvallers) met rang en verschil per coureur, alleen voorspellingen vooraf met een uitslag, de modelnaam per race, een gemiddelde zonder races zonder score, een lege historiek, niet herschrijven zonder wijziging, de tabel per race en de tabel per coureur. |
-| `test_readme.py` | `f1 readme`: de top 3 in voorspelde volgorde met een link naar de JSON, niet herschrijven zonder nieuws, een nieuwe GP of een gecorrigeerde top 3, retrospectieve voorspellingen overslaan, geen voorspelling, CRLF-regeleinden behouden. Het scoreblok: vorige race en gemiddelde met het aantal races, races zonder score overslaan, ongemoeid zonder (bruikbare) historiek of in het oude formaat, bijgewerkt zonder voorspelling vooraf, afronding. Een ontbrekend, dubbel of overlappend blok, en beide blokken in de echte `README.md`. Elke test geeft een tijdelijke historiek mee, zodat de echte niet gelezen wordt. |
-| `test_workflows.py` | De workflows in `.github/workflows/`: elke `uv run f1 ...` noemt een bestaand commando met bestaande opties, de twee automatische workflows zijn gepland, delen de concurrency-groep en committen alleen vanaf `main`, en beide werken de README bij en committen die mee: `predict.yml` na `predict`, `post-race.yml` na `evaluate`. |
-| `test_config.py` | Config inlezen, defaults en validatie, `--config`, de opties van `f1 fetch` en de hint naar `f1 fetch` bij ontbrekende data voor elk commando. |
-| `test_pipeline.py` | De integratietest en het raceweekend hieronder. |
+| `test_data.py` | Jolpica client: pagination, retries on 429/5xx (with `Retry-After`), immediate failure on other 4xx, pause only after real network calls, cache. Parsing of API JSON, the season file (merging qualifying and sprint, missing values), `fetch_seasons` (skipping, refreshing, errors per season), the race calendar (start times in UTC, missing time or qualifying, season not yet published, without cache) and loading the season files (`load_all_results`: order, an empty folder). |
+| `test_calendar.py` | The next race according to the calendar (`next_race` and `race_to_predict` with a fixed clock: before, during and after qualifying, at the start time, after the last race). |
+| `test_explore.py` | The exploration report: data quality, domain check, retirements, circuit effects. |
+| `test_evaluation.py` | Metrics (with a hand-checked example, perfect and reversed prediction, top 10 with 20 drivers, tied positions, invalid input). The position score: 100 for a perfect prediction, average 0 over all orders of four drivers, edge cases k = 0, 1 and 2, a retired predicted winner does not count, classified late retirements do count, disqualifications (also with a number as `position_text`) do not, missing `position_text`, every metric present. Also baselines A and B, the walk-forward backtest (chronological, only earlier races, the same races per model, invalid input) and Ridge. |
+| `test_features.py` | Each feature group, `FeatureConfig`, the leakage tests, the feature table, `f1 features` and the feature backtest. |
+| `test_models.py` | The contract of every `RacePredictor` (see [Guarding against leakage](#guarding-against-leakage)), the XGBoost models (following signal, determinism, groups per race, missing values, parameters) and feature importance. |
+| `test_model_selection.py` | `summarize_backtest` with paired ΔMAE and a position score that skips empty races, `ModelSpec`, the tuning grid and selection rules, the check that `config/config.yaml` follows from the committed tuning run, tuning only on validation seasons, the model backtest, the final model, `model_comparison.json` (only rewritten on a substantive change) and `f1 backtest`, `f1 tune` and `f1 train`. |
+| `test_predict.py` | Participant list from qualifying, `predict_race` (retrospectively equal to the backtest fold, ignores its own result, live qualifying with new drivers, too little history), the JSON contract, `latest.json`, the write rules (only on a substantive change, a pre-race prediction stays), the `run` block and `f1 predict` with `--season`/`--round` or `--next`. |
+| `test_history.py` | `f1 evaluate`: hand-checked scores of a pre-race prediction against the result (also when the two driver lists differ), the position score only on classified drivers (retirement, disqualification with a number, mainly retirements) with rank and difference per driver, only pre-race predictions with a result, the model name per race, an average without races lacking a score, an empty history, not rewriting without a change, the table per race and the table per driver. |
+| `test_readme.py` | `f1 readme`: the top 3 in predicted order with a link to the JSON, not rewriting without news, a new GP or a corrected top 3, skipping retrospective predictions, no prediction, CRLF line endings preserved. The score block: previous race and average with the number of races, skipping races without a score, left untouched without (usable) history or in the old format, updated without a pre-race prediction, rounding. A missing, duplicate or overlapping block, and both blocks in the real `README.md`. Every test passes a temporary history, so the real one is never read. |
+| `test_workflows.py` | The workflows in `.github/workflows/`: every `uv run f1 ...` names an existing command with existing options, the two automatic workflows are scheduled, share the concurrency group and only commit from `main`, and both update the README and commit it along: `predict.yml` after `predict`, `post-race.yml` after `evaluate`. |
+| `test_config.py` | Reading the config, defaults and validation, `--config`, the options of `f1 fetch` and the hint to `f1 fetch` when data is missing for each command. |
+| `test_pipeline.py` | The integration test and the race weekend below. |
 
-## Integratietest met de mini-dataset
+## Integration test with the mini dataset
 
-[`tests/test_pipeline.py`](../tests/test_pipeline.py) voert de commando's uit zoals een nieuwe
-gebruiker dat doet: `f1 fetch`, `features`, de drie backtestsuites, `train`, `predict` voor
-een al gereden en een komende race, `evaluate` en `readme`. De commando's draaien via de echte
-CLI met een tijdelijk `config.yaml` en een tijdelijke README (seizoenen 2023–2024, Ridge en een
-kleine XGBoost-ranker, `min_train_races: 1`). De pipeline loopt één keer per testrun; acht
-tests controleren elk een stap. Een tweede run speelt een raceweekend na zoals de workflows het doorlopen (zie
-[Raceweekend](#raceweekend)).
+[`tests/test_pipeline.py`](../tests/test_pipeline.py) runs the commands the way a new user would:
+`f1 fetch`, `features`, the three backtest suites, `train`, `predict` for a race already run and
+for an upcoming race, `evaluate` and `readme`. The commands run through the real CLI with a
+temporary `config.yaml` and a temporary README (seasons 2023–2024, Ridge and a small XGBoost
+ranker, `min_train_races: 1`). The pipeline runs once per test run; eight tests each check one
+step. A second run replays a race weekend the way the workflows go through it (see
+[Race weekend](#race-weekend)).
 
-**De data.** [`tests/fixtures/jolpica_mini.json`](../tests/fixtures/jolpica_mini.json) bevat
-race-blokken per API-pad (`2023/results`, `2023/qualifying`, `2024/2/qualifying`, de
-kalender `2024`, ...) in de structuur van de echte API. Coureurs, teams en uitslagen zijn verzonnen. Drie gereden races over
-twee seizoenen en één race met alleen een kwalificatie:
+**The data.** [`tests/fixtures/jolpica_mini.json`](../tests/fixtures/jolpica_mini.json) contains
+race blocks per API path (`2023/results`, `2023/qualifying`, `2024/2/qualifying`, the calendar
+`2024`, ...) in the structure of the real API. Drivers, teams and results are invented. Three
+races run over two seasons and one race with only a qualifying session:
 
-| Race | Speciale gevallen |
+| Race | Special cases |
 |---|---|
-| 2023-1 | Pitlane-start (`grid` 0 na P6 in de kwalificatie); statussen `+1 Lap` en `Engine` (oud vocabulaire); uitvaller met `R`. |
-| 2023-2 | Sprintweekend; een coureur zonder kwalificatie. |
-| 2024-1 | Zelfde circuit als 2023-1 (circuithistoriek over de seizoensgrens); statussen `Lapped` en `Retired` (nieuw vocabulaire). |
-| 2024-2 | Alleen kwalificatie: de race is nog niet gereden. Een rookie zonder historie vervangt een coureur. De uitslag (`_uitslag_2024_2`, geen API-pad) komt pas in het raceweekend binnen; daarin vervangt een reserve zonder kwalificatie een coureur die wel kwalificeerde, en valt één coureur uit (`R`, niet geklasseerd voor de positiescore). |
+| 2023-1 | Pit-lane start (`grid` 0 after P6 in qualifying); statuses `+1 Lap` and `Engine` (old vocabulary); retirement with `R`. |
+| 2023-2 | Sprint weekend; a driver without qualifying. |
+| 2024-1 | Same circuit as 2023-1 (circuit history across the season boundary); statuses `Lapped` and `Retired` (new vocabulary). |
+| 2024-2 | Qualifying only: the race has not run yet. A rookie without history replaces a driver. The result (`_result_2024_2`, not an API path) only comes in during the race weekend; there a reserve without qualifying replaces a driver who did qualify, and one driver retires (`R`, unclassified for the position score). |
 
-**Wat echt is en wat niet.** Alleen `JolpicaClient.get` is vervangen door een client die
-pagina's uit de fixture teruggeeft; paginering, parsing en alles daarna is de echte code. De
-CLI-functies die bestanden lezen of schrijven krijgen via `functools.partial` de paden van de
-tijdelijke map mee.
+**What is real and what is not.** Only `JolpicaClient.get` is replaced by a client that returns
+pages from the fixture; pagination, parsing and everything after that is the real code. The CLI
+functions that read or write files receive the paths of the temporary folder via
+`functools.partial`.
 
-**Wat de test controleert.**
+**What the test checks.**
 
-- `fetch`: alleen gereden races komen in de ruwe data; `grid` 0, beide statusvocabulaires, een
-  ontbrekende kwalificatie en sprintpunten blijven zoals de API ze levert.
-- `features`: alle featurekolommen uit de config; de startpositie komt uit de kwalificatie en
-  niet uit de grid; circuithistoriek telt races over de seizoensgrens.
-- `backtest`: elk model in elke suite is op exact dezelfde races gescoord;
-  `model_comparison.json` is strikte JSON met het juiste eindmodel.
-- `train`: model, metadata en featurebelang staan klaar, getraind op alle drie de races.
-- `predict`: beide voorspellingen volgen het JSON-contract met rangen 1..n. De retrospectieve
-  voorspelling is getraind tot en met de vorige race. De komende race haalt zijn deelnemers live
-  uit de kwalificatie (inclusief de rookie), en `latest.json` wijst naar die race.
-- `evaluate`: zonder voorspelling vooraf met een uitslag is de historiek leeg, maar het bestand
-  bestaat.
-- `readme`: de README toont de komende race, niet de retrospectief voorspelde; het scoreblok
-  blijft leeg zolang er geen gescoorde race is.
+- `fetch`: only races that have run end up in the raw data; `grid` 0, both status vocabularies, a
+  missing qualifying and sprint points stay as the API delivers them.
+- `features`: all feature columns from the config; the starting position comes from qualifying and
+  not from the grid; circuit history counts races across the season boundary.
+- `backtest`: every model in every suite is scored on exactly the same races;
+  `model_comparison.json` is strict JSON with the correct final model.
+- `train`: model, metadata and feature importance are in place, trained on all three races.
+- `predict`: both predictions follow the JSON contract with ranks 1..n. The retrospective
+  prediction is trained up to and including the previous race. The upcoming race gets its
+  participants live from qualifying (including the rookie), and `latest.json` points to that race.
+- `evaluate`: without a pre-race prediction that has a result, the history is empty, but the file
+  exists.
+- `readme`: the README shows the upcoming race, not the retrospectively predicted one; the score
+  block stays empty as long as no race has been scored.
 
-**Vangnet.** Vóór en na de pipeline wordt een momentopname gemaakt van alle bestanden in de
-`data/`- en `output/`-map van de repository en van `README.md` (grootte en wijzigingstijd). Verschillen die, dan
-faalt de test. Mist er een omleiding, bijvoorbeeld bij een nieuw commando, dan faalt de test
-dus in plaats van stilletjes vastgelegde uitvoer te overschrijven. Voeg bij een nieuw commando
-dat bestanden schrijft een omleiding toe in `_redirects` en het commando aan `COMMANDS`.
+**Safety net.** Before and after the pipeline, a snapshot is taken of all files in the `data/` and
+`output/` folders of the repository and of `README.md` (size and modification time). Any difference
+makes the test fail. If a redirect is missing, for example for a new command, the test fails
+instead of silently overwriting committed output. For a new command that writes files, add a
+redirect in `_redirects` and the command to `COMMANDS`.
 
-### Raceweekend
+### Race weekend
 
-De fixture `weekend` doorloopt in een eigen tijdelijke map de stappen van de workflows rond
-2024-2 (kwalificatie zaterdag 15:00 UTC, race zondag 14:00 UTC), met een vaste klok per stap.
-Zoals in `predict.yml` volgt op elke `predict --next` een `readme`:
+The fixture `weekend` runs through the steps of the workflows around 2024-2 in its own temporary
+folder (qualifying Saturday 15:00 UTC, race Sunday 14:00 UTC), with a fixed clock per step. As in
+`predict.yml`, every `predict --next` is followed by a `readme`:
 
-1. `fetch`, daarna `predict --next` op vrijdag: niets te voorspellen; de README blijft gelijk.
-2. `predict --next` tijdens de kwalificatie, terwijl Jolpica nog geen uitslag heeft: niets.
-3. `predict --next` na de kwalificatie: `2024-02.json` met `result_known: false`, en de top 3
-   daarvan in de README. Een latere run die zaterdag herschrijft niets.
-4. De uitslag komt binnen: `fetch --force` (2024 is voor `fetch` een afgesloten seizoen).
-5. `predict --next` op zondagavond: de volgende race is ronde 3, waarvan de kwalificatie nog
-   moet komen. Een retrospectieve `predict --season 2024 --round 2` laat de voorspelling vooraf
-   en de README staan.
-6. De drie backtestsuites en `evaluate`: de historiek scoort de voorspelling vooraf tegen de
-   uitslag, met de coureurs die in beide lijsten staan; de kwalificatiebaseline is met de hand
-   gecontroleerd. De uitvaller (`R`) telt niet in de positiescore: de kwalificatievolgorde haalt
-   60 (MAE 0,5 bij vier geklasseerde coureurs). De backtest-CSV's hebben de kolom
-   `position_score`.
-7. Zoals in `post-race.yml` volgt `readme`: het scoreblok toont de vorige race en het gemiddelde
-   over één race; het voorspellingsblok verandert niet.
+1. `fetch`, then `predict --next` on Friday: nothing to predict; the README stays the same.
+2. `predict --next` during qualifying, while Jolpica has no result yet: nothing.
+3. `predict --next` after qualifying: `2024-02.json` with `result_known: false`, and its top 3 in
+   the README. A later run on Saturday rewrites nothing.
+4. The result comes in: `fetch --force` (for `fetch`, 2024 is a completed season).
+5. `predict --next` on Sunday evening: the next race is round 3, whose qualifying still has to
+   come. A retrospective `predict --season 2024 --round 2` leaves the pre-race prediction and the
+   README in place.
+6. The three backtest suites and `evaluate`: the history scores the pre-race prediction against the
+   result, with the drivers that appear in both lists; the qualifying baseline is checked by hand.
+   The retirement (`R`) does not count in the position score: the qualifying order scores 60 (MAE
+   0.5 over four classified drivers). The backtest CSVs have the column `position_score`.
+7. As in `post-race.yml`, `readme` follows: the score block shows the previous race and the average
+   over one race; the prediction block does not change.
 
-Ook hier faalt de test als er iets in de `data/`- of `output/`-map of in `README.md` van de
-repository verandert.
+Here too, the test fails if anything changes in the `data/` or `output/` folder or in `README.md`
+of the repository.
 
-**Niet afgedekt.** De echte API (netwerk), `f1 tune` (vaste validatieseizoenen 2015–2021 en een
-grid van ongeveer 45 minuten; de selectieregels hebben eigen tests), modelkwaliteit (de data
-is synthetisch; prestaties staan in [model.md](model.md)) en de workflows zelf op GitHub
-(`test_workflows.py` controleert alleen hun inhoud; zie [automation.md](automation.md)).
+**Not covered.** The real API (network), `f1 tune` (fixed validation seasons 2015–2021 and a grid
+of about 45 minutes; the selection rules have their own tests), model quality (the data is
+synthetic; performance is in [model.md](model.md)) and the workflows themselves on GitHub
+(`test_workflows.py` only checks their contents; see [automation.md](automation.md)).
 
-## Leakage bewaken
+## Guarding against leakage
 
-Een voorspelling voor race N mag alleen eerdere races en de kwalificatie van N gebruiken. Dat
-wordt op drie niveaus getest:
+A prediction for race N may only use earlier races and the qualifying of N. This is tested on
+three levels:
 
 1. **Features** ([`test_features.py`](../tests/test_features.py), details in
-   [features.md](features.md#leakage-tests)). Uitslag en definitieve grid van race N wijzigen
-   verandert de features van race N niet; races na N weglaten verandert niets; de uitslag van een
-   teamgenoot in race N telt niet mee. Deze tests draaien met alle groepen aan, dus nieuwe
-   groepen vallen er automatisch onder.
-2. **Voorspellers** ([`test_models.py`](../tests/test_models.py)). Elke `RacePredictor`, dus beide
-   baselines en elke familie in `MODEL_FAMILIES`, moet aan hetzelfde contract voldoen. De
-   voorspelling blijft identiek als de labelkolommen van de race ontbreken. De rangen zijn uniek
-   1..n met de index van de race. De invoer blijft onaangeroerd. Een nieuwe modelfamilie valt
-   er automatisch onder.
-3. **Backtest en voorspelling.** De backtest traint alleen op strikt eerdere races
-   ([`test_evaluation.py`](../tests/test_evaluation.py)). Een voorspelling van een al gereden race
-   is gelijk aan de backtestfold en negeert de uitslag van die race
-   ([`test_predict.py`](../tests/test_predict.py)). De integratietest controleert dat de
-   retrospectieve voorspelling tot en met de vorige race is getraind.
+   [features.md](features.md#leakage-tests)). Changing the result and final grid of race N does not
+   change the features of race N; leaving out races after N changes nothing; the result of a
+   teammate in race N does not count. These tests run with all groups enabled, so new groups fall
+   under them automatically.
+2. **Predictors** ([`test_models.py`](../tests/test_models.py)). Every `RacePredictor`, so both
+   baselines and every family in `MODEL_FAMILIES`, must meet the same contract. The prediction stays
+   identical when the label columns of the race are missing. The ranks are unique 1..n with the
+   index of the race. The input stays untouched. A new model family falls under it automatically.
+3. **Backtest and prediction.** The backtest only trains on strictly earlier races
+   ([`test_evaluation.py`](../tests/test_evaluation.py)). A prediction for a race that has already
+   run equals the backtest fold and ignores that race's result
+   ([`test_predict.py`](../tests/test_predict.py)). The integration test checks that the
+   retrospective prediction is trained up to and including the previous race.
 
-Daarnaast controleert `test_configured_models_follow_from_the_selection_rules` dat de modelkeuze
-in `config/config.yaml` uit de validatieraces volgt en niet uit de holdout.
+In addition, `test_configured_models_follow_from_the_selection_rules` checks that the model choice
+in `config/config.yaml` follows from the validation races and not from the holdout.
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) draait bij elke pull request en elke
-push naar `main`:
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull request and every push
+to `main`:
 
-1. `uv sync --locked` (de vastgelegde versies uit `uv.lock`);
-2. `uv run ruff check .` en `uv run ruff format --check .`;
-3. `uv run pytest --cov`: alle tests, en een fout als de coverage onder 90% zakt;
-4. de coveragetabel in de samenvatting van de run op GitHub (ook als een eerdere stap faalt).
+1. `uv sync --locked` (the pinned versions from `uv.lock`);
+2. `uv run ruff check .` and `uv run ruff format --check .`;
+3. `uv run pytest --cov`: all tests, and an error if coverage drops below 90%;
+4. the coverage table in the run summary on GitHub (also when an earlier step fails).
 
-Een push of PR die alleen Markdown-bestanden, `docs/` of `LICENSE` wijzigt, start geen CI
-(`paths-ignore`). Zit er ook maar één ander bestand bij, dan draait alles. `output/` valt daar
-bewust niet onder, omdat `test_model_selection.py` `output/model_tuning.csv` leest. Wordt de
-CI ooit een verplichte check voor `main`, dan blijft een overgeslagen run op "wachtend" staan
-en kan zo'n docs-PR niet gemerged worden; pas dan de configuratie aan.
+A push or PR that only changes Markdown files, `docs/` or `LICENSE` does not start CI
+(`paths-ignore`). If even one other file is included, everything runs. `output/` is deliberately
+not part of that list, because `test_model_selection.py` reads `output/model_tuning.csv`. If CI
+ever becomes a required check for `main`, a skipped run stays "pending" and such a docs-only PR can
+no longer be merged; then adjust the configuration.
 
-De geplande workflows `predict.yml` en `post-race.yml` draaien de tests niet; ze staan in
-[automation.md](automation.md). Een PR die een van die workflows wijzigt, start die workflow
-ook op de PR zelf (zonder commit, met de uitvoer als artefact).
+The scheduled workflows `predict.yml` and `post-race.yml` do not run the tests; they are described
+in [automation.md](automation.md). A PR that changes one of those workflows also starts that
+workflow on the PR itself (without a commit, with the output as an artifact).
 
-CI draait op Ubuntu, de ontwikkeling gebeurt op Windows. De tests gebruiken daarom `pathlib`
-en `tmp_path` in plaats van vaste paden. De XGBoost-modellen gebruiken geen `subsample`, zodat de
-uitkomst niet van het aantal threads afhangt.
+CI runs on Ubuntu, development happens on Windows. The tests therefore use `pathlib` and `tmp_path`
+instead of fixed paths. The XGBoost models do not use `subsample`, so the outcome does not depend
+on the number of threads.
 
-## Richtlijnen voor nieuwe tests
+## Guidelines for new tests
 
-- **Offline.** Vervang Jolpica door een nepclient (`FakeClient`, `CalendarClient` en
+- **Offline.** Replace Jolpica with a fake client (`FakeClient`, `CalendarClient` and
   `ScriptedSession` in `test_data.py`, `ScheduleClient` in `test_calendar.py`,
-  `QualifyingClient` in `test_predict.py`, `FixtureClient` in `test_pipeline.py`) en
-  `time.sleep` door een functie die de wachttijd alleen onthoudt.
-- **Deterministisch.** Vaste seeds (`np.random.default_rng(0)`, `random_state`); geen
-  afhankelijkheid van de huidige datum, behalve waar dat bewust getest wordt. Code die de klok
-  nodig heeft, neemt een `now`-argument (zoals `race_to_predict`); de test geeft een vast
-  tijdstip mee.
-- **Klein en synthetisch.** Een paar races met vier tot zes coureurs. Tests lezen nooit `data/`
-  (die map staat niet in git en ontbreekt in CI). Vastgelegde uitvoer in `output/` mag gelezen
-  worden, nooit geschreven.
-- **Alleen in `tmp_path` schrijven.** Geef bibliotheekfuncties expliciete paden mee. Een
-  CLI-test vervangt de aangeroepen functie of geeft haar tijdelijke paden mee (zie
-  `test_pipeline.py`).
-- **Nieuw gedrag, nieuwe test; bugfix, eerst een falende test.** Een nieuw model in
-  `MODEL_FAMILIES` en een nieuwe featuregroep vallen automatisch onder het contract en de
-  leakage-tests. Een nieuw commando dat schrijft hoort in de integratietest.
-- Testnamen zijn Engels en beschrijven het verwachte gedrag; commentaar en meldingen zijn
-  Nederlands, zoals in de rest van het project.
+  `QualifyingClient` in `test_predict.py`, `FixtureClient` in `test_pipeline.py`) and replace
+  `time.sleep` with a function that only records the wait time.
+- **Deterministic.** Fixed seeds (`np.random.default_rng(0)`, `random_state`); no dependency on
+  today's date, except where that is tested on purpose. Code that needs the clock takes a `now`
+  argument (like `race_to_predict`); the test passes a fixed time.
+- **Small and synthetic.** A few races with four to six drivers. Tests never read `data/` (that
+  folder is not in git and is missing in CI). Committed output in `output/` may be read, never
+  written.
+- **Write only in `tmp_path`.** Pass explicit paths to library functions. A CLI test replaces the
+  called function or passes it temporary paths (see `test_pipeline.py`).
+- **New behaviour, new test; bug fix, first a failing test.** A new model in `MODEL_FAMILIES` and a
+  new feature group fall under the contract and the leakage tests automatically. A new command that
+  writes belongs in the integration test.
+- Test names, comments and messages are in English and describe the expected behaviour, as in the
+  rest of the project.

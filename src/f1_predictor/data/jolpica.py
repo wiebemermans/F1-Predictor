@@ -1,4 +1,4 @@
-"""Dunne client voor de Jolpica-F1 API (Ergast-compatibel)."""
+"""Thin client for the Jolpica-F1 API (Ergast-compatible)."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ import requests
 import requests_cache
 
 BASE_URL = "https://api.jolpi.ca/ergast/f1"
-PAGE_LIMIT = 100  # maximum van de API
-PAUSE_SECONDS = 0.3  # ruim onder de burst-limiet van 4 requests per seconde
+PAGE_LIMIT = 100  # maximum of the API
+PAUSE_SECONDS = 0.3  # well below the burst limit of 4 requests per second
 MAX_RETRIES = 5
 
 log = logging.getLogger(__name__)
 
 
 class JolpicaError(RuntimeError):
-    """De API bleef falen na alle herpogingen."""
+    """The API kept failing after all retries."""
 
 
 class JolpicaClient:
@@ -39,19 +39,19 @@ class JolpicaClient:
             )
 
     def get(self, path: str, **params: Any) -> dict[str, Any]:
-        """Eén request met pauze, retry bij 429/5xx. Geeft het `MRData`-blok terug."""
+        """One request with a pause, retry on 429/5xx. Returns the `MRData` block."""
         url = f"{BASE_URL}/{path.strip('/')}/"
         for attempt in range(1, MAX_RETRIES + 1):
             response = self.session.get(url, params=params, timeout=30)
             if response.status_code == 200:
                 if not getattr(response, "from_cache", False):
-                    time.sleep(PAUSE_SECONDS)  # alleen wachten na echte netwerkcalls
+                    time.sleep(PAUSE_SECONDS)  # only wait after real network calls
                 return response.json()["MRData"]
             if response.status_code == 429 or response.status_code >= 500:
                 retry_after = response.headers.get("Retry-After", "")
                 wait = int(retry_after) if retry_after.isdigit() else 2**attempt
                 log.warning(
-                    "HTTP %s op %s (poging %d/%d), wacht %ds",
+                    "HTTP %s on %s (attempt %d/%d), waiting %ds",
                     response.status_code,
                     url,
                     attempt,
@@ -60,14 +60,14 @@ class JolpicaClient:
                 )
                 time.sleep(wait)
                 continue
-            response.raise_for_status()  # andere 4xx: direct falen
-        raise JolpicaError(f"Mislukt na {MAX_RETRIES} pogingen: {url}")
+            response.raise_for_status()  # other 4xx: fail immediately
+        raise JolpicaError(f"Failed after {MAX_RETRIES} attempts: {url}")
 
     def races(self, path: str) -> Iterator[dict[str, Any]]:
-        """Loop alle pagina's af en geef de race-blokken terug.
+        """Go through all pages and return the race blocks.
 
-        Een race kan over twee pagina's gesplitst zijn; de aanroeper moet
-        daarom per race-blok rijen uitlezen en niet op race-niveau samenvoegen.
+        A race can be split over two pages; the caller must therefore
+        read rows per race block and not merge at race level.
         """
         offset = 0
         while True:

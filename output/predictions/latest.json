@@ -9,7 +9,7 @@
     "date": "2026-11-29"
   },
   "result_known": false,
-  "prediction_moment": "na de kwalificatie, vóór de race (quali_position, zonder latere gridstraffen)",
+  "prediction_moment": "after qualifying, before the race (quali_position, without later grid penalties)",
   "model": {
     "name": "xgb_ranker_d2_n50_all",
     "family": "xgb_ranker",

@@ -1,11 +1,11 @@
-"""Featuregroepen voor een voorspelling na de kwalificatie en vóór de race.
+"""Feature groups for a prediction after qualifying and before the race.
 
-Elke groepsfunctie krijgt de volledige racetabel met `race_index` en geeft alleen haar eigen
-featurekolommen terug, met dezelfde index als de invoer. Historische features gebruiken
-uitsluitend races vóór race N: per reeks eerst `shift(1)`, pas daarna rolling/expanding.
-Van race N zelf worden alleen gegevens gebruikt die na de kwalificatie bekend zijn
-(`quali_position`, `constructor_id`, `circuit_id` en de deelnemerslijst).
-De betekenis per feature staat in `docs/features.md`.
+Every group function receives the full race table with `race_index` and returns only its own
+feature columns, with the same index as the input. Historical features use
+only races before race N: per series first `shift(1)`, only then rolling/expanding.
+Of race N itself only data known after qualifying is used
+(`quali_position`, `constructor_id`, `circuit_id` and the entry list).
+The meaning of each feature is described in `docs/features.md`.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ if TYPE_CHECKING:
 
 
 def retirement_mask(status: pd.Series) -> pd.Series:
-    """True voor uitvallers (DNF) en niet-starters (DNS).
+    """True for retirements (DNF) and non-starters (DNS).
 
-    Jolpica gebruikt twee statusvocabulaires: oudere seizoenen "+1 Lap", "+2 Laps", ...;
-    recentere seizoenen "Lapped". Beide gelden als gefinisht. Diskwalificaties tellen
-    niet als uitval: de auto reed de race uit en het zegt niets over betrouwbaarheid.
+    Jolpica uses two status vocabularies: older seasons "+1 Lap", "+2 Laps", ...;
+    more recent seasons "Lapped". Both count as finished. Disqualifications do not count
+    as retirements: the car completed the race and it says nothing about reliability.
     """
     status = status.fillna("").astype(str).str.strip().str.lower()
     finished_like = (
@@ -41,10 +41,10 @@ def _chronological(df: pd.DataFrame) -> pd.DataFrame:
 def _prior_rolling_mean(
     values: pd.Series, keys: pd.Series | list[pd.Series], window: int
 ) -> pd.Series:
-    """Gemiddelde van de vorige `window` waarden per sleutel; de huidige rij telt niet mee.
+    """Mean of the previous `window` values per key; the current row does not count.
 
-    `values` moet chronologisch gesorteerd zijn. Ontbrekende waarden in het venster tellen
-    niet mee in het gemiddelde; zonder eerdere waarden is het resultaat NaN.
+    `values` must be sorted chronologically. Missing values in the window do not count
+    towards the mean; without earlier values the result is NaN.
     """
     return values.groupby(keys, sort=False).transform(
         lambda series: series.shift(1).rolling(window, min_periods=1).mean()
@@ -52,22 +52,22 @@ def _prior_rolling_mean(
 
 
 def _prior_expanding_mean(values: pd.Series, keys: pd.Series | list[pd.Series]) -> pd.Series:
-    """Gemiddelde van alle vorige waarden per sleutel; de huidige rij telt niet mee."""
+    """Mean of all previous values per key; the current row does not count."""
     return values.groupby(keys, sort=False).transform(
         lambda series: series.shift(1).expanding().mean()
     )
 
 
 def _as_float(column: pd.Series) -> pd.Series:
-    """Numerieke kolom als float64; ontbrekende waarden (ook `pd.NA`) worden NaN."""
+    """Numeric column as float64; missing values (also `pd.NA`) become NaN."""
     return pd.to_numeric(column, errors="raise").astype("float64")
 
 
 def starting_position(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Kwalificatiepositie van race N; ontbrekend telt als laatste plaats van het veld.
+    """Qualifying position of race N; missing counts as last place of the field.
 
-    Bewust `quali_position` en niet `grid`: het voorspelmoment ligt na de kwalificatie,
-    vóór eventuele gridstraffen (zie `docs/evaluation.md`).
+    Deliberately `quali_position` and not `grid`: the prediction moment is after qualifying,
+    before any grid penalties (see `docs/evaluation.md`).
     """
     field_size = df.groupby("race_index")["driver_id"].transform("size").astype("float64")
     quali = _as_float(df["quali_position"])
@@ -82,7 +82,7 @@ def starting_position(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def driver_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Recente vorm van de coureur over zijn eigen vorige races (over seizoenen heen)."""
+    """Recent form of the driver over the driver's own previous races (across seasons)."""
     ordered = _chronological(df)
     drivers = ordered["driver_id"]
     finish = _as_float(ordered["finish_position"])
@@ -101,11 +101,11 @@ def driver_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Recente vorm van het team, als maat voor de sterkte van de auto.
+    """Recent form of the team, as a measure of the strength of the car.
 
-    Eerst per (team, race) samenvatten en pas daarna verschuiven: een `shift(1)` op
-    coureursrijen zou het resultaat van de teamgenoot in dezelfde race laten meetellen.
-    Een nieuwe `constructor_id` (ook na een naamswijziging) begint zonder historie.
+    First summarise per (team, race) and only then shift: a `shift(1)` on
+    driver rows would let the result of the teammate in the same race count.
+    A new `constructor_id` (also after a name change) starts without history.
     """
     per_team_race = (
         df.assign(_finish=_as_float(df["finish_position"]), _points=_as_float(df["points"]))
@@ -133,11 +133,11 @@ def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def championship(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Kampioenschapsstand vóór race N binnen hetzelfde seizoen.
+    """Championship standings before race N within the same season.
 
-    Race- plus sprintpunten van eerdere ronden; de sprint van race N telt niet mee, zoals
-    in `ChampionshipPointsBaseline`. De positie is de rang onder de deelnemers van race N
-    (meeste punten = 1, gelijke punten delen de beste rang).
+    Race plus sprint points of earlier rounds; the sprint of race N does not count, as
+    in `ChampionshipPointsBaseline`. The position is the rank among the participants of race N
+    (most points = 1, equal points share the best rank).
     """
     ordered = _chronological(df)
     weekend_points = _as_float(ordered["points"]) + _as_float(ordered["sprint_points"])
@@ -154,11 +154,11 @@ def championship(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def circuit_history(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Afwijking van de coureur op dit circuit ten opzichte van zijn eigen gemiddelde.
+    """Deviation of the driver at this circuit relative to the driver's own average.
 
-    `circuit_delta_shrunk = n / (n + k) * (gem. finish op circuit - gem. finish overall)`,
-    beide over races vóór race N, met n eerdere races op dit circuit en k de shrinkage.
-    Negatief betekent beter dan normaal; zonder circuithistorie is de waarde 0.
+    `circuit_delta_shrunk = n / (n + k) * (mean finish at circuit - mean finish overall)`,
+    both over races before race N, with n earlier races at this circuit and k the shrinkage.
+    Negative means better than usual; without circuit history the value is 0.
     """
     ordered = _chronological(df)
     finish = _as_float(ordered["finish_position"])
@@ -178,11 +178,11 @@ def circuit_history(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def teammate(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Vergelijking met de teamgenoot(en) in hetzelfde team en dezelfde race.
+    """Comparison with the teammate(s) in the same team and the same race.
 
-    `teammate_quali_gap`: eigen kwalificatiepositie min het gemiddelde van de teamgenoten
-    in race N (negatief = sneller). `teammate_beat_rate_{n}`: aandeel verslagen teamgenoten
-    over de vorige n races van de coureur; races zonder teamgenoot tellen niet mee.
+    `teammate_quali_gap`: own qualifying position minus the mean of the teammates
+    in race N (negative = faster). `teammate_beat_rate_{n}`: share of teammates beaten
+    over the driver's previous n races; races without a teammate do not count.
     """
     team_race = [df["race_index"], df["constructor_id"]]
     team_size = df.groupby(["race_index", "constructor_id"])["driver_id"].transform("size")
@@ -194,7 +194,7 @@ def teammate(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     quali_gap = (quali - other_quali_mean).where(quali.notna() & (other_quali_count > 0))
 
     finish = _as_float(df["finish_position"])
-    # Aantal teamgenoten met een slechtere finish: teamgrootte min (#coureurs met finish <= eigen).
+    # Number of teammates with a worse finish: team size minus (#drivers with finish <= own).
     beaten = team_size - finish.groupby(team_race).rank(method="max")
     beat_share = (beaten / (team_size - 1)).where(team_size > 1)
 

@@ -1,29 +1,29 @@
-# Projectconfiguratie, gelezen door de CLI (`uv run f1 ...`).
-# Alle velden, defaults en toegestane waarden staan in docs/usage.md.
+# Project configuration, read by the CLI (`uv run f1 ...`).
+# All fields, defaults and allowed values are described in docs/usage.md.
 
 data:
-  start_season: 2014 # eerste seizoen voor `f1 fetch`
-  end_season: null # null = het huidige kalenderjaar
+  start_season: 2014 # first season for `f1 fetch`
+  end_season: null # null = the current calendar year
 
 features:
-  groups: # vaste volgorde; bepaalt welke featurekolommen gebouwd worden
+  groups: # fixed order; determines which feature columns are built
     - starting_position
     - driver_form
     - team_form
     - championship
     - circuit_history
     - teammate
-  form_windows: [3, 5] # vensters (in races) voor coureurs- en teamvorm
-  rate_window: 10 # venster voor uitvalpercentage en teamgenoot-winstpercentage
-  circuit_shrinkage: 3.0 # krimp van de circuitafwijking naar 0 bij weinig historie
+  form_windows: [3, 5] # windows (in races) for driver and team form
+  rate_window: 10 # window for retirement rate and teammate win rate
+  circuit_shrinkage: 3.0 # shrinkage of the circuit deviation towards 0 with little history
 
 model:
-  # Eindmodel: wordt getraind door `f1 train` en gebruikt door `f1 predict`. Gekozen met de
-  # regel uit docs/model.md: hoogste podiumoverlap op de validatieraces 2015-2021, bij
-  # gelijkstand het hoogste aandeel juiste winnaars, daarna de laagste MAE.
+  # Final model: trained by `f1 train` and used by `f1 predict`. Chosen with the
+  # rule from docs/model.md: highest podium overlap on the validation races 2015-2021, on
+  # a tie the highest share of correct winners, then the lowest MAE.
   final: xgb_ranker
-  # Per familie de configuratie met de laagste validatie-MAE uit `f1 tune`
-  # (output/model_tuning.csv); `f1 backtest` vergelijkt deze modellen met de baselines.
+  # Per family the configuration with the lowest validation MAE from `f1 tune`
+  # (output/model_tuning.csv); `f1 backtest` compares these models with the baselines.
   tuned:
     ridge:
       feature_set: upto_championship
@@ -39,4 +39,4 @@ model:
       params: {max_depth: 1, n_estimators: 300}
 
 backtest:
-  min_train_races: 20 # eerste races die alleen als trainingshistorie dienen
+  min_train_races: 20 # first races that serve only as training history

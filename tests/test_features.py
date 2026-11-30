@@ -19,7 +19,7 @@ from f1_predictor.features.groups import retirement_mask
 
 POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 
-# Uitslagen van race N; deze kolommen zijn labels en mogen features van race N niet beïnvloeden.
+# Results of race N; these columns are labels and must not influence features of race N.
 LABEL_COLUMNS = ["finish_position", "position_text", "status", "points", "laps", "sprint_points"]
 
 
@@ -71,7 +71,7 @@ def _value(features: pd.DataFrame, season: int, round_: int, driver: str, column
 
 
 def _sample_data() -> pd.DataFrame:
-    """Twee seizoenen, twee circuits, wisselende statussen en een sprint in ronde 2."""
+    """Two seasons, two circuits, varying statuses and a sprint in round 2."""
     finishes = [[1, 2, 3, 4], [2, 1, 4, 3], [3, 4, 1, 2], [1, 3, 2, 4], [4, 2, 3, 1], [2, 4, 1, 3]]
     statuses = ["Finished", "+1 Lap", "Lapped", "Engine", "Retired"]
     races = []
@@ -189,15 +189,15 @@ def test_feature_config_rejects_invalid_values(kwargs):
 def test_build_features_rejects_invalid_input():
     data = _sample_data()
 
-    with pytest.raises(ValueError, match="vereiste kolommen"):
+    with pytest.raises(ValueError, match="required columns"):
         build_features(data.drop(columns="status"))
-    with pytest.raises(ValueError, match="moet uniek zijn"):
+    with pytest.raises(ValueError, match="must be unique"):
         build_features(pd.concat([data, data.iloc[[0]]], ignore_index=True))
-    with pytest.raises(ValueError, match="al featurekolommen"):
+    with pytest.raises(ValueError, match="already contains feature columns"):
         build_features(data.assign(start_position=1))
 
 
-# --- Featuregroepen: exacte waarden op mini-data ---
+# --- Feature groups: exact values on mini data ---
 
 
 def test_starting_position_puts_missing_qualifying_last():
@@ -244,7 +244,7 @@ def test_team_form_ignores_teammate_result_in_same_race():
     data = _data(_race(2023, 1, [1, 4, 2, 3]), _race(2023, 2, [2, 3, 1, 4]))
     changed = data.copy()
     is_second_race = changed["round"] == 2
-    # Elke coureur krijgt een andere uitslag, zodat ook een rij-shift binnen het team opvalt.
+    # Every driver gets a different result, so a row shift within the team also stands out.
     changed.loc[is_second_race, "finish_position"] = [3, 2, 4, 1]
     changed.loc[is_second_race, "points"] = [15.0, 18.0, 12.0, 25.0]
     config = FeatureConfig(groups=("team_form",))
@@ -269,7 +269,7 @@ def test_championship_uses_earlier_rounds_of_same_season_only():
     round_two = features[features["round"].eq(2)]
     assert round_two["champ_points_before"].tolist() == [33.0, 25.0, 15.0, 12.0]
     assert round_two["champ_position_before"].tolist() == [1.0, 2.0, 3.0, 4.0]
-    # De sprint van ronde 2 telt pas vanaf ronde 3 mee.
+    # The sprint of round 2 only counts from round 3.
     assert _value(features, 2023, 3, "d2", "champ_points_before") == 38.0
     new_season = features[features["season"].eq(2024)]
     assert new_season["champ_points_before"].tolist() == [0.0] * 4
@@ -306,9 +306,9 @@ def test_teammate_features_compare_within_team():
     first = features[features["round"].eq(1)].set_index("driver_id")["teammate_quali_gap"]
     assert first["d0"] == -3.0
     assert first["d1"] == 3.0
-    assert math.isnan(first["d2"])  # teamgenoot zonder kwalificatiepositie
-    assert math.isnan(first["d3"])  # eigen kwalificatiepositie ontbreekt
-    assert math.isnan(first["solo"])  # geen teamgenoot
+    assert math.isnan(first["d2"])  # teammate without qualifying position
+    assert math.isnan(first["d3"])  # own qualifying position is missing
+    assert math.isnan(first["solo"])  # no teammate
     second = features[features["round"].eq(2)].set_index("driver_id")["teammate_beat_rate_10"]
     assert second[["d0", "d1", "d2", "d3"]].tolist() == [1.0, 0.0, 1.0, 0.0]
     assert math.isnan(second["solo"])
@@ -332,8 +332,8 @@ def test_changing_race_result_does_not_change_features_of_that_race(race_number)
     perturbed.loc[is_race, "points"] = 99.0
     perturbed.loc[is_race, "laps"] = 1
     perturbed.loc[is_race, "sprint_points"] = 42.0
-    # Geen label, maar pas na het voorspelmoment definitief: de startgrid met gridstraffen en
-    # pitlane-starts. Features van race N gebruiken `quali_position`, niet `grid`.
+    # Not a label, but only final after the prediction moment: the starting grid with grid
+    # penalties and pit-lane starts. Features of race N use `quali_position`, not `grid`.
     perturbed.loc[is_race, "grid"] = 0
     columns = feature_columns()
 
@@ -341,7 +341,7 @@ def test_changing_race_result_does_not_change_features_of_that_race(race_number)
     changed = build_features(perturbed)
 
     pd.testing.assert_frame_equal(original.loc[is_race, columns], changed.loc[is_race, columns])
-    # Controle dat de test iets meet: latere races zien de gewijzigde uitslag wel.
+    # Check that the test measures something: later races do see the changed result.
     later = original["race_index"] > race_number
     if later.any():
         assert not original.loc[later, columns].equals(changed.loc[later, columns])
@@ -384,13 +384,13 @@ def test_cli_features_builds_table_with_configured_features(monkeypatch):
     result = CliRunner().invoke(cli.app, ["features"])
 
     assert result.exit_code == 0
-    # De vastgelegde config/config.yaml gebruikt de standaardfeatures.
+    # The recorded config/config.yaml uses the default features.
     assert calls == [{"config": FeatureConfig()}]
 
 
 def test_cli_features_reports_missing_raw_data(monkeypatch, caplog):
     def missing_data(**kwargs):
-        raise FileNotFoundError("Geen results_*.parquet-bestanden gevonden in data/raw")
+        raise FileNotFoundError("No results_*.parquet files found in data/raw")
 
     monkeypatch.setattr(cli, "write_feature_table", missing_data)
 

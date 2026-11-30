@@ -1,1 +1,1 @@
-"""F1-raceuitslagen voorspellen na de kwalificatie."""
+"""Predict F1 race results after qualifying."""

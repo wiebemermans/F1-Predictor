@@ -23,14 +23,14 @@ POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0, 6: 8.0}
 FEATURES = ["start_position", "noise"]
 LABEL_COLUMNS = ["finish_position", "position_text", "status", "points", "laps", "sprint_points"]
 XGB_PREDICTORS = [XGBRegressorPredictor, XGBRankerPredictor, XGBNDCGRankerPredictor]
-# Klein en snel genoeg voor tests, maar diep genoeg om zes posities te scheiden.
+# Small and fast enough for tests, but deep enough to separate six positions.
 FAST = {"n_estimators": 30, "max_depth": 3, "learning_rate": 0.3}
 
 
 def _table(n_races: int = 8, n_drivers: int = 6, seed: int = 0) -> pd.DataFrame:
-    """Synthetische featuretabel waarin de finish exact de startpositie volgt.
+    """Synthetic feature table in which the finish exactly follows the start position.
 
-    Met kwalificatiepositie en punten, zodat ook de baselines erop kunnen draaien.
+    With qualifying position and points, so the baselines can also run on it.
     """
     rng = np.random.default_rng(seed)
     frames = []
@@ -63,7 +63,7 @@ def _split(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return data[~last], data[last]
 
 
-# --- Contract voor elke RacePredictor ---
+# --- Contract for every RacePredictor ---
 
 
 def _model_factory(family: str) -> Callable[[], RacePredictor]:
@@ -71,8 +71,8 @@ def _model_factory(family: str) -> Callable[[], RacePredictor]:
     return partial(MODEL_FAMILIES[family], FEATURES, **params)
 
 
-# Beide baselines plus elke familie uit MODEL_FAMILIES: een nieuw model valt automatisch onder
-# dit contract (zie `RacePredictor` in models/baselines.py).
+# Both baselines plus every family from MODEL_FAMILIES: a new model automatically falls under
+# this contract (see `RacePredictor` in models/baselines.py).
 ALL_PREDICTORS: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,
     "championship_points": ChampionshipPointsBaseline,
@@ -88,18 +88,18 @@ def test_every_predictor_returns_unique_ranks_without_race_labels(make_predictor
 
     predictor = make_predictor().fit(train)
     with_labels = predictor.predict(race)
-    # De uitslag van de voorspelde race is een label: zonder die kolommen dezelfde voorspelling.
+    # The result of the predicted race is a label: without those columns the same prediction.
     without_labels = predictor.predict(race.drop(columns=LABEL_COLUMNS))
 
     assert with_labels.index.equals(race.index)
     assert sorted(with_labels.tolist()) == list(range(1, len(race) + 1))
     pd.testing.assert_series_equal(with_labels, without_labels)
-    # `fit` en `predict` passen hun invoer niet aan.
+    # `fit` and `predict` do not modify their input.
     pd.testing.assert_frame_equal(train, train_before)
     pd.testing.assert_frame_equal(race, race_before)
 
 
-# --- XGBoost-voorspellers ---
+# --- XGBoost predictors ---
 
 
 @pytest.mark.parametrize("predictor_class", [XGBRegressorPredictor, XGBRankerPredictor])
@@ -113,7 +113,7 @@ def test_xgboost_predictors_follow_strong_signal(predictor_class):
 
 
 def test_ndcg_ranker_gets_top_of_field_right():
-    # NDCG weegt de achterhoede nauwelijks (gain 2^label − 1), dus alleen de top moet kloppen.
+    # NDCG hardly weighs the back of the field (gain 2^label − 1), so only the top has to be right.
     train, race = _split(_table())
 
     predicted = (
@@ -164,7 +164,7 @@ def test_ranker_trains_on_reversed_finish_grouped_per_race(monkeypatch):
 
     XGBRankerPredictor(["x"]).fit(train)
 
-    # Gesorteerd per race (2020-2 vóór 2021-1) en binnen een race op driver_id.
+    # Sorted per race (2020-2 before 2021-1) and within a race on driver_id.
     assert captured["qid"].tolist() == [0, 0, 0, 1, 1]
     assert captured["features"]["x"].tolist() == [4.0, 5.0, 2.0, 3.0, 1.0]
     assert captured["label"].tolist() == [2, 1, 0, 0, 1]
@@ -188,11 +188,11 @@ def test_xgboost_predictors_validate_input(predictor_class):
 
     with pytest.raises(RuntimeError, match="fit"):
         predictor_class(FEATURES).predict(race)
-    with pytest.raises(ValueError, match="featurekolommen"):
+    with pytest.raises(ValueError, match="feature columns"):
         predictor_class(["missing"], **FAST).fit(train)
-    with pytest.raises(ValueError, match="minstens één"):
+    with pytest.raises(ValueError, match="at least one"):
         predictor_class([])
-    with pytest.raises(ValueError, match="uniek"):
+    with pytest.raises(ValueError, match="unique"):
         predictor_class(["noise", "noise"])
     with pytest.raises(ValueError, match="objective"):
         predictor_class(FEATURES, objective="reg:absoluteerror")
@@ -205,7 +205,7 @@ def test_ranker_requires_race_keys_and_valid_finish_positions():
 
     with pytest.raises(ValueError, match="season"):
         XGBRankerPredictor(FEATURES).fit(train.drop(columns="season"))
-    with pytest.raises(ValueError, match="aantal deelnemers"):
+    with pytest.raises(ValueError, match="number of participants"):
         XGBRankerPredictor(FEATURES).fit(train.assign(finish_position=train["finish_position"] + 1))
 
 
@@ -241,7 +241,7 @@ def test_ridge_feature_importance_returns_standardised_coefficients():
     importance = predictor.feature_importance(train).set_index("feature")["coefficient"]
 
     assert importance.index.tolist() == FEATURES
-    # Een hogere startpositie (verder achteraan) voorspelt een hogere finish.
+    # A higher start position (further back) predicts a higher finish.
     assert importance["start_position"] > abs(importance["noise"]) >= 0
 
 
@@ -250,12 +250,12 @@ def test_ndcg_ranker_uses_ndcg_objective_with_same_race_groups(monkeypatch):
 
     def fake_init(self, **kwargs):
         captured.update(kwargs)
-        raise RuntimeError("gestopt na init")
+        raise RuntimeError("stopped after init")
 
     monkeypatch.setattr(xgb.XGBRanker, "__init__", fake_init)
     train, _ = _split(_table())
 
-    with pytest.raises(RuntimeError, match="gestopt"):
+    with pytest.raises(RuntimeError, match="stopped"):
         XGBNDCGRankerPredictor(FEATURES).fit(train)
 
     assert captured["objective"] == "rank:ndcg"

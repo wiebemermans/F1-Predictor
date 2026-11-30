@@ -1,15 +1,14 @@
-"""De twee automatische blokken in README.md (`f1 readme`).
+"""The two automatic blocks in README.md (`f1 readme`).
 
-- Tussen `README_START` en `README_END`: de top 3 van de chronologisch laatste voorspelling van
-  vóór de race (`result_known: false`). Retrospectieve voorspellingen tellen niet mee.
-- Tussen `SCORE_START` en `SCORE_END`: de positiescore van de laatst gescoorde race en het
-  gemiddelde over alle gescoorde races, voor de voorspelling en voor de kwalificatievolgorde,
-  uit `output/prediction_history.json` (`f1 evaluate`).
+- Between `README_START` and `README_END`: the top 3 of the chronologically latest pre-race
+  prediction (`result_known: false`). Retrospective predictions do not count.
+- Between `SCORE_START` and `SCORE_END`: the position score of the last scored race and the
+  average over all scored races, for the prediction and for the qualifying order, from
+  `output/prediction_history.json` (`f1 evaluate`).
 
-Een blok zonder bron (nog geen voorspelling vooraf, nog geen gescoorde race) blijft staan zoals
-het is. Het bestand wordt alleen herschreven als een blok verandert: bij een nieuwe voorspelling,
-een andere top 3 (een gecorrigeerde kwalificatie) of een nieuwe gescoorde race. Een geplande
-run zonder nieuws maakt zo geen commit.
+A block without a source (no pre-race prediction yet, no scored race yet) stays as it is. The
+file is only rewritten when a block changes: on a new prediction, a different top 3 (a corrected
+qualifying) or a newly scored race. A scheduled run without news therefore makes no commit.
 """
 
 import logging
@@ -30,8 +29,8 @@ from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, README_PATH
 
 log = logging.getLogger(__name__)
 
-README_START = "<!-- voorspelling:start -->"
-README_END = "<!-- voorspelling:end -->"
+README_START = "<!-- prediction:start -->"
+README_END = "<!-- prediction:end -->"
 SCORE_START = "<!-- score:start -->"
 SCORE_END = "<!-- score:end -->"
 TOP = 3
@@ -46,13 +45,13 @@ _SCORE_BLOCK = _pattern(SCORE_START, SCORE_END)
 
 
 class ReadmeError(ValueError):
-    """README.md heeft geen bruikbare blokken voor de voorspelling en de score."""
+    """README.md has no usable blocks for the prediction and the score."""
 
 
 def latest_pre_race_prediction(
     predictions_dir: Path = PREDICTIONS_DIR,
 ) -> tuple[Path, dict[str, Any]] | None:
-    """Pad en inhoud van de chronologisch laatste voorspelling van vóór de race, of `None`."""
+    """Path and content of the chronologically latest pre-race prediction, or `None`."""
     for _, path in reversed(saved_predictions(predictions_dir)):
         payload = read_json(path)
         if payload is not None and payload.get("result_known") is False:
@@ -61,14 +60,14 @@ def latest_pre_race_prediction(
 
 
 def format_top(payload: Mapping[str, Any], link: str) -> list[str]:
-    """De Markdown-regels voor de top 3 van één voorspelling, met een link naar de JSON."""
+    """The Markdown lines for the top 3 of one prediction, with a link to the JSON."""
     race = payload["race"]
     rows = sorted(payload["predictions"], key=lambda row: row["predicted_position"])[:TOP]
     lines = [
-        f"**{race['race_name']} {race['season']}** (ronde {race['round']}, race op "
-        f"{race['date']}), voorspeld na de kwalificatie met model `{payload['model']['name']}`:",
+        f"**{race['race_name']} {race['season']}** (round {race['round']}, race on "
+        f"{race['date']}), predicted after qualifying with model `{payload['model']['name']}`:",
         "",
-        "| Pos | Coureur | Team | Kwalificatie |",
+        "| Pos | Driver | Team | Qualifying |",
         "|---:|---|---|---:|",
     ]
     for row in rows:
@@ -77,15 +76,15 @@ def format_top(payload: Mapping[str, Any], link: str) -> list[str]:
         lines.append(
             f"| {row['predicted_position']} | {driver} | {row['constructor_id']} | {quali} |"
         )
-    lines += ["", f"[Volledige voorspelling]({link})"]
+    lines += ["", f"[Full prediction]({link})"]
     return lines
 
 
 def format_score(history: Mapping[str, Any], link: str) -> list[str] | None:
-    """De Markdown-regels voor het scoreblok, of `None` als er nog geen race een score heeft.
+    """The Markdown lines for the score block, or `None` if no race has a score yet.
 
-    "Vorige race" is de laatste race met een positiescore; het gemiddelde en het aantal races
-    tellen alleen races met een score. Een historiek van vóór de positiescore geeft `None`.
+    "Previous race" is the last race with a position score; the average and the number of races
+    only count races with a score. A history from before the position score gives `None`.
     """
     races = history.get("races") or []
     scored = [
@@ -101,15 +100,15 @@ def format_score(history: Mapping[str, Any], link: str) -> list[str] | None:
     reference_average, _ = average_position_score(races, REFERENCE)
     races_label = "1 race" if count == 1 else f"{count} races"
     return [
-        "| Positiescore | Voorspelling | Kwalificatievolgorde |",
+        "| Position score | Prediction | Qualifying order |",
         "|---|---:|---:|",
-        f"| Vorige race: {race['race_name']} {race['season']} (ronde {race['round']}) "
+        f"| Previous race: {race['race_name']} {race['season']} (round {race['round']}) "
         f"| {format_position_score(last['scores'][PREDICTION_LABEL]['position_score'])} "
         f"| {format_position_score(last['scores'][REFERENCE].get('position_score'))} |",
-        f"| Gemiddelde ({races_label}) | {format_position_score(model_average)} "
+        f"| Average ({races_label}) | {format_position_score(model_average)} "
         f"| {format_position_score(reference_average)} |",
         "",
-        f"[Alle scores per race]({link})",
+        f"[All scores per race]({link})",
     ]
 
 
@@ -118,7 +117,7 @@ def _block_span(
 ) -> tuple[int, int]:
     match = pattern.search(text)
     if text.count(start) != 1 or text.count(end) != 1 or match is None:
-        raise ReadmeError(f"{path} moet precies één blok tussen {start} en {end} bevatten")
+        raise ReadmeError(f"{path} must contain exactly one block between {start} and {end}")
     return match.span()
 
 
@@ -126,7 +125,7 @@ def _replace_block(
     text: str, pattern: re.Pattern[str], start: str, end: str, lines: list[str], newline: str
 ) -> str:
     block = newline.join([start, *lines, end])
-    # Een functie als vervanging: backslashes in de tekst zijn dan geen escapes.
+    # A function as replacement: backslashes in the text are then not treated as escapes.
     return pattern.sub(lambda _: block, text)
 
 
@@ -135,24 +134,23 @@ def update_readme(
     predictions_dir: Path = PREDICTIONS_DIR,
     history_path: Path = HISTORY_PATH,
 ) -> bool:
-    """Werk beide blokken in README.md bij; `True` als er geschreven is.
+    """Update both blocks in README.md; `True` if the file was written.
 
-    Beide markeringsparen moeten precies één keer voorkomen (start vóór einde) en de blokken
-    mogen niet overlappen; anders volgt een `ReadmeError`, ook als er niets te schrijven is.
-    De regeleinden van het bestand blijven behouden (CRLF in een Windows-checkout, LF in de
-    workflow).
+    Both marker pairs must occur exactly once (start before end) and the blocks must not
+    overlap; otherwise a `ReadmeError` follows, even if there is nothing to write. The line
+    endings of the file are preserved (CRLF in a Windows checkout, LF in the workflow).
     """
     text = readme_path.read_text(encoding="utf-8", newline="")
     prediction_span = _block_span(text, README_START, README_END, _BLOCK, readme_path)
     score_span = _block_span(text, SCORE_START, SCORE_END, _SCORE_BLOCK, readme_path)
     if prediction_span[0] < score_span[1] and score_span[0] < prediction_span[1]:
-        raise ReadmeError(f"{readme_path}: de blokken {README_START} en {SCORE_START} overlappen")
+        raise ReadmeError(f"{readme_path}: the blocks {README_START} and {SCORE_START} overlap")
 
     newline = "\r\n" if "\r\n" in text else "\n"
     updated = text
     latest = latest_pre_race_prediction(predictions_dir)
     if latest is None:
-        log.info("Nog geen voorspelling van vóór een race; het voorspellingsblok blijft staan")
+        log.info("No pre-race prediction yet; the prediction block stays as it is")
     else:
         path, payload = latest
         link = path.relative_to(readme_path.parent, walk_up=True).as_posix()
@@ -163,16 +161,16 @@ def update_readme(
     link = history_path.relative_to(readme_path.parent, walk_up=True).as_posix()
     score = None if history is None else format_score(history, link)
     if score is None:
-        log.info("Nog geen gescoorde race in %s; het scoreblok blijft staan", history_path)
+        log.info("No scored race in %s yet; the score block stays as it is", history_path)
     else:
         updated = _replace_block(updated, _SCORE_BLOCK, SCORE_START, SCORE_END, score, newline)
 
     if updated == text:
-        log.info("%s is al bijgewerkt; niet herschreven", readme_path)
+        log.info("%s is already up to date; not rewritten", readme_path)
         return False
     write_atomic(
         readme_path,
         lambda temporary: temporary.write_text(updated, encoding="utf-8", newline=""),
     )
-    log.info("%s bijgewerkt", readme_path)
+    log.info("%s updated", readme_path)
     return True

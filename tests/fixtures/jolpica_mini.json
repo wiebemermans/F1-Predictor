@@ -1,5 +1,5 @@
 {
-  "_beschrijving": "Mini-dataset voor tests/test_pipeline.py: race-blokken per API-pad, zoals Jolpica ze in MRData.RaceTable.Races teruggeeft. Structuur en veldnamen volgen de echte API (alleen de velden die data/parse.py leest, plus enkele herkenningsvelden); coureurs, teams en uitslagen zijn verzonnen. 2023-1: pitlane-start (fay, grid 0 na P6 in de kwalificatie), statussen uit het oude vocabulaire. 2023-2: sprintweekend, dex zonder kwalificatietijd. 2024-1: zelfde circuit als 2023-1, statussen uit het nieuwe vocabulaire. 2024-2: alleen kwalificatie (race nog niet gereden), rookie gus vervangt fay. \"2024\" is de racekalender (rondes 1-3, met start van kwalificatie en race in UTC). \"_uitslag_2024_2\" is geen API-pad: het raceweekend in test_pipeline.py voegt deze uitslag na de race toe aan \"2024/results\"; reserve hal vervangt dan dex, die wel kwalificeerde.",
+  "_description": "Mini dataset for tests/test_pipeline.py: race blocks per API path, as Jolpica returns them in MRData.RaceTable.Races. Structure and field names follow the real API (only the fields that data/parse.py reads, plus a few identifying fields); drivers, teams and results are made up. 2023-1: pit-lane start (fay, grid 0 after P6 in qualifying), statuses from the old vocabulary. 2023-2: sprint weekend, dex without a qualifying time. 2024-1: same circuit as 2023-1, statuses from the new vocabulary. 2024-2: qualifying only (race not run yet), rookie gus replaces fay. \"2024\" is the race calendar (rounds 1-3, with start of qualifying and race in UTC). \"_result_2024_2\" is not an API path: the race weekend in test_pipeline.py adds this result after the race to \"2024/results\"; reserve hal then replaces dex, who did qualify.",
   "2023/results": [
     {
       "season": "2023", "round": "1", "raceName": "Alpha Grand Prix",
@@ -134,7 +134,7 @@
       "Qualifying": {"date": "2024-03-23", "time": "15:00:00Z"}
     }
   ],
-  "_uitslag_2024_2": {
+  "_result_2024_2": {
     "season": "2024", "round": "2", "raceName": "Bravo Grand Prix",
     "Circuit": {"circuitId": "bravo_park", "circuitName": "Bravo Park"},
     "date": "2024-03-17", "time": "14:00:00Z",

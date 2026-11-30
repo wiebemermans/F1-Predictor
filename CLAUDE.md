@@ -6,9 +6,9 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
 
 ## Required reading
 
-- Working rules for LLMs (Dutch, binding; language, branches, commits, co-author lines):
+- Working rules for LLMs (binding; language, branches, commits, co-author lines):
   @.github/agent-instructions.md
-- Phased plan with checkboxes (Dutch): `F1-voorspelmodel-stappenplan.md`. Check which phase is
+- Phased plan with checkboxes: `F1-prediction-model-roadmap.md`. Check which phase is
   active before starting work, and tick boxes / update the phase's docs when a task is done.
 - Project layout and quality checks: `docs/development.md` (imported under Layout).
 - Data columns and which ones are pre-race vs. labels: `docs/data_schema.md`.
@@ -39,7 +39,7 @@ uv run f1 tune                            # grid on validation seasons -> output
 uv run f1 backtest                        # baselines + model.tuned -> backtest_models.csv, model_comparison.csv/.json
 uv run f1 train                           # model.final -> output/models/ + output/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
-uv run f1 predict --next                  # next race from the calendar; exit 0 with "niets te voorspellen" before qualifying
+uv run f1 predict --next                  # next race from the calendar; exit 0 with "nothing to predict" before qualifying
 uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
 uv run f1 readme                          # top 3 of the latest pre-race prediction + position score -> two blocks in README.md
 uv run python -m f1_predictor.evaluation.explore   # exploration report -> output/ + docs/exploration.md
@@ -52,7 +52,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 
 ## Layout
 
-The layout per folder and module lives in `docs/development.md` (Dutch). It is imported here, so
+The layout per folder and module lives in `docs/development.md`. It is imported here, so
 it is always in context:
 
 @docs/development.md

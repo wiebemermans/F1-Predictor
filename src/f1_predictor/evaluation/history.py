@@ -1,11 +1,11 @@
-"""Voorspellingen van vóór de race tegen de echte uitslag (`f1 evaluate`).
+"""Pre-race predictions against the real result (`f1 evaluate`).
 
-De backtest scoort elke race achteraf. Deze historiek scoort de voorspellingen die echt vóór
-de race gemaakt en bewaard zijn (`output/predictions/`, `result_known: false`), zodra hun
-uitslag in de lokale data staat. Retrospectieve voorspellingen tellen niet mee: die staan al
-in de backtest. Naast de backtestmetrics krijgt elke race een positiescore (alleen geklasseerde
-finishers, zie `metrics.position_score`) en per coureur de rang en het verschil binnen die
-groep. Het JSON-formaat staat in `docs/usage.md`.
+The backtest scores every race afterwards. This history scores the predictions that were really
+made and saved before the race (`output/predictions/`, `result_known: false`), as soon as their
+result is in the local data. Retrospective predictions do not count: they are already in the
+backtest. Besides the backtest metrics, every race gets a position score (classified finishers
+only, see `metrics.position_score`) and, per driver, the rank and the difference within that
+group. The JSON format is described in `docs/usage.md`.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ from .model_selection import summarize_backtest
 log = logging.getLogger(__name__)
 
 HISTORY_SCHEMA_VERSION = 1
-# Vast label voor de bewaarde voorspellingen, ook als het eindmodel ooit wisselt: de
-# samenvatting vergelijkt dan alle voorspellingen vooraf met de kwalificatiebaseline.
+# Fixed label for the saved predictions, even if the final model ever changes: the summary then
+# compares all pre-race predictions with the qualifying baseline.
 PREDICTION_LABEL = "prediction"
 REFERENCE = "qualifying_position"
 DRIVER_COLUMNS = [
@@ -50,19 +50,18 @@ DRIVER_COLUMNS = [
 
 
 def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[str, Any] | None:
-    """Score één voorspelling vooraf tegen de uitslag van die race.
+    """Score one pre-race prediction against the result of that race.
 
-    Het veld van de voorspelling (de kwalificatie) en dat van de uitslag (inclusief
-    niet-starters) kunnen verschillen. Alleen coureurs die in beide staan tellen; binnen die
-    groep worden de voorspelde en de officiële volgorde allebei hernummerd tot 1..k. De
-    kwalificatiebaseline krijgt dezelfde coureurs en de `quali_position` uit de voorspelling,
-    dus precies de informatie van het voorspelmoment. Zonder gemeenschappelijke coureurs:
-    `None`.
+    The field of the prediction (qualifying) and that of the result (including non-starters)
+    can differ. Only drivers who are in both count; within that group the predicted and the
+    official order are both renumbered to 1..k. The qualifying baseline gets the same drivers
+    and the `quali_position` from the prediction, so exactly the information of the prediction
+    moment. Without common drivers: `None`.
 
-    De positiescore telt daarbinnen alleen de geklasseerde coureurs. Hun rang binnen die groep
-    staat per coureur in `classified_predicted_rank` en `classified_finish_rank`, met
-    `classified_error` = uitslag − voorspeld (positief: verder achteraan dan voorspeld); voor
-    niet-geklasseerde coureurs zijn die drie leeg.
+    Within that, the position score counts only the classified drivers. Their rank within that
+    group is stored per driver in `classified_predicted_rank` and `classified_finish_rank`, with
+    `classified_error` = result − predicted (positive: further back than predicted); for
+    unclassified drivers those three are empty.
     """
     predicted = pd.DataFrame(prediction["predictions"])
     result = race[["driver_id", "finish_position", "position_text", "status"]]
@@ -70,7 +69,7 @@ def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[
     not_in_prediction = sorted(set(result["driver_id"]) - set(predicted["driver_id"]))
     merged = predicted.merge(result, on="driver_id", how="inner", validate="one_to_one")
     if merged.empty:
-        log.warning("Geen enkele coureur staat zowel in de voorspelling als in de uitslag")
+        log.warning("No driver is in both the prediction and the result")
         return None
 
     merged = merged.sort_values(["predicted_position", "driver_id"], kind="stable")
@@ -105,11 +104,11 @@ def evaluate_predictions(
     *,
     run: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """De historiek van alle voorspellingen vooraf waarvan de uitslag nu bekend is.
+    """The history of all pre-race predictions whose result is now known.
 
-    Per race blijven de modelnaam en het tijdstip uit het voorspellingsbestand staan: een
-    latere wijziging van de configuratie herschrijft de historiek niet. De samenvatting is
-    `summarize_backtest` met de kwalificatiebaseline als referentie.
+    Per race the model name and the time from the prediction file are kept: a later change of
+    the configuration does not rewrite the history. The summary is `summarize_backtest` with the
+    qualifying baseline as reference.
     """
     results = load_all_results(data_dir)
     races: list[dict[str, Any]] = []
@@ -119,11 +118,11 @@ def evaluate_predictions(
         if prediction is None:
             continue
         if prediction.get("result_known") is not False:
-            log.debug("%s is retrospectief en telt niet mee", path.name)
+            log.debug("%s is retrospective and does not count", path.name)
             continue
         race = results.loc[(results["season"] == season) & (results["round"] == round_number)]
         if race.empty:
-            log.info("%d ronde %d: nog geen uitslag in de lokale data", season, round_number)
+            log.info("%d round %d: no result in the local data yet", season, round_number)
             continue
         scored = score_prediction(prediction, race)
         if scored is None:
@@ -157,16 +156,16 @@ def evaluate_predictions(
 
 
 def write_prediction_history(payload: Mapping[str, Any], output_path: Path = HISTORY_PATH) -> Path:
-    """Schrijf de historiek, ook zonder races; alleen bij een inhoudelijke wijziging."""
+    """Write the history, also without races; only on a substantive change."""
     if write_json_if_changed(output_path, payload):
-        log.info("Historiek opgeslagen: %s", output_path)
+        log.info("History saved: %s", output_path)
     else:
-        log.info("Historiek ongewijzigd, niet herschreven: %s", output_path)
+        log.info("History unchanged, not rewritten: %s", output_path)
     return output_path
 
 
 def format_position_score(value: float | None) -> str:
-    """Positiescore afgerond op een geheel getal, of "-" zonder score."""
+    """Position score rounded to an integer, or "-" without a score."""
     return "-" if value is None else str(round(value))
 
 
@@ -179,10 +178,10 @@ def _races_label(count: int, noun: str = "race") -> str:
 
 
 def average_position_score(races: list[Mapping[str, Any]], label: str) -> tuple[float | None, int]:
-    """Gemiddelde positiescore van `label` over de races mét een score, en hun aantal.
+    """Average position score of `label` over the races with a score, and their number.
 
-    Races zonder score (minder dan twee geklasseerde coureurs, of een historiek van vóór de
-    positiescore) tellen niet mee.
+    Races without a score (fewer than two classified drivers, or a history from before the
+    position score) do not count.
     """
     scores = [
         value
@@ -193,20 +192,20 @@ def average_position_score(races: list[Mapping[str, Any]], label: str) -> tuple[
 
 
 def format_history(payload: Mapping[str, Any]) -> str:
-    """Leesbare tabel van de historiek voor de terminal."""
+    """Readable table of the history for the terminal."""
     races = payload["races"]
     if not races:
-        return "Nog geen voorspellingen van vóór de race met een bekende uitslag."
+        return "No pre-race predictions with a known result yet."
     lines = [
-        f"Voorspellingen vooraf tegen de uitslag ({_races_label(len(races))})",
-        f"{'Race':<34} {'MAE':>5} {'Kwal.':>6} {'Score':>6} {'Kwal.':>6} {'Winnaar':>8} "
+        f"Pre-race predictions against the result ({_races_label(len(races))})",
+        f"{'Race':<34} {'MAE':>5} {'Qual.':>6} {'Score':>6} {'Qual.':>6} {'Winner':>8} "
         f"{'Podium':>7}",
     ]
     for entry in races:
         model = entry["scores"][PREDICTION_LABEL]
         reference = entry["scores"][REFERENCE]
         name = _race_label(entry["race"])
-        winner = "goed" if model["winner_hit"] else "fout"
+        winner = "hit" if model["winner_hit"] else "miss"
         lines.append(
             f"{name[:34]:<34} {model['mae_positions']:>5.2f} {reference['mae_positions']:>6.2f} "
             f"{format_position_score(model.get('position_score')):>6} "
@@ -216,24 +215,24 @@ def format_history(payload: Mapping[str, Any]) -> str:
     rows = {row["model"]: row for row in payload["summary"]}
     model, reference = rows[PREDICTION_LABEL], rows[REFERENCE]
     lines.append(
-        f"Gemiddeld: MAE {model['mae_positions']:.2f} tegen {reference['mae_positions']:.2f} "
-        f"voor de kwalificatievolgorde (ΔMAE {model['delta_mae']:+.2f})"
+        f"Average: MAE {model['mae_positions']:.2f} against {reference['mae_positions']:.2f} "
+        f"for the qualifying order (ΔMAE {model['delta_mae']:+.2f})"
     )
     model_score, count = average_position_score(races, PREDICTION_LABEL)
     reference_score, _ = average_position_score(races, REFERENCE)
     lines.append(
-        f"Gemiddeld: positiescore {format_position_score(model_score)} tegen "
-        f"{format_position_score(reference_score)} voor de kwalificatievolgorde "
-        f"({_races_label(count)} met een score)"
+        f"Average: position score {format_position_score(model_score)} against "
+        f"{format_position_score(reference_score)} for the qualifying order "
+        f"({_races_label(count)} with a score)"
     )
     return "\n".join(lines)
 
 
 def format_race(entry: Mapping[str, Any]) -> str:
-    """Per geklasseerde coureur de voorspelde plaats, de uitslag en het verschil, voor de terminal.
+    """Per classified driver the predicted place, the result and the difference, for the terminal.
 
-    De plaatsen zijn die binnen de geklasseerde coureurs, dus precies wat de positiescore telt.
-    Niet-geklasseerde coureurs staan op de laatste regel, met hun `position_text`.
+    The places are those within the classified drivers, so exactly what the position score
+    counts. Unclassified drivers are on the last line, with their `position_text`.
     """
     model = entry["scores"][PREDICTION_LABEL]
     reference = entry["scores"][REFERENCE]
@@ -243,18 +242,17 @@ def format_race(entry: Mapping[str, Any]) -> str:
         key=lambda row: row["classified_predicted_rank"],
     )
     lines = [
-        f"{_race_label(entry['race'])}: positiescore "
-        f"{format_position_score(model.get('position_score'))} tegen "
-        f"{format_position_score(reference.get('position_score'))} voor de kwalificatievolgorde",
-        f"Plaatsen binnen de {len(classified)} geklasseerde coureurs; "
-        "verschil = uitslag − voorspeld",
-        f"{'Coureur':<8} {'Voorspeld':>9} {'Uitslag':>8} {'Verschil':>9}",
+        f"{_race_label(entry['race'])}: position score "
+        f"{format_position_score(model.get('position_score'))} against "
+        f"{format_position_score(reference.get('position_score'))} for the qualifying order",
+        f"Places within the {len(classified)} classified drivers; difference = result − predicted",
+        f"{'Driver':<8} {'Predicted':>9} {'Result':>8} {'Difference':>10}",
     ]
     for row in classified:
         error = row["classified_error"]
         lines.append(
             f"{row['driver_code'] or row['driver_id']:<8} {row['classified_predicted_rank']:>9} "
-            f"{row['classified_finish_rank']:>8} {'0' if error == 0 else f'{error:+d}':>9}"
+            f"{row['classified_finish_rank']:>8} {'0' if error == 0 else f'{error:+d}':>10}"
         )
     not_classified = [
         f"{row['driver_code'] or row['driver_id']} ({row['position_text']})"
@@ -262,5 +260,5 @@ def format_race(entry: Mapping[str, Any]) -> str:
         if row["classified_predicted_rank"] is None
     ]
     if not_classified:
-        lines.append(f"Niet geklasseerd, telt niet mee: {', '.join(not_classified)}")
+        lines.append(f"Not classified, does not count: {', '.join(not_classified)}")
     return "\n".join(lines)

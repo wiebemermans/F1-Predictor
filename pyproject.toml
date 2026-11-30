@@ -1,7 +1,7 @@
 [project]
 name = "f1-predictor"
 version = "0.1.0"
-description = "Voorspelt F1-raceuitslagen na de kwalificatie, met een walk-forward backtest tegen baselines."
+description = "Predicts F1 race results after qualifying, with a walk-forward backtest against baselines."
 readme = "README.md"
 authors = [
     { name = "WiebeM-2468137", email = "wiebe.mermans@student.uhasselt.be" }
@@ -40,17 +40,17 @@ line-length = 100
 
 [tool.ruff.lint]
 select = [
-    "E",   # pycodestyle-fouten
-    "F",   # pyflakes (ongebruikte imports/variabelen)
-    "I",   # import-sortering
-    "UP",  # moderniseer syntax voor je Python-versie
-    "B",   # veelvoorkomende bugs
+    "E",   # pycodestyle errors
+    "F",   # pyflakes (unused imports/variables)
+    "I",   # import sorting
+    "UP",  # modernise syntax for your Python version
+    "B",   # common bugs
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# `uv run pytest --cov` meet de dekking en faalt onder `fail_under` (zie docs/testing.md).
+# `uv run pytest --cov` measures coverage and fails below `fail_under` (see docs/testing.md).
 [tool.coverage.run]
 source = ["f1_predictor"]
 branch = true

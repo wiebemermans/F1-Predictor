@@ -1,82 +1,82 @@
 # F1 Predictor
 
-Een machine-learningmodel dat de uitslag van Formule 1-races voorspelt, getest met een walk-forward backtest tegen eenvoudige baselines (kwalificatievolgorde en kampioenschapsstand).
+A machine-learning model that predicts the results of Formula 1 races, tested with a walk-forward backtest against simple baselines (qualifying order and championship standings).
 
 ![CI](https://github.com/wiebemermans/F1-Predictor/actions/workflows/ci.yml/badge.svg)
 
 Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 
-## Laatste voorspelling
+## Latest prediction
 
-<!-- voorspelling:start -->
-**Qatar Grand Prix 2026** (ronde 22, race op 2026-11-29), voorspeld na de kwalificatie met model `xgb_ranker_d2_n50_all`:
+<!-- prediction:start -->
+**Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
 
-| Pos | Coureur | Team | Kwalificatie |
+| Pos | Driver | Team | Qualifying |
 |---:|---|---|---:|
 | 1 | ANT | mercedes | P2 |
 | 2 | RUS | mercedes | P1 |
 | 3 | NOR | mclaren | P3 |
 
-[Volledige voorspelling](output/predictions/2026-22.json)
-<!-- voorspelling:end -->
+[Full prediction](output/predictions/2026-22.json)
+<!-- prediction:end -->
 
-Dit blok wordt automatisch bijgewerkt na elke kwalificatie ([docs/automation.md](docs/automation.md)).
+This block is updated automatically after every qualifying ([docs/automation.md](docs/automation.md)).
 
-## Score van de voorspellingen
+## Prediction scores
 
 <!-- score:start -->
-| Positiescore | Voorspelling | Kwalificatievolgorde |
+| Position score | Prediction | Qualifying order |
 |---|---:|---:|
-| Vorige race: Qatar Grand Prix 2026 (ronde 22) | 85 | 78 |
-| Gemiddelde (1 race) | 85 | 78 |
+| Previous race: Qatar Grand Prix 2026 (round 22) | 85 | 78 |
+| Average (1 race) | 85 | 78 |
 
-[Alle scores per race](output/prediction_history.json)
+[All scores per race](output/prediction_history.json)
 <!-- score:end -->
 
-De positiescore vergelijkt de voorspelde volgorde met de uitslag: 100 is perfect, 0 is even goed als een willekeurige volgorde, en elke plaats ernaast kost punten. Alleen geklasseerde coureurs tellen (ook wie laat uitviel maar toch geklasseerd werd); niet-geklasseerde uitvallers, niet-starters en diskwalificaties niet. De kwalificatievolgorde op dezelfde coureurs is de referentie. Uitleg: [docs/evaluation.md](docs/evaluation.md#positiescore); de scores van de backtest staan in [docs/model.md](docs/model.md). Dit blok wordt na elke race automatisch bijgewerkt.
+The position score compares the predicted order with the result: 100 is perfect, 0 is as good as a random order, and every place off costs points. Only classified drivers count (including those who retired late but were still classified); unclassified retirements, non-starters and disqualifications do not. The qualifying order on the same drivers is the reference. Explanation: [docs/evaluation.md](docs/evaluation.md#position-score); the backtest scores are in [docs/model.md](docs/model.md). This block is updated automatically after every race.
 
-## Transparantie
+## Transparency
 
-Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM). De code en resultaten worden waar mogelijk gecontroleerd met tests, linting en reproduceerbare analyses; LLM-gebruik vervangt die controles of menselijke beoordeling niet.
+This project was largely developed with the help of a large language model (LLM). The code and results are checked with tests, linting and reproducible analyses where possible; LLM use does not replace those checks or human review.
 
-## Documentatie
+## Documentation
 
-- [Ontwikkelomgeving, projectindeling en kwaliteitscontroles](docs/development.md)
-- [Datapipeline en data ophalen](docs/data_pipeline.md)
-- [Dataschema en leakagegrenzen](docs/data_schema.md)
-- [Data verkennen](docs/exploration.md)
-- [Baselines, metrics en backtestmethode](docs/evaluation.md)
-- [Features, leakage-tests en experimentenlogboek](docs/features.md)
-- [Model, tuning en vergelijking met de baselines](docs/model.md)
-- [Gebruik: configuratie, CLI-commando's en JSON-uitvoer](docs/usage.md)
-- [Tests, coverage, integratietest en CI](docs/testing.md)
-- [Automatisering met GitHub Actions](docs/automation.md)
-- [Volledig stappenplan](F1-voorspelmodel-stappenplan.md)
+- [Development environment, project layout and quality checks](docs/development.md)
+- [Data pipeline and fetching data](docs/data_pipeline.md)
+- [Data schema and leakage boundaries](docs/data_schema.md)
+- [Data exploration](docs/exploration.md)
+- [Baselines, metrics and backtest method](docs/evaluation.md)
+- [Features, leakage tests and experiment log](docs/features.md)
+- [Model, tuning and comparison with the baselines](docs/model.md)
+- [Usage: configuration, CLI commands and JSON output](docs/usage.md)
+- [Tests, coverage, integration test and CI](docs/testing.md)
+- [Automation with GitHub Actions](docs/automation.md)
+- [Full roadmap](F1-prediction-model-roadmap.md)
 
-## Snel starten
+## Quick start
 
-Met Git en [uv](https://docs.astral.sh/uv/) geïnstalleerd zijn vier commando's genoeg voor een
-voorspelling. Die kan pas na de kwalificatie:
+With Git and [uv](https://docs.astral.sh/uv/) installed, four commands are enough for a
+prediction. It is only possible after qualifying:
 
 ```powershell
 git clone https://github.com/wiebemermans/F1-Predictor.git; cd F1-Predictor
 uv sync --locked
-uv run f1 fetch                                # seizoenen 2014 t/m nu -> data/raw/
-uv run f1 predict --season 2026 --round 22     # na de kwalificatie, vóór de race
+uv run f1 fetch                                # seasons 2014 up to now -> data/raw/
+uv run f1 predict --season 2026 --round 22     # after qualifying, before the race
 ```
 
-De uitvoer, alle commando's, de configuratie in [`config/config.yaml`](config/config.yaml) en het
-JSON-formaat staan in [docs/usage.md](docs/usage.md). De voorspelling en de score hierboven
-werkt het project elk raceweekend zelf bij: [docs/automation.md](docs/automation.md).
+The output, all commands, the configuration in [`config/config.yaml`](config/config.yaml) and the
+JSON format are described in [docs/usage.md](docs/usage.md). The prediction and the score above
+are updated by the project itself every race weekend: [docs/automation.md](docs/automation.md).
 
-## Backtests en model
+## Backtests and model
 
-De backtest is walk-forward: elke race wordt voorspeld met alleen eerdere races als training, de
-eerste 20 races zijn alleen trainingshistorie. Op de holdout (2022 en later) verslaan de modellen
-de kwalificatiebaseline bescheiden op MAE en Spearman, maar voorspellen ze de winnaar niet vaker
-juist dan de regel "de polesitter wint". De commando's staan in
-[docs/usage.md](docs/usage.md#commandos), de scores van de modellen tegen de baselines in
-[docs/model.md](docs/model.md#vergelijking-met-de-baselines) en de featurekeuze in het
-[experimentenlogboek](docs/features.md#experimentenlogboek).
+The backtest is walk-forward: every race is predicted with only earlier races as training, the
+first 20 races are training history only. On the holdout (2022 and later) the models beat the
+qualifying baseline modestly on MAE and Spearman, but they do not predict the winner correctly
+more often than the rule "the pole sitter wins". The commands are described in
+[docs/usage.md](docs/usage.md#commands), the scores of the models against the baselines in
+[docs/model.md](docs/model.md#comparison-with-the-baselines) and the feature choice in the
+[experiment log](docs/features.md#experiment-log).
 
 > 🚧 Work in progress

@@ -1,4 +1,4 @@
-"""Bouw per seizoen één tabel (results + qualifying + sprint) en sla op als parquet."""
+"""Build one table per season (results + qualifying + sprint) and save it as parquet."""
 
 from __future__ import annotations
 
@@ -35,11 +35,11 @@ SCHEDULE_COLUMNS = [
 
 
 class NoResultsError(ValueError):
-    """Een seizoen heeft (nog) geen enkele race-uitslag."""
+    """A season has no race result (yet)."""
 
 
 class QualifyingNotAvailableError(LookupError):
-    """Er is (nog) geen kwalificatie-uitslag voor de gevraagde race."""
+    """There is no qualifying result (yet) for the requested race."""
 
 
 def _collect(
@@ -57,7 +57,7 @@ def _collect(
 def build_season_table(season: int, client: JolpicaClient) -> pd.DataFrame:
     df = _collect(client, season, "results", flatten_results)
     if df.empty:
-        raise NoResultsError(f"Geen resultaten gevonden voor {season}")
+        raise NoResultsError(f"No results found for {season}")
 
     quali = _collect(client, season, "qualifying", flatten_qualifying)
     if quali.empty:
@@ -77,7 +77,7 @@ def build_season_table(season: int, client: JolpicaClient) -> pd.DataFrame:
     df = df.sort_values(["round", "finish_position"]).reset_index(drop=True)
 
     if df["round"].nunique() != df["round"].max():
-        log.warning("%d: gaten in de rondenummers, controleer de data", season)
+        log.warning("%d: gaps in the round numbers, check the data", season)
     return df
 
 
@@ -88,7 +88,7 @@ def season_path(season: int) -> Path:
 def save_season(df: pd.DataFrame, season: int) -> Path:
     path = season_path(season)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")  # eerst tijdelijk schrijven: geen half bestand bij een crash
+    tmp = path.with_suffix(".tmp")  # write to a temporary file first: no half file after a crash
     df.to_parquet(tmp, index=False)
     tmp.replace(path)
     return path
@@ -100,33 +100,33 @@ def fetch_seasons(
     force: bool = False,
     client: JolpicaClient | None = None,
 ) -> list[int]:
-    """Haal seizoenen op; geeft de lijst mislukte seizoenen terug."""
+    """Fetch seasons; returns the list of failed seasons."""
     client = client or JolpicaClient(CACHE_DIR / "jolpica")
     this_year = date.today().year
     failed: list[int] = []
     for season in range(start, end + 1):
-        # Afgelopen seizoenen veranderen niet meer; het lopende seizoen altijd verversen.
+        # Past seasons no longer change; always refresh the current season.
         if season_path(season).exists() and not force and season < this_year:
-            log.info("%d: bestaat al, overgeslagen", season)
+            log.info("%d: already exists, skipped", season)
             continue
         try:
             df = build_season_table(season, client)
             save_season(df, season)
             log.info(
-                "%d: %d rijen, %d races opgeslagen",
+                "%d: %d rows, %d races saved",
                 season,
                 len(df),
                 df["round"].nunique(),
             )
         except NoResultsError:
-            # Vóór de eerste race van het jaar is er nog niets op te halen; dat is geen fout.
+            # Before the first race of the year there is nothing to fetch yet; that is not an error.
             if season >= this_year:
-                log.warning("%d: nog geen race-uitslagen, seizoen overgeslagen", season)
+                log.warning("%d: no race results yet, season skipped", season)
                 continue
-            log.exception("%d: mislukt", season)
+            log.exception("%d: failed", season)
             failed.append(season)
         except Exception:
-            log.exception("%d: mislukt", season)
+            log.exception("%d: failed", season)
             failed.append(season)
     return failed
 
@@ -134,10 +134,10 @@ def fetch_seasons(
 def fetch_race_entry(
     season: int, round_number: int, client: JolpicaClient | None = None
 ) -> pd.DataFrame:
-    """Deelnemers, teams en kwalificatieposities van één race, ook vóór de race zelf.
+    """Participants, teams and qualifying positions of one race, also before the race itself.
 
-    Zonder `client` wordt een client zonder cache gebruikt: een lege respons van vóór de
-    kwalificatie mag niet uit de cache terugkomen nadat de kwalificatie verreden is.
+    Without `client` a client without cache is used: an empty response from before
+    qualifying must not come back from the cache after qualifying has been run.
     """
     client = client or JolpicaClient()
     rows: list[dict[str, Any]] = []
@@ -145,8 +145,7 @@ def fetch_race_entry(
         rows.extend(flatten_race_entry(race))
     if not rows:
         raise QualifyingNotAvailableError(
-            f"Nog geen kwalificatie-uitslag voor {season} ronde {round_number}; "
-            "voorspel na de kwalificatie"
+            f"No qualifying result yet for {season} round {round_number}; predict after qualifying"
         )
     entry = pd.DataFrame(rows)
     entry["date"] = pd.to_datetime(entry["date"])
@@ -155,11 +154,11 @@ def fetch_race_entry(
 
 
 def fetch_schedule(season: int, client: JolpicaClient | None = None) -> pd.DataFrame:
-    """De racekalender van één seizoen, met de start van race en kwalificatie in UTC.
+    """The race calendar of one season, with the start of race and qualifying in UTC.
 
-    Zonder `client` wordt een client zonder cache gebruikt: een kalender kan wijzigen
-    (verplaatste of geschrapte races) en een verouderd antwoord mag niet blijven hangen.
-    Een seizoen waarvan de kalender nog niet gepubliceerd is, geeft een lege tabel.
+    Without `client` a client without cache is used: a calendar can change
+    (moved or cancelled races) and an outdated response must not stick around.
+    A season whose calendar has not been published yet gives an empty table.
     """
     client = client or JolpicaClient()
     rows = [flatten_schedule(race) for race in client.races(str(season))]

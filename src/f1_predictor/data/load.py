@@ -1,4 +1,4 @@
-"""Laad de ruwe seizoensbestanden uit `data/raw/` in één tabel."""
+"""Load the raw season files from `data/raw/` into one table."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from f1_predictor.paths import RAW_DIR
 
 
 def load_all_results(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Laad alle `results_*.parquet`-bestanden in één DataFrame.
+    """Load all `results_*.parquet` files into one DataFrame.
 
-    De rijen staan op seizoen, ronde en finishpositie gesorteerd; de ruwe kolommen blijven
-    ongewijzigd. Zonder bestanden volgt een `FileNotFoundError`.
+    The rows are sorted by season, round and finish position; the raw columns stay
+    unchanged. Without files a `FileNotFoundError` follows.
     """
     files = sorted(raw_dir.glob("results_*.parquet"))
     if not files:
-        raise FileNotFoundError(f"Geen results_*.parquet-bestanden gevonden in {raw_dir}")
+        raise FileNotFoundError(f"No results_*.parquet files found in {raw_dir}")
 
     frames = [pd.read_parquet(path) for path in files]
     df = pd.concat(frames, ignore_index=True)

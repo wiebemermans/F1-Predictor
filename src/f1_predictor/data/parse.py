@@ -1,4 +1,4 @@
-"""Zet race-blokken uit de API om naar platte rijen."""
+"""Convert race blocks from the API into flat rows."""
 
 from __future__ import annotations
 
@@ -61,17 +61,17 @@ def flatten_sprint(race: Race) -> list[dict[str, Any]]:
 
 
 def _session_start(day: str, time: str | None) -> str:
-    """Begin van een sessie als ISO-tekst in UTC; zonder tijd middernacht UTC van die dag."""
+    """Start of a session as ISO text in UTC; without a time, midnight UTC of that day."""
     clock = (time or "00:00:00Z").removesuffix("Z")
     return f"{day}T{clock}+00:00"
 
 
 def flatten_schedule(race: Race) -> dict[str, Any]:
-    """Eén regel van de racekalender: race-info plus de start van race en kwalificatie (UTC).
+    """One row of the race calendar: race info plus the start of race and qualifying (UTC).
 
-    Zonder racetijd telt middernacht UTC van de racedag: een race geldt dan eerder als
-    begonnen, zodat er nooit na de start nog voorspeld wordt. Zonder kwalificatieblok is
-    `qualifying_start` leeg.
+    Without a race time, midnight UTC of the race day counts: a race then counts as started
+    earlier, so that no prediction is ever made after the start. Without a qualifying block
+    `qualifying_start` is empty.
     """
     qualifying = race.get("Qualifying")
     return {
@@ -86,10 +86,10 @@ def flatten_schedule(race: Race) -> dict[str, Any]:
 
 
 def flatten_race_entry(race: Race) -> list[dict[str, Any]]:
-    """Deelnemerslijst van een race uit het kwalificatieblok, met race-info en team.
+    """Entry list of a race from the qualifying block, with race info and team.
 
-    Bruikbaar voor een race die nog niet gereden is: na de kwalificatie staan coureur, team
-    en kwalificatiepositie al vast, de uitslag nog niet.
+    Usable for a race that has not been run yet: after qualifying the driver, team
+    and qualifying position are already fixed, the result is not.
     """
     info = _race_info(race)
     return [

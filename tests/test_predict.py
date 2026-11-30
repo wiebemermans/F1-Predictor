@@ -44,7 +44,7 @@ def _project(family: str = "xgb_ranker", min_train_races: int = 2) -> ProjectCon
 
 
 def _raw_dir(tmp_path, seasons=(2022, 2023), rounds: int = 3, n_drivers: int = 6):
-    """Ruwe seizoensbestanden zoals `f1 fetch` ze schrijft, met synthetische uitslagen."""
+    """Raw season files as `f1 fetch` writes them, with synthetic results."""
     rng = np.random.default_rng(0)
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
@@ -87,7 +87,7 @@ def _qualifying_race(season: int, round_: int, drivers: list[str]) -> dict:
     return {
         "season": str(season),
         "round": str(round_),
-        "raceName": "Volgende Grand Prix",
+        "raceName": "Next Grand Prix",
         "Circuit": {"circuitId": "circuit_1"},
         "date": f"{season}-03-10",
         "QualifyingResults": [
@@ -102,7 +102,7 @@ def _qualifying_race(season: int, round_: int, drivers: list[str]) -> dict:
 
 
 class QualifyingClient(JolpicaClient):
-    """Client zonder netwerk die een vaste kwalificatie teruggeeft en de paden onthoudt."""
+    """Client without network that returns a fixed qualifying and remembers the paths."""
 
     def __init__(self, races: list[dict]) -> None:
         self._races = races
@@ -125,7 +125,7 @@ def _ranks(payload: dict) -> dict[str, int]:
     return {row["driver_id"]: row["predicted_position"] for row in payload["predictions"]}
 
 
-# --- Deelnemerslijst uit de kwalificatie ---
+# --- Entry list from qualifying ---
 
 
 def test_flatten_race_entry_reads_driver_team_and_qualifying_position():
@@ -134,7 +134,7 @@ def test_flatten_race_entry_reads_driver_team_and_qualifying_position():
     assert rows[1] == {
         "season": 2024,
         "round": 1,
-        "race_name": "Volgende Grand Prix",
+        "race_name": "Next Grand Prix",
         "circuit_id": "circuit_1",
         "date": "2024-03-10",
         "driver_id": "b",
@@ -152,11 +152,11 @@ def test_fetch_race_entry_asks_one_race_and_requires_qualifying():
     assert client.paths == ["2024/2/qualifying"]
     assert entry["driver_id"].tolist() == ["a", "b"]
     assert str(entry["quali_position"].dtype) == "Int64"
-    with pytest.raises(QualifyingNotAvailableError, match="Nog geen kwalificatie"):
+    with pytest.raises(QualifyingNotAvailableError, match="No qualifying result yet"):
         fetch_race_entry(2024, 3, QualifyingClient([]))
 
 
-# --- Voorspellen ---
+# --- Predicting ---
 
 
 @pytest.mark.parametrize("family", ["xgb_ranker", "xgb_regressor", "ridge"])
@@ -166,7 +166,7 @@ def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
 
     payload = predict_race(2023, 3, project, raw_dir, client=UnusedClient())
 
-    # Dezelfde race in de walk-forward-backtest, met features op alle data.
+    # The same race in the walk-forward backtest, with features on all data.
     data = build_features(
         pd.concat(
             [pd.read_parquet(path) for path in sorted(raw_dir.glob("*.parquet"))],
@@ -219,7 +219,7 @@ def test_upcoming_race_uses_live_qualifying_including_new_drivers(tmp_path):
     assert payload["race"] == {
         "season": 2024,
         "round": 1,
-        "race_name": "Volgende Grand Prix",
+        "race_name": "Next Grand Prix",
         "circuit_id": "circuit_1",
         "date": "2024-03-10",
     }
@@ -240,9 +240,9 @@ def test_upcoming_race_uses_live_qualifying_including_new_drivers(tmp_path):
 @pytest.mark.parametrize(
     ("season", "round_", "min_train_races", "message"),
     [
-        (2023, 5, 2, r"Ronde\(s\) \[4\] van 2023 ontbreken"),
-        (2025, 1, 2, "loopt tot seizoen 2023"),
-        (2023, 1, 4, "Te weinig eerdere races om op te trainen: 3, minimaal 4"),
+        (2023, 5, 2, r"Round\(s\) \[4\] of 2023 are missing"),
+        (2025, 1, 2, "runs up to season 2023"),
+        (2023, 1, 4, "Too few earlier races to train on: 3, at least 4"),
     ],
 )
 def test_prediction_reports_missing_history_before_calling_the_api(
@@ -259,16 +259,16 @@ def test_prediction_reports_missing_history_before_calling_the_api(
 def test_upcoming_race_without_qualifying_cannot_be_predicted(tmp_path):
     raw_dir = _raw_dir(tmp_path)
 
-    with pytest.raises(QualifyingNotAvailableError, match="voorspel na de kwalificatie"):
+    with pytest.raises(QualifyingNotAvailableError, match="predict after qualifying"):
         predict_race(2024, 1, _project(), raw_dir, QualifyingClient([]))
 
 
-# --- JSON-uitvoer ---
+# --- JSON output ---
 
 
 def _strict_json(text: str) -> dict:
     def reject(constant: str) -> None:
-        raise AssertionError(f"Ongeldige JSON-constante: {constant}")
+        raise AssertionError(f"Invalid JSON constant: {constant}")
 
     return json.loads(text, parse_constant=reject)
 
@@ -323,20 +323,20 @@ def test_unchanged_prediction_is_not_rewritten(tmp_path, caplog):
     files = (path, output_dir / "latest.json")
     before = [file.stat().st_mtime_ns for file in files]
 
-    # Een latere run: alleen tijdstip en herkomst verschillen.
+    # A later run: only time and provenance differ.
     later = {**payload, "generated_at": "2099-01-01T00:00:00+00:00", "run": {"git_commit": "x"}}
     write_prediction(later, output_dir)
 
     assert [file.stat().st_mtime_ns for file in files] == before
     assert _strict_json(path.read_text(encoding="utf-8"))["generated_at"] == payload["generated_at"]
-    assert "Voorspelling ongewijzigd" in caplog.text
+    assert "Prediction unchanged" in caplog.text
 
 
 @pytest.mark.parametrize(
     ("existing_known", "new_known", "rewritten"),
     [
-        (False, True, False),  # een retrospectieve voorspelling vervangt nooit die van vooraf
-        (False, False, True),  # bv. een gecorrigeerde kwalificatie vóór de race
+        (False, True, False),  # a retrospective prediction never replaces the pre-race one
+        (False, False, True),  # e.g. a corrected qualifying before the race
         (True, True, True),
         (True, False, True),
     ],
@@ -353,11 +353,11 @@ def test_prediction_overwrite_rules(tmp_path, caplog, existing_known, new_known,
     assert (saved["predictions"] == changed["predictions"]) is rewritten
     assert saved["result_known"] is (new_known if rewritten else existing_known)
     assert _strict_json((output_dir / "latest.json").read_text(encoding="utf-8")) == saved
-    assert ("blijft staan" in caplog.text) is not rewritten
+    assert ("it stays" in caplog.text) is not rewritten
 
 
 def test_write_json_if_changed_ignores_generated_at_and_run(tmp_path):
-    path = tmp_path / "uitvoer.json"
+    path = tmp_path / "output.json"
     first = {"schema_version": 1, "generated_at": "2026-11-28T18:17:00+00:00", "value": 1.5}
     first["run"] = {"git_commit": "a"}
 
@@ -372,15 +372,15 @@ def test_write_json_if_changed_ignores_generated_at_and_run(tmp_path):
 
 
 def test_write_json_if_changed_overwrites_an_unreadable_file(tmp_path, caplog):
-    path = tmp_path / "uitvoer.json"
-    path.write_text("{kapot", encoding="utf-8")
+    path = tmp_path / "output.json"
+    path.write_text("{broken", encoding="utf-8")
 
     assert write_json_if_changed(path, {"value": 1}) is True
     assert read_json(path) == {"value": 1}
-    assert "geen geldige JSON" in caplog.text
+    assert "not valid JSON" in caplog.text
     path.write_text("[1, 2]", encoding="utf-8")
     assert read_json(path) is None
-    assert read_json(tmp_path / "ontbreekt.json") is None
+    assert read_json(tmp_path / "missing.json") is None
 
 
 def test_json_ready_turns_missing_values_into_null():
@@ -412,7 +412,7 @@ def test_format_prediction_lists_drivers_in_predicted_order(tmp_path):
 
     lines = format_prediction(payload).splitlines()
 
-    assert lines[0].startswith("Race 2023-3 2023 (ronde 3)")
+    assert lines[0].startswith("Race 2023-3 2023 (round 3)")
     first = payload["predictions"][0]
     assert lines[2].split() == [
         "1",
@@ -420,7 +420,7 @@ def test_format_prediction_lists_drivers_in_predicted_order(tmp_path):
         first["constructor_id"],
         str(first["quali_position"]),
     ]
-    assert lines[-1].startswith("Retrospectief")
+    assert lines[-1].startswith("Retrospective")
 
 
 # --- Herkomst ---
@@ -466,19 +466,19 @@ def test_cli_predict_writes_json_and_prints_table(tmp_path, monkeypatch):
 
 def test_cli_predict_reports_missing_qualifying(monkeypatch, caplog):
     def no_qualifying(season, round_number, project):
-        raise QualifyingNotAvailableError("Nog geen kwalificatie-uitslag voor 2026 ronde 22")
+        raise QualifyingNotAvailableError("No qualifying result yet for 2026 round 22")
 
     monkeypatch.setattr(cli, "predict_race", no_qualifying)
 
     result = CliRunner().invoke(cli.app, ["predict", "--season", "2026", "--round", "22"])
 
     assert result.exit_code == 1
-    assert "Nog geen kwalificatie" in caplog.text
+    assert "No qualifying result yet" in caplog.text
 
 
 @pytest.mark.parametrize(
     "error",
-    [JolpicaError("Mislukt na 5 pogingen"), requests.ConnectionError("geen netwerk")],
+    [JolpicaError("Failed after 5 attempts"), requests.ConnectionError("no network")],
 )
 def test_cli_predict_reports_unreachable_api(monkeypatch, caplog, error):
     def unreachable(season, round_number, project):
@@ -489,7 +489,7 @@ def test_cli_predict_reports_unreachable_api(monkeypatch, caplog, error):
     result = CliRunner().invoke(cli.app, ["predict", "--season", "2026", "--round", "22"])
 
     assert result.exit_code == 1
-    assert "Jolpica-API niet bereikbaar" in caplog.text
+    assert "Jolpica API not reachable" in caplog.text
     assert str(error) in caplog.text
 
 
@@ -539,28 +539,28 @@ def test_cli_predict_next_waits_while_jolpica_has_no_qualifying(monkeypatch, cap
     caplog.set_level(logging.INFO)
 
     def no_qualifying(season, round_number, project):
-        raise QualifyingNotAvailableError("Nog geen kwalificatie-uitslag voor 2026 ronde 22")
+        raise QualifyingNotAvailableError("No qualifying result yet for 2026 round 22")
 
     monkeypatch.setattr(cli, "race_to_predict", lambda: (2026, 22))
     monkeypatch.setattr(cli, "predict_race", no_qualifying)
 
     result = CliRunner().invoke(cli.app, ["predict", "--next"])
 
-    # Bij een geplande run is dat geen fout: een latere run probeert het opnieuw.
+    # In a scheduled run that is not an error: a later run tries again.
     assert result.exit_code == 0, result.output
-    assert "2026 ronde 22 staat nog niet in Jolpica" in caplog.text
+    assert "2026 round 22 is not in Jolpica yet" in caplog.text
 
 
 def test_cli_predict_next_reports_an_unreachable_calendar(monkeypatch, caplog):
     def unreachable():
-        raise JolpicaError("Mislukt na 5 pogingen")
+        raise JolpicaError("Failed after 5 attempts")
 
     monkeypatch.setattr(cli, "race_to_predict", unreachable)
 
     result = CliRunner().invoke(cli.app, ["predict", "--next"])
 
     assert result.exit_code == 1
-    assert "Jolpica-API niet bereikbaar" in caplog.text
+    assert "Jolpica API not reachable" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -573,7 +573,7 @@ def test_cli_predict_next_reports_an_unreachable_calendar(monkeypatch, caplog):
     ],
 )
 def test_cli_predict_takes_either_next_or_season_and_round(args, monkeypatch):
-    monkeypatch.setattr(cli, "race_to_predict", lambda: pytest.fail("geen kalender verwacht"))
+    monkeypatch.setattr(cli, "race_to_predict", lambda: pytest.fail("no calendar expected"))
 
     result = CliRunner().invoke(cli.app, args)
 

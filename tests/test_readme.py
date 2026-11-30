@@ -1,4 +1,4 @@
-"""De twee blokken in README.md (`f1 readme`): de voorspelde top 3 en de positiescore."""
+"""The two blocks in README.md (`f1 readme`): the predicted top 3 and the position score."""
 
 import logging
 
@@ -18,9 +18,9 @@ from f1_predictor.readme import (
     update_readme,
 )
 
-PLACEHOLDER = "Nog geen voorspelling."
-SCORE_PLACEHOLDER = "Nog geen gescoorde race."
-DRIVERS = [  # (code, team, kwalificatie) in voorspelde volgorde
+PLACEHOLDER = "No prediction yet."
+SCORE_PLACEHOLDER = "No scored race yet."
+DRIVERS = [  # (code, team, qualifying) in predicted order
     ("NOR", "mclaren", 2),
     ("VER", "red_bull", 1),
     ("PIA", "mclaren", None),
@@ -61,7 +61,7 @@ def _prediction(season=2026, round_=22, known=False, drivers=DRIVERS, name="Qata
         },
         "result_known": known,
         "model": {"name": "xgb_ranker"},
-        # Bewust niet op volgorde: de top 3 volgt `predicted_position`.
+        # Deliberately not in order: the top 3 follows `predicted_position`.
         "predictions": [
             {
                 "predicted_position": position,
@@ -82,7 +82,7 @@ def _save(predictions_dir, payload):
 
 
 def _scored_race(round_, name, model_score, reference_score):
-    """Een race uit prediction_history.json, met alleen de velden die het scoreblok leest."""
+    """A race from prediction_history.json, with only the fields the score block reads."""
     return {
         "race": {"season": 2026, "round": round_, "race_name": name},
         "scores": {
@@ -107,7 +107,7 @@ def predictions_dir(tmp_path):
 
 @pytest.fixture
 def history_path(tmp_path):
-    # Altijd een eigen pad: anders leest update_readme de echte historiek van de repo.
+    # Always a separate path: otherwise update_readme reads the real history of the repo.
     return tmp_path / "output" / "prediction_history.json"
 
 
@@ -125,15 +125,15 @@ def test_readme_shows_the_top_three_with_a_link_to_the_json(
 
     text = readme.read_text(encoding="utf-8")
     block = _block(text, README_START, README_END)
-    assert "**Qatar Grand Prix 2026** (ronde 22, race op 2026-11-29)" in block
+    assert "**Qatar Grand Prix 2026** (round 22, race on 2026-11-29)" in block
     assert "`xgb_ranker`" in block
     assert "| 1 | NOR | mclaren | P2 |" in block
     assert "| 2 | VER | red_bull | P1 |" in block
-    assert "| 3 | PIA | mclaren | - |" in block  # zonder kwalificatieresultaat
+    assert "| 3 | PIA | mclaren | - |" in block  # without qualifying result
     assert "LEC" not in block
-    assert "[Volledige voorspelling](output/predictions/2026-22.json)" in block
+    assert "[Full prediction](output/predictions/2026-22.json)" in block
     assert PLACEHOLDER not in text
-    # Zonder historiek blijft het scoreblok staan, net als de rest van de README.
+    # Without history the score block stays, like the rest of the README.
     assert SCORE_PLACEHOLDER in text
     assert text.startswith("# F1 Predictor\n\n")
     assert text.endswith(f"{SCORE_END}\n\n## Verder\n")
@@ -147,15 +147,15 @@ def test_readme_is_not_rewritten_without_news(tmp_path, predictions_dir, history
     update_readme(readme, predictions_dir, history_path)
     before = readme.stat().st_mtime_ns
 
-    # Een latere run met een herschreven voorspelling: alleen tijdstip, herkomst en
-    # posities buiten de top 3 verschillen. De historiek is ongewijzigd.
+    # A later run with a rewritten prediction: only time, provenance and
+    # positions outside the top 3 differ. The history is unchanged.
     later = _prediction(drivers=[*DRIVERS[:3], ("HAM", "ferrari", 4)])
     later["generated_at"] = "2026-11-28T21:17:00+00:00"
     _save(predictions_dir, later)
 
     assert update_readme(readme, predictions_dir, history_path) is False
     assert readme.stat().st_mtime_ns == before
-    assert "niet herschreven" in caplog.text
+    assert "not rewritten" in caplog.text
 
 
 def test_a_new_grand_prix_replaces_the_top_three(tmp_path, predictions_dir, history_path):
@@ -178,7 +178,7 @@ def test_a_corrected_pre_race_prediction_with_another_top_three_is_shown(
     readme = _readme(tmp_path)
     _save(predictions_dir, _prediction())
     update_readme(readme, predictions_dir, history_path)
-    # Bv. een diskwalificatie in de kwalificatie, nog vóór de race.
+    # E.g. a disqualification in qualifying, before the race.
     _save(predictions_dir, _prediction(drivers=[DRIVERS[1], DRIVERS[0], DRIVERS[3]]))
 
     assert update_readme(readme, predictions_dir, history_path) is True
@@ -203,7 +203,7 @@ def test_without_a_pre_race_prediction_or_history_the_readme_is_untouched(
     _save(predictions_dir, _prediction(known=True))
 
     assert update_readme(readme, predictions_dir, history_path) is False
-    assert update_readme(readme, tmp_path / "bestaat_niet", history_path) is False
+    assert update_readme(readme, tmp_path / "does_not_exist", history_path) is False
     assert readme.read_bytes() == before
 
 
@@ -216,7 +216,7 @@ def test_readme_keeps_windows_line_endings(tmp_path, predictions_dir, history_pa
 
     content = readme.read_bytes()
     assert b"| 1 | NOR | mclaren | P2 |\r\n" in content
-    assert b"| Gemiddelde (1 race) | 59 | 51 |\r\n" in content
+    assert b"| Average (1 race) | 59 | 51 |\r\n" in content
     assert content.count(b"\n") == content.count(b"\r\n")
 
 
@@ -235,13 +235,13 @@ def test_readme_shows_the_score_of_the_previous_race_and_the_average(
     text = readme.read_text(encoding="utf-8")
     block = _block(text, SCORE_START, SCORE_END)
     assert block.splitlines()[1:] == [
-        "| Positiescore | Voorspelling | Kwalificatievolgorde |",
+        "| Position score | Prediction | Qualifying order |",
         "|---|---:|---:|",
-        "| Vorige race: Abu Dhabi Grand Prix 2026 (ronde 23) | 48 | 55 |",
+        "| Previous race: Abu Dhabi Grand Prix 2026 (round 23) | 48 | 55 |",
         # (59.4 + 48.0) / 2 = 53.7 en (51.2 + 55.0) / 2 = 53.1
-        "| Gemiddelde (2 races) | 54 | 53 |",
+        "| Average (2 races) | 54 | 53 |",
         "",
-        "[Alle scores per race](output/prediction_history.json)",
+        "[All scores per race](output/prediction_history.json)",
     ]
     assert SCORE_PLACEHOLDER not in text
     assert "| 1 | NOR | mclaren | P2 |" in _block(text, README_START, README_END)
@@ -254,17 +254,17 @@ def test_score_block_skips_races_without_a_score(tmp_path, predictions_dir, hist
     update_readme(readme, predictions_dir, history_path)
 
     block = _block(readme.read_text(encoding="utf-8"), SCORE_START, SCORE_END)
-    assert "| Vorige race: Qatar Grand Prix 2026 (ronde 22) | 59 | 51 |" in block
-    assert "| Gemiddelde (1 race) | 59 | 51 |" in block
+    assert "| Previous race: Qatar Grand Prix 2026 (round 22) | 59 | 51 |" in block
+    assert "| Average (1 race) | 59 | 51 |" in block
 
 
 @pytest.mark.parametrize(
     "content",
     [
-        None,  # geen bestand
-        "{kapot",
+        None,  # no file
+        "{broken",
         {"races": []},
-        # Een historiek van vóór de positiescore: geen `position_score`.
+        # A history from before the position score: no `position_score`.
         {"races": [{**QATAR, "scores": {"prediction": {}, "qualifying_position": {}}}]},
     ],
 )
@@ -293,7 +293,7 @@ def test_score_block_is_updated_without_a_pre_race_prediction(
 
     text = readme.read_text(encoding="utf-8")
     assert PLACEHOLDER in text
-    assert "Qatar Grand Prix 2026 (ronde 22)" in _block(text, SCORE_START, SCORE_END)
+    assert "Qatar Grand Prix 2026 (round 22)" in _block(text, SCORE_START, SCORE_END)
 
 
 def test_score_block_rounds_to_whole_numbers(tmp_path, predictions_dir, history_path):
@@ -302,7 +302,7 @@ def test_score_block_rounds_to_whole_numbers(tmp_path, predictions_dir, history_
 
     update_readme(readme, predictions_dir, history_path)
 
-    assert "| Gemiddelde (1 race) | 0 | -13 |" in readme.read_text(encoding="utf-8")
+    assert "| Average (1 race) | 0 | -13 |" in readme.read_text(encoding="utf-8")
 
 
 # --- Markeringen ---
@@ -319,7 +319,7 @@ VALID_SCORE = [SCORE_START, SCORE_PLACEHOLDER, SCORE_END]
 @pytest.mark.parametrize(
     "lines",
     [
-        ["# Zonder blokken"],
+        ["# Without blocks"],
         _with_blocks([], VALID_SCORE),
         _with_blocks([README_START, README_END, README_START, README_END], VALID_SCORE),
         _with_blocks([README_END, README_START], VALID_SCORE),
@@ -335,7 +335,7 @@ def test_readme_without_exactly_one_of_each_block_is_an_error(
     readme.write_text("\n".join(lines), encoding="utf-8")
     _save(predictions_dir, _prediction())
 
-    with pytest.raises(ReadmeError, match="precies één blok"):
+    with pytest.raises(ReadmeError, match="exactly one block"):
         update_readme(readme, predictions_dir, history_path)
 
 
@@ -345,7 +345,7 @@ def test_overlapping_blocks_are_an_error(tmp_path, predictions_dir, history_path
         "\n".join([README_START, SCORE_START, README_END, SCORE_END]), encoding="utf-8"
     )
 
-    with pytest.raises(ReadmeError, match="overlappen"):
+    with pytest.raises(ReadmeError, match="overlap"):
         update_readme(readme, predictions_dir, history_path)
 
 
@@ -360,10 +360,10 @@ def test_project_readme_has_both_blocks_once(start, end):
 
 def test_cli_readme_reports_a_missing_block(tmp_path, monkeypatch, caplog, history_path):
     readme = tmp_path / "README.md"
-    readme.write_text("# Zonder blok\n", encoding="utf-8")
+    readme.write_text("# Without block\n", encoding="utf-8")
     monkeypatch.setattr(cli, "update_readme", lambda: update_readme(readme, tmp_path, history_path))
 
     result = CliRunner().invoke(cli.app, ["readme"])
 
     assert result.exit_code == 1
-    assert "precies één blok" in caplog.text
+    assert "exactly one block" in caplog.text

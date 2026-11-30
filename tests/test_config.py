@@ -77,22 +77,22 @@ def test_end_season_defaults_to_current_year():
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        (None, "leeg"),
-        ({"data": {}}, "verplichte sectie model"),
-        (_raw(extra={}), "Onbekende sleutel"),
-        (_raw(data={"start": 2014}), "Onbekende sleutel.*data"),
-        (_raw(data=5), "data moet een sectie"),
+        (None, "empty"),
+        ({"data": {}}, "required model section"),
+        (_raw(extra={}), "Unknown key"),
+        (_raw(data={"start": 2014}), "Unknown key.*data"),
+        (_raw(data=5), "data must be a section"),
         (_raw(data={"start_season": 2020, "end_season": 2019}), "end_season"),
         (_raw(data={"start_season": 1900}), "start_season"),
         (_raw(backtest={"min_train_races": -1}), "min_train_races"),
-        (_raw(features={"groups": ["onbekend"]}), "Onbekende featuregroepen"),
-        (_raw(features={"groups": ["starting_position"]}), "features.groups mist"),
-        ({"model": {"tuned": MODEL["tuned"]}}, "verplichte sleutel: final"),
+        (_raw(features={"groups": ["unknown"]}), "Unknown feature groups"),
+        (_raw(features={"groups": ["starting_position"]}), "features.groups lacks"),
+        ({"model": {"tuned": MODEL["tuned"]}}, "required key: final"),
         ({"model": {"final": "lasso", "tuned": MODEL["tuned"]}}, "final .*lasso"),
-        ({"model": {"final": "x", "tuned": {"lasso": {}}}}, "Onbekende modelfamilie.*lasso"),
+        ({"model": {"final": "x", "tuned": {"lasso": {}}}}, "Unknown model family.*lasso"),
         (
             {"model": {"final": "xgb_ranker", "tuned": {"xgb_ranker": {"set": "all"}}}},
-            "Onbekende sleutel.*model.tuned.xgb_ranker",
+            "Unknown key.*model.tuned.xgb_ranker",
         ),
     ],
 )
@@ -104,11 +104,11 @@ def test_invalid_config_is_rejected_with_the_offending_key(raw, message):
 @pytest.mark.parametrize(
     ("family", "params", "message"),
     [
-        ("xgb_ranker", {"max_dept": 2}, "Onbekende XGBoost-parameter.*max_dept"),
-        ("xgb_ranker", {"subsample": 0.8}, "subsample.*niet reproduceerbaar"),
+        ("xgb_ranker", {"max_dept": 2}, "Unknown XGBoost parameter.*max_dept"),
+        ("xgb_ranker", {"subsample": 0.8}, "subsample.*not reproducible"),
         ("xgb_regressor", {"objective": "reg:absoluteerror"}, "objective"),
         ("ridge", {"max_depth": 2}, "ridge: max_depth"),
-        ("xgb_ranker", {"max_depth": [2, 3]}, "enkel getal"),
+        ("xgb_ranker", {"max_depth": [2, 3]}, "single number"),
     ],
 )
 def test_invalid_model_parameters_are_rejected(family, params, message):
@@ -119,16 +119,16 @@ def test_invalid_model_parameters_are_rejected(family, params, message):
 
 
 def test_load_config_reports_missing_file_and_invalid_yaml(tmp_path):
-    with pytest.raises(ConfigError, match="niet gevonden"):
-        load_config(tmp_path / "ontbreekt.yaml")
+    with pytest.raises(ConfigError, match="not found"):
+        load_config(tmp_path / "missing.yaml")
 
-    broken = tmp_path / "kapot.yaml"
-    broken.write_text("model: [niet afgesloten", encoding="utf-8")
-    with pytest.raises(ConfigError, match="geen geldige YAML"):
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("model: [not closed", encoding="utf-8")
+    with pytest.raises(ConfigError, match="not valid YAML"):
         load_config(broken)
 
 
-# --- CLI met --config ---
+# --- CLI with --config ---
 
 
 def test_cli_stops_with_readable_error_for_invalid_config(tmp_path, caplog):
@@ -144,7 +144,7 @@ def test_cli_stops_when_config_file_is_missing(tmp_path, caplog):
     result = CliRunner().invoke(cli.app, ["--config", str(tmp_path / "x.yaml"), "features"])
 
     assert result.exit_code == 1
-    assert "niet gevonden" in caplog.text
+    assert "not found" in caplog.text
 
 
 def test_cli_fetch_uses_configured_seasons(tmp_path, monkeypatch):
@@ -172,11 +172,11 @@ def test_cli_fetch_fails_when_a_season_fails(tmp_path, monkeypatch, caplog):
 
 
 def test_cli_fetch_rejects_start_after_end(monkeypatch):
-    monkeypatch.setattr(cli, "fetch_seasons", lambda *args, **kwargs: pytest.fail("geen fetch"))
+    monkeypatch.setattr(cli, "fetch_seasons", lambda *args, **kwargs: pytest.fail("no fetch"))
 
     result = CliRunner().invoke(cli.app, ["fetch", "--start", "2025", "--end", "2024"])
 
-    assert result.exit_code == 2  # ongeldige parameter, zoals bij een typfout in de opties
+    assert result.exit_code == 2  # invalid parameter, as with a typo in the options
 
 
 @pytest.mark.parametrize(
@@ -193,7 +193,7 @@ def test_cli_fetch_rejects_start_after_end(monkeypatch):
 )
 def test_cli_points_to_fetch_when_raw_data_is_missing(args, function, monkeypatch, caplog):
     def missing_data(*_args, **_kwargs):
-        raise FileNotFoundError("Geen results_*.parquet-bestanden gevonden in data/raw")
+        raise FileNotFoundError("No results_*.parquet files found in data/raw")
 
     monkeypatch.setattr(cli, function, missing_data)
 

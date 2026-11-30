@@ -1,4 +1,4 @@
-"""Herkomst van een run: tijdstip, git-commit, pakketversies en de gebruikte configuratie."""
+"""Provenance of a run: time, git commit, package versions and the configuration used."""
 
 from __future__ import annotations
 
@@ -21,21 +21,21 @@ LIBRARIES = ("xgboost", "scikit-learn", "pandas")
 
 
 def utc_now() -> str:
-    """Huidig tijdstip in UTC als ISO-tekst, op de seconde."""
+    """Current time in UTC as ISO text, to the second."""
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def git_revision(cwd: Path = ROOT) -> dict[str, Any] | None:
-    """Huidige commit en of er niet-gecommitte wijzigingen zijn; `None` zonder git of repo.
+    """Current commit and whether there are uncommitted changes; `None` without git or a repo.
 
-    `dirty` telt ook niet-gevolgde bestanden mee: een nieuw, niet-gecommit bestand kan de
-    uitkomst net zo goed beïnvloeden als een gewijzigd bestand.
+    `dirty` also counts untracked files: a new, uncommitted file can influence the outcome
+    just as well as a modified file.
     """
     try:
         commit = _git(["rev-parse", "HEAD"], cwd).strip()
         status = _git(["status", "--porcelain"], cwd)
     except (OSError, subprocess.SubprocessError) as error:
-        log.warning("Git-commit onbekend, wordt als null opgeslagen: %s", error)
+        log.warning("Git commit unknown, stored as null: %s", error)
         return None
     return {"commit": commit, "dirty": bool(status.strip())}
 
@@ -48,7 +48,7 @@ def _git(arguments: list[str], cwd: Path) -> str:
 
 
 def library_versions() -> dict[str, str]:
-    """Versies van Python en de bibliotheken die de uitkomst bepalen."""
+    """Versions of Python and the libraries that determine the outcome."""
     return {"python": platform.python_version(), **{name: version(name) for name in LIBRARIES}}
 
 
@@ -60,7 +60,7 @@ def package_version() -> str | None:
 
 
 def run_metadata(config: ProjectConfig) -> dict[str, Any]:
-    """Herkomstblok voor JSON-uitvoer: commit, versies en de volledige configuratie."""
+    """Provenance block for JSON output: commit, versions and the full configuration."""
     git = git_revision()
     return {
         "git_commit": git["commit"] if git else None,

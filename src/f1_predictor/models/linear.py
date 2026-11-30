@@ -1,4 +1,4 @@
-"""Lineaire voorspeller: meetinstrument voor featuregroepen en lineair model."""
+"""Linear predictor: measuring instrument for feature groups and a linear model."""
 
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ from .common import check_feature_columns, feature_matrix, finish_target
 
 
 class RidgeFeaturePredictor:
-    """Ridge-regressie op `finish_position`; een lagere voorspelde finish geeft een betere rang.
+    """Ridge regression on `finish_position`; a lower predicted finish gives a better rank.
 
-    Ontbrekende featurewaarden worden aangevuld met de mediaan van de trainingsdata van
-    dezelfde fold, zodat de testrace nooit invloed heeft op de imputatie of schaling.
-    Gelijke voorspellingen worden op `driver_id` alfabetisch gesorteerd.
+    Missing feature values are imputed with the median of the training data of the
+    same fold, so the test race never influences the imputation or scaling.
+    Equal predictions are sorted alphabetically on `driver_id`.
     """
 
     def __init__(self, feature_columns: Sequence[str], alpha: float = 1.0) -> None:
@@ -34,12 +34,12 @@ class RidgeFeaturePredictor:
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
             Ridge(alpha=self.alpha),
-        ).fit(feature_matrix(train, self.feature_columns, "Trainingsdata"), target)
+        ).fit(feature_matrix(train, self.feature_columns, "Training data"), target)
         return self
 
     def _fitted_pipeline(self) -> Pipeline:
         if self._pipeline is None:
-            raise RuntimeError("Roep fit aan vóór predict")
+            raise RuntimeError("Call fit before predict")
         return self._pipeline
 
     def predict(self, race: pd.DataFrame) -> pd.Series:
@@ -51,10 +51,10 @@ class RidgeFeaturePredictor:
         )
 
     def feature_importance(self, data: pd.DataFrame | None = None) -> pd.DataFrame:
-        """Gestandaardiseerde coëfficiënten (voorspelde finish per standaardafwijking).
+        """Standardised coefficients (predicted finish per standard deviation).
 
-        Positief betekent dat een hogere featurewaarde een slechtere (hogere) finish voorspelt.
-        `data` wordt niet gebruikt; de parameter bestaat voor dezelfde aanroep als bij XGBoost.
+        Positive means that a higher feature value predicts a worse (higher) finish.
+        `data` is not used; the parameter exists for the same call as with XGBoost.
         """
         coefficients = self._fitted_pipeline()[-1].coef_
         return pd.DataFrame({"feature": self.feature_columns, "coefficient": coefficients})
