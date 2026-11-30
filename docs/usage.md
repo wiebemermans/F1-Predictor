@@ -119,7 +119,7 @@ Beperkingen:
 - Het veld is de kwalificatie-uitslag. Een coureur zonder kwalificatieresultaat ontbreekt in
   de voorspelling; in de historische data is het veld de race-uitslag, inclusief niet-starters.
 - Gridstraffen die na de kwalificatie bekend worden, zitten er niet in (`quali_position`, zie
-  [phase5_baselines.md](phase5_baselines.md)).
+  [evaluation.md](evaluation.md)).
 - Met `--season` en `--round` wordt een ronde na het einde van het seizoen gemeld als
   ontbrekende ronden of ontbrekende kwalificatie; `--next` gebruikt de kalender.
 - Voor ronde 1 van een nieuw seizoen kan `f1 predict` niet controleren of het vorige seizoen
@@ -150,7 +150,7 @@ Niet geklasseerd, telt niet mee: ALB (R), HAM (R)
 ```
 
 De plaatsen in de tabel zijn die binnen de geklasseerde coureurs, precies wat de positiescore
-telt ([phase5_baselines.md](phase5_baselines.md#positiescore)). Een positief verschil betekent
+telt ([evaluation.md](evaluation.md#positiescore)). Een positief verschil betekent
 dat de coureur verder achteraan eindigde dan voorspeld. Een race zonder score toont `-`.
 
 ### README-blokken (`f1 readme`)
@@ -284,7 +284,7 @@ Dezelfde cijfers als `model_comparison.csv`: per periode (`validation` 2015–20
 }
 ```
 
-De metrics staan in [phase5_baselines.md](phase5_baselines.md); `delta_mae` en de andere
+De metrics staan in [evaluation.md](evaluation.md); `delta_mae` en de andere
 vergelijkingskolommen in [model.md](model.md). `position_score` is het gemiddelde over de races
 met een score; `races` telt alle races. `family` is `baseline` voor de baselines.
 `final_model` is de naam van het eindmodel, zodat een website dat kan uitlichten.
@@ -338,7 +338,7 @@ al in de backtest. Ingekort voorbeeld (de cijfers zijn verzonnen):
 | `drivers_scored` | het aantal coureurs dat zowel in de voorspelling als in de uitslag staat |
 | `not_in_result` / `not_in_prediction` | coureurs die voorspeld werden maar niet in de uitslag staan (bv. niet gestart na een vervanging), en omgekeerd (bv. een reserve zonder kwalificatie) |
 | `not_classified` | `driver_id`'s van de gescoorde coureurs die niet geklasseerd zijn (uitvaller, niet-starter, diskwalificatie) en dus niet in de positiescore tellen |
-| `scores` | de metrics van [phase5_baselines.md](phase5_baselines.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
+| `scores` | de metrics van [evaluation.md](evaluation.md) voor de voorspelling en voor de kwalificatievolgorde, inclusief `position_score` (`null` bij minder dan twee geklasseerde coureurs) |
 | `drivers` | per gescoorde coureur, in voorspelde volgorde: de voorspelde en de officiële positie, `position_text` en `status` uit de uitslag |
 | `classified_predicted_rank` / `classified_finish_rank` | voorspelde en echte plaats binnen de geklasseerde coureurs (1..k); `null` als de coureur niet geklasseerd is |
 | `classified_error` | `classified_finish_rank − classified_predicted_rank`: positief is verder achteraan dan voorspeld; het gemiddelde van de absolute waarden is de MAE achter `position_score` |

@@ -13,7 +13,7 @@ Teamfeatures worden eerst per (team, race) samengevat en pas daarna verschoven; 
 op coureursrijen zou anders het resultaat van de teamgenoot in dezelfde race meenemen.
 
 `grid` wordt bewust niet gebruikt: die kan gridstraffen bevatten die pas na het voorspelmoment
-bekend zijn (zie [phase5_baselines.md](phase5_baselines.md)). De uitslag, punten, status,
+bekend zijn (zie [evaluation.md](evaluation.md)). De uitslag, punten, status,
 rondes en sprintpunten van race N zijn uitsluitend labels.
 
 ## Featuretabel bouwen

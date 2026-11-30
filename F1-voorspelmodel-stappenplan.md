@@ -163,8 +163,8 @@ f1-predictor/
 - [x] Uitvalpercentages ook per circuit en seizoen vergelijken
 - [x] Circuit-effecten: zijn sommige coureurs structureel beter op bepaalde banen?
 - [x] Teamsterkte per seizoen berekenen en rapporteren (gemiddelde finish per team per jaar)
-- [x] Bevindingen noteren in [`docs/phase4_exploration.md`](docs/phase4_exploration.md)
-- [x] **Documentatie bijgewerkt:** methode, datasetkwaliteit, domeincontrole en bevindingen staan in [`docs/phase4_exploration.md`](docs/phase4_exploration.md); de rapportgenerator bewaart de domeincontrole bij opnieuw genereren.
+- [x] Bevindingen noteren in [`docs/phase4_exploration.md`](docs/exploration.md)
+- [x] **Documentatie bijgewerkt:** methode, datasetkwaliteit, domeincontrole en bevindingen staan in [`docs/phase4_exploration.md`](docs/exploration.md); de rapportgenerator bewaart de domeincontrole bij opnieuw genereren.
 
 **Klaar wanneer:** je kunt in eigen woorden uitleggen wat de beste voorspeller lijkt en waar de ruis zit.
 
@@ -211,14 +211,14 @@ results = run_backtest(
 )
 ```
 
-De racevolgorde wordt uit `season` en `round` bepaald. De eerste twintig races zijn trainingshistorie; elke daaropvolgende race wordt apart getest met uitsluitend eerdere races als training. Metrics, tie-breaks en outputformaat staan in [`docs/phase5_baselines.md`](docs/phase5_baselines.md).
+De racevolgorde wordt uit `season` en `round` bepaald. De eerste twintig races zijn trainingshistorie; elke daaropvolgende race wordt apart getest met uitsluitend eerdere races als training. Metrics, tie-breaks en outputformaat staan in [`docs/phase5_baselines.md`](docs/evaluation.md).
 
 - [x] Voorspelmoment, gebruikte startvolgorde en uitsluitingen (weer, betrouwbaarheid, late gridstraffen) vastgelegd
 - [x] Metrics geïmplementeerd en met de hand gecontroleerd op een klein voorbeeld
 - [x] Baselines A en B geïmplementeerd; kampioenschapspunten zijn strikt van vóór de race
 - [x] Walk-forward backtest geïmplementeerd: trainen op alle eerdere races, testen op de volgende race; geen willekeurige splitsing
 - [x] Resultaten per model, seizoen en race opgeslagen; baseline-uitvoer in `output/backtest_baselines.csv`
-- [x] **Documentatie bijgewerkt:** metricdefinities, baseline-regels, tie-breaks, backtestprotocol, output en actuele resultaten staan in [`docs/phase5_baselines.md`](docs/phase5_baselines.md).
+- [x] **Documentatie bijgewerkt:** metricdefinities, baseline-regels, tie-breaks, backtestprotocol, output en actuele resultaten staan in [`docs/phase5_baselines.md`](docs/evaluation.md).
 
 **Klaar wanneer:** je reproduceerbare scores per baseline hebt over dezelfde races, inclusief gekozen voorspelmoment en evaluatieregels. Dit zijn de getallen waarmee je latere model wordt vergeleken; de startgrid en kampioenschapsstand zijn betekenisvolle referenties, geen garantie die het model moet verslaan.
 
@@ -407,7 +407,7 @@ validatieseizoenen (≤ 2021), de holdout (≥ 2022) alleen om te rapporteren.
 - [x] README-blok met de score van de vorige race (voorspelling tegen kwalificatievolgorde) en het gemiddelde over alle gescoorde races, met het aantal races tussen haakjes; alleen herschreven als het blok verandert
 - [x] `post-race.yml` werkt na `f1 evaluate` de README bij en commit `README.md` mee; `test_workflows.py` controleert dat voor beide automatiseringsworkflows
 - [x] Tests met de hand gecontroleerd (uitgevallen voorspelde winnaar, diskwalificatie met een getal, geklasseerde late uitvaller, vooral uitvallers), het README-blok en het raceweekend in `test_pipeline.py`; coverage 97,3%
-- [x] **Documentatie bijgewerkt:** definitie en motivatie in [`docs/phase5_baselines.md`](docs/phase5_baselines.md#positiescore); JSON-velden, `f1 evaluate` en de README-blokken in [`docs/usage.md`](docs/usage.md); workflows in [`docs/automation.md`](docs/automation.md); tests in [`docs/testing.md`](docs/testing.md); scorekolom in [`docs/model.md`](docs/model.md); README en `CLAUDE.md`
+- [x] **Documentatie bijgewerkt:** definitie en motivatie in [`docs/phase5_baselines.md`](docs/evaluation.md#positiescore); JSON-velden, `f1 evaluate` en de README-blokken in [`docs/usage.md`](docs/usage.md); workflows in [`docs/automation.md`](docs/automation.md); tests in [`docs/testing.md`](docs/testing.md); scorekolom in [`docs/model.md`](docs/model.md); README en `CLAUDE.md`
 
 **Historiek van voorspellingen**
 

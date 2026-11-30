@@ -33,7 +33,7 @@ Dit blok wordt automatisch bijgewerkt na elke kwalificatie ([docs/automation.md]
 [Alle scores per race](output/prediction_history.json)
 <!-- score:end -->
 
-De positiescore vergelijkt de voorspelde volgorde met de uitslag: 100 is perfect, 0 is even goed als een willekeurige volgorde, en elke plaats ernaast kost punten. Alleen geklasseerde coureurs tellen (ook wie laat uitviel maar toch geklasseerd werd); niet-geklasseerde uitvallers, niet-starters en diskwalificaties niet. De kwalificatievolgorde op dezelfde coureurs is de referentie. Uitleg: [docs/phase5_baselines.md](docs/phase5_baselines.md#positiescore); de scores van de backtest staan in [docs/model.md](docs/model.md). Dit blok wordt na elke race automatisch bijgewerkt.
+De positiescore vergelijkt de voorspelde volgorde met de uitslag: 100 is perfect, 0 is even goed als een willekeurige volgorde, en elke plaats ernaast kost punten. Alleen geklasseerde coureurs tellen (ook wie laat uitviel maar toch geklasseerd werd); niet-geklasseerde uitvallers, niet-starters en diskwalificaties niet. De kwalificatievolgorde op dezelfde coureurs is de referentie. Uitleg: [docs/evaluation.md](docs/evaluation.md#positiescore); de scores van de backtest staan in [docs/model.md](docs/model.md). Dit blok wordt na elke race automatisch bijgewerkt.
 
 ## Transparantie
 
@@ -44,8 +44,8 @@ Dit project is grotendeels ontwikkeld met hulp van een large language model (LLM
 - [Ontwikkelomgeving en kwaliteitscontroles](docs/development.md)
 - [Datapipeline en data ophalen](docs/data_pipeline.md)
 - [Dataschema en leakagegrenzen](docs/data_schema.md)
-- [Fase 4: data-exploratie](docs/phase4_exploration.md)
-- [Fase 5: baselines en backtestmethode](docs/phase5_baselines.md)
+- [Fase 4: data-exploratie](docs/exploration.md)
+- [Fase 5: baselines en backtestmethode](docs/evaluation.md)
 - [Fase 6: features, leakage-tests en experimentenlogboek](docs/features.md)
 - [Fase 7: model, tuning en vergelijking met de baselines](docs/model.md)
 - [Gebruik: configuratie, CLI-commando's en JSON-uitvoer](docs/usage.md)

@@ -4,7 +4,7 @@ Deze pagina beschrijft de modellen die de raceuitslag voorspellen na de kwalific
 race: welke varianten er zijn, hoe hyperparameters en het eindmodel gekozen zijn, hoe ze scoren
 tegen de baselines en hoe je de interpretatie leest. De features staan in
 [features.md](features.md), de backtest- en metricregels in
-[phase5_baselines.md](phase5_baselines.md).
+[evaluation.md](evaluation.md).
 
 ## Samenvatting
 
@@ -184,7 +184,7 @@ races; de baselinescores zijn identiek aan fase 5. ΔMAE is het gemiddelde versc
 de kwalificatiebaseline (gepaard), met de standaardfout tussen haakjes; negatief is beter.
 "Beter/slechter" is het aandeel races met een lagere of hogere MAE dan de kwalificatiebaseline.
 De positiescore (0–100, hoger is beter) telt alleen geklasseerde coureurs; zie
-[phase5_baselines.md](phase5_baselines.md#positiescore). Die kolom is later toegevoegd (november
+[evaluation.md](evaluation.md#positiescore). Die kolom is later toegevoegd (november
 2026), berekend op dezelfde 253 races met dezelfde code en data: de andere kolommen kwamen bij
 die run exact terug.
 

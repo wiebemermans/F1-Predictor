@@ -10,7 +10,7 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
 - Phased plan with checkboxes (Dutch): `F1-voorspelmodel-stappenplan.md`. Check which phase is
   active before starting work, and tick boxes / update the phase's docs when a task is done.
 - Data columns and which ones are pre-race vs. labels: `docs/data_schema.md`.
-- Baseline and backtest rules (prediction moment, tie-breaks, metrics): `docs/phase5_baselines.md`.
+- Baseline and backtest rules (prediction moment, tie-breaks, metrics): `docs/evaluation.md`.
 - Feature definitions, leakage tests and the experiment log: `docs/features.md`.
 - Model variants, tuning protocol (validation 2015–2021, holdout 2022+) and results:
   `docs/model.md`.
@@ -45,7 +45,7 @@ uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predic
 uv run f1 predict --next                  # next race from the calendar; exit 0 with "niets te voorspellen" before qualifying
 uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
 uv run f1 readme                          # top 3 of the latest pre-race prediction + position score -> two blocks in README.md
-uv run python -m f1_predictor.evaluation.explore   # phase 4 report -> output/ + docs/phase4_exploration.md
+uv run python -m f1_predictor.evaluation.explore   # phase 4 report -> output/ + docs/exploration.md
 ```
 
 Every `f1` command reads `config/config.yaml` (`--config PATH` for another file). Library functions
@@ -132,7 +132,7 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B.
 - `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified drivers:
   numeric `position_text` and status not `Disqualified`/`Excluded` (3 DSQs have a numeric
   `position_text`), renumbered 1..k within that group. All other metrics keep the official
-  position of retirements. Definition in `docs/phase5_baselines.md#positiescore`.
+  position of retirements. Definition in `docs/evaluation.md#positiescore`.
 - Compare models only via `run_backtest` on identical races with the same `min_train_races`.
 - Hyperparameters and model choice are made on validation races (≤ 2021) only; the holdout
   (≥ 2022) is for reporting. Don't tune on holdout scores. Rules: hyperparameters per family by

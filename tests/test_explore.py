@@ -7,7 +7,7 @@ from f1_predictor.evaluation.explore import (
     build_quality_summary,
     build_retirement_by_season,
     build_retirement_stats,
-    write_phase4_outputs,
+    write_exploration_outputs,
 )
 
 
@@ -123,12 +123,12 @@ def test_driver_circuit_bias_requires_minimum_races():
     assert (bias["races"] >= 3).all()
 
 
-def test_write_phase4_outputs_uses_given_paths(tmp_path):
+def test_write_exploration_outputs_uses_given_paths(tmp_path):
     finished = ["Finished"] * 2
     df = pd.concat([_race(2023, round_, "x", [1, 2], finished) for round_ in range(1, 4)])
     report_path = tmp_path / "docs" / "report.md"
 
-    outputs = write_phase4_outputs(df, output_dir=tmp_path / "out", report_path=report_path)
+    outputs = write_exploration_outputs(df, output_dir=tmp_path / "out", report_path=report_path)
 
     assert outputs["report"] == report_path
     assert "Uitvalpercentage per seizoen" in report_path.read_text(encoding="utf-8")

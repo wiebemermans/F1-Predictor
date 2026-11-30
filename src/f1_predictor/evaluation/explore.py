@@ -41,7 +41,7 @@ def _start_position(df: pd.DataFrame) -> pd.Series:
 
 
 def build_quality_summary(df: pd.DataFrame) -> QualitySummary:
-    """Belangrijkste kwaliteits- en analysecijfers voor fase 4."""
+    """Belangrijkste kwaliteits- en analysecijfers voor de dataverkenning."""
     grid_finish_spearman = _start_position(df).corr(df["finish_position"], method="spearman")
     race_size = df.groupby(["season", "round"])["driver_id"].transform("size")
     numeric_columns = ["grid", "finish_position", "points", "sprint_points", "laps"]
@@ -174,7 +174,7 @@ def build_report(
     circuit_effects: pd.DataFrame,
     driver_bias: pd.DataFrame,
 ) -> str:
-    """Markdown-rapport met de belangrijkste observaties uit fase 4."""
+    """Markdown-rapport met de belangrijkste observaties uit de dataverkenning."""
     team_top = (
         team_strength.sort_values(["season", "avg_finish_position"])
         .groupby("season", as_index=False)
@@ -212,7 +212,7 @@ def build_report(
     )
 
     return (
-        "# Fase 4: Data verkennen\n\n"
+        "# Data verkennen\n\n"
         "Dit rapport wordt gegenereerd door `uv run python -m "
         "f1_predictor.evaluation.explore`.\n\n"
         "## Datasetkwaliteit\n\n"
@@ -280,7 +280,7 @@ def build_report(
         f"{MIN_CIRCUIT_RACES} races). Op chaotische circuits weegt de startpositie minder.\n"
         "5. Sommige coureurs presteren op bepaalde circuits beter of slechter dan hun eigen "
         "gemiddelde, maar het aantal races per combinatie is klein en teamsterkte is niet "
-        "gecorrigeerd. Een circuit-feature in fase 6 heeft shrinkage nodig.\n\n"
+        "gecorrigeerd. Een circuit-feature voor het model heeft shrinkage nodig.\n\n"
         "## Uitvalpercentage per seizoen\n\n"
         + _table(
             "| Seizoen | Starts | Uitvalpercentage |\n|---|---:|---:|",
@@ -323,14 +323,14 @@ def build_report(
         + "\n\n### Negatieve bias (slechter dan normaal)\n\n"
         + _table(bias_header, [bias_row(row) for _, row in worst_driver.iterrows()])
         + "\n\n## Conclusie\n\n"
-        "De dataset is goed genoeg voor fase 5 en fase 6. De startpositie is de sterkste "
-        "enkele voorspeller; teamsterkte, uitvalrisico en circuitkarakter zijn aanvullende "
-        "signalen. Uitval- en circuitfeatures moeten rekening houden met kleine aantallen "
-        "en met beide statusvocabulaires van Jolpica.\n"
+        "De dataset is goed genoeg voor de baselines en de features. De startpositie is de "
+        "sterkste enkele voorspeller; teamsterkte, uitvalrisico en circuitkarakter zijn "
+        "aanvullende signalen. Uitval- en circuitfeatures moeten rekening houden met kleine "
+        "aantallen en met beide statusvocabulaires van Jolpica.\n"
     )
 
 
-PHASE4_FILE_NAMES = {
+EXPLORATION_FILE_NAMES = {
     "summary": "phase4_quality_summary.csv",
     "retirement": "phase4_retirement_by_team.csv",
     "retirement_by_season": "phase4_retirement_by_season.csv",
@@ -340,12 +340,12 @@ PHASE4_FILE_NAMES = {
 }
 
 
-def write_phase4_outputs(
+def write_exploration_outputs(
     df: pd.DataFrame,
     output_dir: Path = OUTPUT_DIR,
-    report_path: Path = ROOT / "docs" / "phase4_exploration.md",
+    report_path: Path = ROOT / "docs" / "exploration.md",
 ) -> dict[str, Path]:
-    """Schrijf analyse-output bestanden voor fase 4."""
+    """Schrijf de CSV's en het rapport van de dataverkenning."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     quality = build_quality_summary(df)
@@ -365,7 +365,7 @@ def write_phase4_outputs(
     }
     outputs: dict[str, Path] = {}
     for name, table in tables.items():
-        path = output_dir / PHASE4_FILE_NAMES[name]
+        path = output_dir / EXPLORATION_FILE_NAMES[name]
         table.to_csv(path, index=False)
         outputs[name] = path
 
@@ -382,8 +382,8 @@ def write_phase4_outputs(
 
 def main() -> None:
     df = load_all_results()
-    outputs = write_phase4_outputs(df)
-    log.info("Fase 4-verkenning klaar")
+    outputs = write_exploration_outputs(df)
+    log.info("Dataverkenning klaar")
     for name, path in outputs.items():
         log.info("- %s: %s", name, path)
 

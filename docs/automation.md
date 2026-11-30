@@ -173,7 +173,7 @@ moeten de workflows naar een aparte branch committen.
 | `output/model_comparison.json` | `post-race.yml` | samenvatting voor een website ([contract](usage.md#modelvergelijking-outputmodel_comparisonjson)) |
 | `output/prediction_history.json` | `post-race.yml` | elke voorspelling van vooraf naast de uitslag ([contract](usage.md#historiek-outputprediction_historyjson)) |
 
-De cijfers in de fasedocumenten ([phase5_baselines.md](phase5_baselines.md),
+De cijfers in de fasedocumenten ([evaluation.md](evaluation.md),
 [features.md](features.md), [model.md](model.md)) zijn momentopnamen bij het afronden van die
 fase. De bestanden in `output/` lopen voortaan met elke race mee.
 
