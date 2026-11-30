@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      UV_NO_DEV: "1" # ook voor `uv run`: geen jupyter, pytest of ruff nodig
+      UV_NO_DEV: "1" # ook voor `uv run`: geen pytest of ruff nodig
     steps:
       - uses: actions/checkout@v7
         with:

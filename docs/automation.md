@@ -74,8 +74,8 @@ Beide workflows beginnen hetzelfde:
    `ref` neemt GitHub de commit van het moment waarop de run werd aangemaakt. Een run die in de
    wachtrij stond, deed dan het werk van de run vóór hem opnieuw en botste bij het committen op
    diens commit (zo gebeurd bij de eerste run na de merge).
-2. uv installeren en `uv sync --locked`, met `UV_NO_DEV=1`: zonder de dev-tools (jupyter,
-   pytest, ruff), ook niet bij `uv run`.
+2. uv installeren en `uv sync --locked`, met `UV_NO_DEV=1`: zonder de dev-tools (pytest,
+   ruff), ook niet bij `uv run`.
 3. `data/raw/` uit de cache halen en `uv run f1 fetch` uitvoeren. Afgesloten seizoenen staan al
    in de cache, dus normaal wordt alleen het lopende seizoen opgehaald. Is de data veranderd,
    dan gaat ze meteen terug in de cache, ook als een latere stap faalt.

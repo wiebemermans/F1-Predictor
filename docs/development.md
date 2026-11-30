@@ -39,7 +39,6 @@ De importnaam is `f1_predictor`; de installeerbare CLI heet `f1`.
   [automation.md](automation.md)).
 - `tests/`: offline tests met synthetische data; `tests/fixtures/` bevat de mini-dataset in
   Jolpica-formaat voor de integratietest.
-- `notebooks/`: API-verkenning en experimenten.
 - `data/raw/` en `data/processed/`: lokale parquet-data (ruw en featuretabel); deze wordt
   niet in Git bijgehouden.
 - `src/f1_predictor/runinfo.py` en `output.py`: herkomst van een run (git-commit, versies,
