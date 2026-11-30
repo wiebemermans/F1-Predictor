@@ -25,7 +25,12 @@ Dit blok wordt automatisch bijgewerkt na elke kwalificatie ([docs/automation.md]
 ## Score van de voorspellingen
 
 <!-- score:start -->
-Nog geen gescoorde race.
+| Positiescore | Voorspelling | Kwalificatievolgorde |
+|---|---:|---:|
+| Vorige race: Qatar Grand Prix 2026 (ronde 22) | 85 | 78 |
+| Gemiddelde (1 race) | 85 | 78 |
+
+[Alle scores per race](output/prediction_history.json)
 <!-- score:end -->
 
 De positiescore vergelijkt de voorspelde volgorde met de uitslag: 100 is perfect, 0 is even goed als een willekeurige volgorde, en elke plaats ernaast kost punten. Alleen geklasseerde coureurs tellen (ook wie laat uitviel maar toch geklasseerd werd); niet-geklasseerde uitvallers, niet-starters en diskwalificaties niet. De kwalificatievolgorde op dezelfde coureurs is de referentie. Uitleg: [docs/phase5_baselines.md](docs/phase5_baselines.md#positiescore); de scores van de backtest staan in [docs/model.md](docs/model.md). Dit blok wordt na elke race automatisch bijgewerkt.
