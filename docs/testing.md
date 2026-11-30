@@ -40,7 +40,6 @@ ondergrens van 90% laat ruimte voor zulke regels, maar vangt nieuwe code zonder 
 
 | Bestand | Wat het afdekt |
 |---|---|
-| `test_smoke.py` | Het package laadt. |
 | `test_data.py` | Jolpica-client: paginering, retries bij 429/5xx (met `Retry-After`), direct falen bij andere 4xx, pauze alleen na echte netwerkcalls, cache. Parsing van API-JSON, het seizoensbestand (kwalificatie en sprint samenvoegen, ontbrekende waarden), `fetch_seasons` (overslaan, verversen, fouten per seizoen) en de racekalender (starttijden in UTC, ontbrekende tijd of kwalificatie, nog niet gepubliceerd seizoen, zonder cache). |
 | `test_explore.py` | Het fase 4-rapport: datakwaliteit, domeincontrole, uitval, circuiteffecten. |
 | `test_evaluation.py` | Metrics (met de hand gecontroleerd voorbeeld, perfecte en omgekeerde voorspelling, top 10 bij 20 coureurs, gelijke posities, ongeldige invoer). De positiescore: 100 bij perfect, gemiddeld 0 over alle volgordes van vier coureurs, randgevallen k = 0, 1 en 2, een uitgevallen voorspelde winnaar telt niet, geklasseerde late uitvallers wel, diskwalificaties (ook met een getal als `position_text`) niet, ontbrekende `position_text`, elke metric aanwezig. Verder baselines A en B, de walk-forward-backtest (chronologisch, alleen eerdere races, dezelfde races per model, ongeldige invoer) en Ridge. |
