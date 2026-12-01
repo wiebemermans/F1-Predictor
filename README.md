@@ -11,11 +11,11 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 <!-- prediction:start -->
 **Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
 
-| Pos | Driver | Team | Qualifying |
-|---:|---|---|---:|
-| 1 | ANT | mercedes | P2 |
-| 2 | RUS | mercedes | P1 |
-| 3 | NOR | mclaren | P3 |
+| Pos | Driver | Team | Qualifying | Result |
+|---:|---|---|---:|---:|
+| 1 | ANT | mercedes | P2 | P1 |
+| 2 | RUS | mercedes | P1 | P2 |
+| 3 | NOR | mclaren | P3 | P5 |
 
 [Full prediction](output/predictions/2026-22.json)
 <!-- prediction:end -->
