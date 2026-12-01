@@ -488,6 +488,9 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
     assert README_PLACEHOLDER not in shown
     assert "**Bravo Grand Prix 2024** (round 2, race on 2024-03-17)" in shown
     assert "[Full prediction](output/predictions/2024-02.json)" in shown
+    # The race has not been scored yet: no result to show.
+    assert "| Pos | Driver | Team | Qualifying |\n|---:|---|---|---:|\n" in shown
+    assert "Result" not in shown
     rows = [line for line in shown.splitlines() if line.startswith("| ") and "Pos" not in line]
     assert [row.split(" | ")[1] for row in rows] == [
         row["driver_code"] for row in saved["predictions"][:3]
@@ -547,15 +550,27 @@ def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
     assert models["position_score"].notna().all()
 
 
+def _without_last_column(line: str) -> str:
+    """A Markdown table line without its last cell."""
+    cells = line.strip("|").split("|")
+    return "|" + "|".join(cells[:-1]) + "|"
+
+
 def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
     history = _strict_json(weekend.output_dir / "prediction_history.json")
     model_score = history["races"][0]["scores"]["prediction"]["position_score"]
     before = weekend.readme["evaluate"]
     after = weekend.readme["evaluate: readme"]
 
-    # Until `evaluate` there was no scored race; the prediction block does not change.
+    # Until `evaluate` there was no scored race. The prediction block only gets the Result
+    # column: without its last cell the table is the one from before.
     assert SCORE_PLACEHOLDER in before
-    assert after.split(SCORE_START)[0] == before.split(SCORE_START)[0]
+    head_before = before.split(SCORE_START)[0].splitlines()
+    head_after = after.split(SCORE_START)[0].splitlines()
+    assert [
+        _without_last_column(line) if line.startswith("|") else line for line in head_after
+    ] == head_before
+    assert head_after != head_before
     block = after[after.index(SCORE_START) : after.index(SCORE_END)]
     assert SCORE_PLACEHOLDER not in block
     assert (
@@ -563,3 +578,32 @@ def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
     )
     assert f"| Average (1 race) | {round(model_score)} | 60 |" in block
     assert "[All scores per race](output/prediction_history.json)" in block
+
+
+def test_after_evaluate_the_readme_shows_the_result_of_the_predicted_top_three(weekend):
+    history = _strict_json(weekend.output_dir / "prediction_history.json")
+    saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
+    after = weekend.readme["evaluate: readme"]
+
+    # The official result of the drivers in both lists. gus, ada, cora and ben finished 1st to
+    # 4th and eli retired ("R"). dex qualified but did not start and is not in the result.
+    official = {row["driver_id"]: row["position_text"] for row in history["races"][0]["drivers"]}
+    assert official == {"gus": "1", "ada": "2", "cora": "3", "ben": "4", "eli": "R"}
+
+    def result(driver_id: str) -> str:
+        if driver_id not in official:
+            return "-"
+        return "DNF" if official[driver_id] == "R" else f"P{official[driver_id]}"
+
+    # The order is the model's; the labels follow from the official result.
+    top = sorted(saved["predictions"], key=lambda row: row["predicted_position"])[:3]
+    block = after[after.index(README_START) : after.index(README_END)]
+    assert [line for line in block.splitlines() if line.startswith("|")] == [
+        "| Pos | Driver | Team | Qualifying | Result |",
+        "|---:|---|---|---:|---:|",
+        *(
+            f"| {row['predicted_position']} | {row['driver_code']} | {row['constructor_id']} "
+            f"| P{row['quali_position']} | {result(row['driver_id'])} |"
+            for row in top
+        ),
+    ]

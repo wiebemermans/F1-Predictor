@@ -65,7 +65,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   removed or renamed (the contract is in [usage.md](usage.md#json-format-contract-for-a-website)).
 - `readme.py`: `update_readme` (`f1 readme`) updates the two automatic blocks in `README.md`,
   between `<!-- prediction:start -->` and `<!-- prediction:end -->` (top 3 of the latest pre-race
-  prediction) and between `<!-- score:start -->` and `<!-- score:end -->` (position score of the
+  prediction, with a `Result` column from `output/prediction_history.json` once that race has been
+  scored) and between `<!-- score:start -->` and `<!-- score:end -->` (position score of the
   latest scored race and the average). A block without a source stays as it is; the file is only
   rewritten when a block changes, and line endings are preserved
   ([usage.md](usage.md#readme-blocks-f1-readme)).

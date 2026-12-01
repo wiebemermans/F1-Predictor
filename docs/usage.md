@@ -72,7 +72,7 @@ error (exit code 0).
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
 | `f1 evaluate` | puts every pre-race prediction next to the result (with the position score), writes `output/prediction_history.json` and shows a table per driver for the last race | seconds |
-| `f1 readme` | updates the two blocks in `README.md`: the top 3 of the latest pre-race prediction and the position score of the previous race with the average | seconds |
+| `f1 readme` | updates the two blocks in `README.md`: the top 3 of the latest pre-race prediction (with the result of each driver once the race has been scored) and the position score of the previous race with the average | seconds |
 
 The data exploration is not an `f1` command: `uv run python -m f1_predictor.evaluation.explore`
 reads `data/raw/`, writes the analysis CSVs to `output/` and the report to
@@ -164,7 +164,39 @@ endings.
 **Latest prediction** (between `<!-- prediction:start -->` and `<!-- prediction:end -->`): the
 chronologically latest pre-race prediction in `output/predictions/` (`result_known: false`;
 retrospective predictions do not count), with the race name, model and top 3 (driver, team,
-qualifying position) and a link to the JSON.
+qualifying position) and a link to the JSON. Before the race the table has the columns `Pos`,
+`Driver`, `Team` and `Qualifying`. Once that race has been scored in
+`output/prediction_history.json` (by `f1 evaluate`), it gets a fifth column, `Result`, with the
+official result of each of the three predicted drivers:
+
+```markdown
+**Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
+
+| Pos | Driver | Team | Qualifying | Result |
+|---:|---|---|---:|---:|
+| 1 | ANT | mercedes | P2 | P1 |
+| 2 | RUS | mercedes | P1 | P2 |
+| 3 | NOR | mclaren | P3 | P5 |
+
+[Full prediction](output/predictions/2026-22.json)
+```
+
+The `Result` comes from the history entry for the same season and round: from its `drivers` list
+(`position_text` and `status`), not from another source. It is the official place in the full
+field, not the renumbered place among the classified drivers that the position score uses
+([evaluation.md](evaluation.md#position-score)). What is shown:
+
+| Shown | When |
+|---|---|
+| `P{n}`, e.g. `P5` | `position_text` is a number and the driver is not disqualified: the official place. A driver who retired late but is still classified therefore shows that place (e.g. `P17`) |
+| `DNF` | `R`: retired, not classified |
+| `DNS` | `W`: did not start |
+| `DSQ` | `D` or `E`, or the status is `Disqualified` or `Excluded`; also for the few disqualified drivers whose `position_text` is a number |
+| `-` | the predicted driver is not in the result at all |
+| the code itself | any other `position_text`, e.g. `F` or `N` |
+
+There is no `Result` column without a history, without an entry for that race, or with an entry
+from before the `drivers` field.
 
 **Position score** (between `<!-- score:start -->` and `<!-- score:end -->`), from
 `output/prediction_history.json`:
@@ -184,15 +216,18 @@ qualifying position) and a link to the JSON.
 
 For both blocks:
 
-- The file is only rewritten when a block changes: a new GP, a corrected qualifying before the race
-  with a different top 3, or a new scored race. A run without news changes nothing.
+- The file is only rewritten when a block changes: a new GP (the prediction block then shows that
+  race without the `Result` column again), a corrected qualifying before the race with a different
+  top 3, or a race that has been scored (the score block changes, and the prediction block gets its
+  `Result` column if it shows that race). A run without news changes nothing.
 - A block without a source stays as it is (exit code 0): without a pre-race prediction, the
   prediction block; without history, with unreadable history, or without a race with a position
   score, the score block.
 - If the markers of a block do not appear exactly once in the README, or the two blocks overlap, an
   error follows (exit code 1).
 
-`predict.yml` runs it after every `f1 predict --next`, `post-race.yml` after every `f1 evaluate`
+`predict.yml` runs it after every `f1 predict --next`, `post-race.yml` after every `f1 evaluate`, so
+the `Result` column normally appears in the latter
 ([automation.md](automation.md#what-the-workflows-do)).
 
 ## Output files
@@ -212,7 +247,7 @@ For both blocks:
 | `output/predictions/{season}-{round}.json` | `predict` | yes | prediction per race |
 | `output/predictions/latest.json` | `predict` | yes | copy of the last predicted race |
 | `output/prediction_history.json` | `evaluate` | yes | pre-race predictions next to the result |
-| `README.md` (two blocks between markers) | `readme` | yes | top 3 of the latest pre-race prediction; position score of the previous race and the average |
+| `README.md` (two blocks between markers) | `readme` | yes | top 3 of the latest pre-race prediction (after the race with the result of each driver); position score of the previous race and the average |
 
 All files are written atomically: first to a temporary file, then renamed. JSON files are only
 rewritten when their content changes; the timestamp and the `run` block do not count for that. A run

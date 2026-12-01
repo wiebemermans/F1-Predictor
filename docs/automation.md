@@ -3,16 +3,16 @@
 Two scheduled workflows let the project run itself. After each qualifying session, `predict.yml`
 predicts the race and puts the predicted top 3 at the top of the README. After the race weekend,
 `post-race.yml` fetches the result, updates the backtests, places the pre-race prediction next to
-the actual outcome and adds the position score of that race to the README. All computation happens
-in GitHub Actions; the result is JSON and CSV files in `output/` on `main`. A website or your own
-server only needs to read those files.
+the actual outcome and adds the position score of that race and the result of the predicted top 3
+to the README. All computation happens in GitHub Actions; the result is JSON and CSV files in
+`output/` on `main`. A website or your own server only needs to read those files.
 
 ## Overview
 
 | Workflow | When | What | Commits to `main` |
 |---|---|---|---|
 | [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` and the top 3 in `README.md` |
-| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` and the position score in `README.md` |
+| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
 If nothing new arrives, no file changes and no commit follows. So there are many runs, but few
@@ -84,9 +84,11 @@ predict: it puts the top 3 of the latest pre-race prediction between the markers
 `<!-- prediction:start -->` and `<!-- prediction:end -->` in `README.md`
 ([usage.md](usage.md#readme-blocks-f1-readme)). `post-race.yml` runs
 `f1 backtest --suite baselines`, `--suite features` and `f1 backtest` (together a few minutes),
-then `f1 evaluate` and `f1 readme`. The last one sets the position score of the last scored race and the average over all
-scored races between `<!-- score:start -->` and `<!-- score:end -->`. In both workflows `f1 readme`
-always updates both blocks; a block only changes when its source has changed.
+then `f1 evaluate` and `f1 readme`. The last one sets the position score of the last scored race
+and the average over all scored races between `<!-- score:start -->` and `<!-- score:end -->`, and
+adds the column `Result` (the official result of each of the three drivers) to the top 3 of the race
+that has just been scored. In both workflows `f1 readme` always updates both blocks; a block only
+changes when its source has changed.
 
 Finally the commit, only on `main`: `git add output/ README.md`; if nothing has changed, the step
 stops. Otherwise a commit by `github-actions[bot]`, a `git pull --rebase` and a push follow. On
@@ -108,10 +110,13 @@ other's work, nothing is lost.
   retrospective prediction (`result_known: true`), not even by a manual run after the race. A
   corrected qualifying result before the race does produce a new version. This way `f1 evaluate`
   after the race scores exactly the prediction that was fixed beforehand.
-- **The README only changes on a new top 3 or a new score.** The prediction block in `README.md`
-  changes with the prediction for a new GP, or when a corrected qualifying before the race changes
-  the top 3 of the same GP; after the race the top 3 stays until the next qualifying. The score
-  block changes only when `post-race.yml` scores a new race. No timestamp is stored in the blocks,
+- **The README only changes on a new top 3, a new result or a new score.** The prediction block in
+  `README.md` changes with the prediction for a new GP (shown without the `Result` column again), or
+  when a corrected qualifying before the race changes the top 3 of the same GP. After the race the
+  top 3 stays until the next qualifying, but it gets the `Result` column once: in the first
+  `f1 readme` run that finds the race in `output/prediction_history.json`. In practice that is the
+  `post-race.yml` run that scores the race (`f1 evaluate` writes the history right before
+  `f1 readme`), and the score block changes in that same run. No timestamp is stored in the blocks,
   so a run without news changes nothing.
 - **The first run after the position score rewrites everything.** The run of `post-race.yml` that
   first runs the code with the position score rewrites all backtest CSVs,
@@ -161,7 +166,7 @@ must commit to a separate branch.
 |---|---|---|
 | `output/predictions/{season}-{round}.json` | `predict.yml` | the pre-race prediction ([contract](usage.md#prediction-outputpredictionsseason-roundjson)) |
 | `output/predictions/latest.json` | `predict.yml` | copy of the chronologically latest prediction |
-| `README.md` (the prediction block) | `predict.yml` | the predicted top 3 of the latest race, with a link to the JSON |
+| `README.md` (the prediction block) | `predict.yml`, `post-race.yml` | the predicted top 3 of the latest race, with a link to the JSON (`predict.yml`); after the race with the column `Result`, the official result of each of the three drivers (`post-race.yml`) |
 | `README.md` (the score block) | `post-race.yml` | the position score of the previous race and the average, for prediction and qualifying order |
 | `output/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race and summaries, now including the latest race |
 | `output/model_comparison.json` | `post-race.yml` | summary for a website ([contract](usage.md#model-comparison-outputmodel_comparisonjson)) |

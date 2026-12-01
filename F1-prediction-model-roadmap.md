@@ -420,7 +420,7 @@ is built. Each extension follows the same rules as phases 5-7: no leakage, choic
 **Prediction history**
 
 - [ ] Check whether `output/prediction_history.json` contains enough after the last races of 2026 to show (number of races, average scores vs. the qualifying baseline); if needed add fields the website needs
-- [ ] In the README block "Latest prediction", after the race, place the actual result next to the prediction (e.g. an extra column "Result" with the real position of each predicted driver, or the real top 3 below it); before the race the block stays as it is now. The result comes from `output/prediction_history.json` (via `f1 readme`, without a new source), the block is only rewritten when it changes, and `tests/test_readme.py` and the race weekend in `tests/test_pipeline.py` both cover both states; update the description in [`docs/usage.md`](docs/usage.md#readme-blocks-f1-readme)
+- [x] README block "Latest prediction": added the column `Result` once the race has been scored, with the official result of each predicted driver (`P{n}`, `DNF`, `DNS`, `DSQ`, or `-` if the driver is not in the result); before the race the block is unchanged. The result comes from `output/prediction_history.json` via `f1 readme` (no new source); only rewritten when the block changes; `tests/test_readme.py` and the race weekend in `tests/test_pipeline.py` cover both states; described in [`docs/usage.md`](docs/usage.md#readme-blocks-f1-readme)
 
 - [ ] **Documentation updated:** method, calibration and limitations of the odds; definition, parameters and results of Elo; new JSON fields in [`docs/usage.md`](docs/usage.md) and the new tests in [`docs/testing.md`](docs/testing.md).
 
