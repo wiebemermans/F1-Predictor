@@ -41,7 +41,7 @@ uv run f1 train                           # model.final -> output/models/ + outp
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
 uv run f1 predict --next                  # next race from the calendar; exit 0 with "nothing to predict" before qualifying
 uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
-uv run f1 readme                          # top 3 of the latest pre-race prediction + position score -> two blocks in README.md
+uv run f1 readme                          # top 3 of the latest pre-race prediction (+ result once scored) + position score -> two blocks in README.md
 uv run python -m f1_predictor.evaluation.explore   # exploration report -> output/ + docs/exploration.md
 ```
 

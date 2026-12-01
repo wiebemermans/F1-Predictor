@@ -1,14 +1,17 @@
 """The two automatic blocks in README.md (`f1 readme`).
 
 - Between `README_START` and `README_END`: the top 3 of the chronologically latest pre-race
-  prediction (`result_known: false`). Retrospective predictions do not count.
+  prediction (`result_known: false`). Retrospective predictions do not count. Once that race
+  has been scored in `output/prediction_history.json` (`f1 evaluate`), the table gets a `Result`
+  column with the official result of each predicted driver (`result_label`).
 - Between `SCORE_START` and `SCORE_END`: the position score of the last scored race and the
   average over all scored races, for the prediction and for the qualifying order, from
   `output/prediction_history.json` (`f1 evaluate`).
 
 A block without a source (no pre-race prediction yet, no scored race yet) stays as it is. The
 file is only rewritten when a block changes: on a new prediction, a different top 3 (a corrected
-qualifying) or a newly scored race. A scheduled run without news therefore makes no commit.
+qualifying) or a newly scored race (its score and the `Result` column). A scheduled run without
+news therefore makes no commit.
 """
 
 import logging
@@ -23,6 +26,7 @@ from f1_predictor.evaluation.history import (
     average_position_score,
     format_position_score,
 )
+from f1_predictor.evaluation.metrics import NOT_CLASSIFIED_STATUSES
 from f1_predictor.models.predict import saved_predictions
 from f1_predictor.output import read_json, write_atomic
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, README_PATH
@@ -34,6 +38,8 @@ README_END = "<!-- prediction:end -->"
 SCORE_START = "<!-- score:start -->"
 SCORE_END = "<!-- score:end -->"
 TOP = 3
+# Non-numeric `position_text` codes of the source (retired, withdrawn, disqualified, excluded).
+CODE_LABELS = {"R": "DNF", "W": "DNS", "D": "DSQ", "E": "DSQ"}
 
 
 def _pattern(start: str, end: str) -> re.Pattern[str]:
@@ -59,23 +65,68 @@ def latest_pre_race_prediction(
     return None
 
 
-def format_top(payload: Mapping[str, Any], link: str) -> list[str]:
-    """The Markdown lines for the top 3 of one prediction, with a link to the JSON."""
+def result_label(position_text: str, status: str) -> str:
+    """The official result of one driver as a short label for the table.
+
+    A disqualification comes first: a status in `NOT_CLASSIFIED_STATUSES` is `DSQ`, also when the
+    source keeps a number as position text. Otherwise a number is the official place (`P17`, also
+    for a late retirement that was still classified), "R" is `DNF`, "W" is `DNS` and "D"/"E" are
+    `DSQ`. Any other code is shown as it is.
+    """
+    if status in NOT_CLASSIFIED_STATUSES:
+        return "DSQ"
+    if position_text.isdecimal():
+        return f"P{position_text}"
+    return CODE_LABELS.get(position_text, position_text)
+
+
+def result_labels(
+    history: Mapping[str, Any] | None, race: Mapping[str, Any]
+) -> dict[str, str] | None:
+    """The result label per `driver_id` of `race` from the history, or `None` if it has none.
+
+    `None` means: the history is missing, has no entry for this race yet (before the race), or
+    the entry has no `drivers` (a history from before that field existed). The table then has
+    no `Result` column.
+    """
+    races = [] if history is None else history.get("races") or []
+    key = (race["season"], race["round"])
+    for entry in races:
+        if (entry["race"]["season"], entry["race"]["round"]) == key and entry.get("drivers"):
+            return {
+                row["driver_id"]: result_label(row["position_text"], row["status"])
+                for row in entry["drivers"]
+            }
+    return None
+
+
+def format_top(
+    payload: Mapping[str, Any], link: str, results: Mapping[str, str] | None = None
+) -> list[str]:
+    """The Markdown lines for the top 3 of one prediction, with a link to the JSON.
+
+    With `results` (`driver_id` -> label, see `result_labels`) the table gets a right-aligned
+    `Result` column; a predicted driver without a label there shows `-`.
+    """
     race = payload["race"]
     rows = sorted(payload["predictions"], key=lambda row: row["predicted_position"])[:TOP]
+    header, divider = "| Pos | Driver | Team | Qualifying |", "|---:|---|---|---:|"
+    if results is not None:
+        header, divider = f"{header} Result |", f"{divider}---:|"
     lines = [
         f"**{race['race_name']} {race['season']}** (round {race['round']}, race on "
         f"{race['date']}), predicted after qualifying with model `{payload['model']['name']}`:",
         "",
-        "| Pos | Driver | Team | Qualifying |",
-        "|---:|---|---|---:|",
+        header,
+        divider,
     ]
     for row in rows:
         quali = "-" if row["quali_position"] is None else f"P{row['quali_position']}"
         driver = row["driver_code"] or row["driver_id"]
-        lines.append(
-            f"| {row['predicted_position']} | {driver} | {row['constructor_id']} | {quali} |"
-        )
+        line = f"| {row['predicted_position']} | {driver} | {row['constructor_id']} | {quali} |"
+        if results is not None:
+            line += f" {results.get(row['driver_id'], '-')} |"
+        lines.append(line)
     lines += ["", f"[Full prediction]({link})"]
     return lines
 
@@ -138,7 +189,9 @@ def update_readme(
 
     Both marker pairs must occur exactly once (start before end) and the blocks must not
     overlap; otherwise a `ReadmeError` follows, even if there is nothing to write. The line
-    endings of the file are preserved (CRLF in a Windows checkout, LF in the workflow).
+    endings of the file are preserved (CRLF in a Windows checkout, LF in the workflow). The
+    history is read once: the score block comes from it, and so does the `Result` column of the
+    prediction block once the race of that prediction has been scored.
     """
     text = readme_path.read_text(encoding="utf-8", newline="")
     prediction_span = _block_span(text, README_START, README_END, _BLOCK, readme_path)
@@ -148,16 +201,16 @@ def update_readme(
 
     newline = "\r\n" if "\r\n" in text else "\n"
     updated = text
+    history = read_json(history_path)
     latest = latest_pre_race_prediction(predictions_dir)
     if latest is None:
         log.info("No pre-race prediction yet; the prediction block stays as it is")
     else:
         path, payload = latest
         link = path.relative_to(readme_path.parent, walk_up=True).as_posix()
-        top = format_top(payload, link)
+        top = format_top(payload, link, result_labels(history, payload["race"]))
         updated = _replace_block(updated, _BLOCK, README_START, README_END, top, newline)
 
-    history = read_json(history_path)
     link = history_path.relative_to(readme_path.parent, walk_up=True).as_posix()
     score = None if history is None else format_score(history, link)
     if score is None:

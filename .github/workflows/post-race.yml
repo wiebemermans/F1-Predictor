@@ -1,9 +1,9 @@
 name: After the race
 
 # Fetches the result, updates the three backtests, compares the pre-race predictions with
-# the result (output/prediction_history.json) and puts the position score in README.md;
-# commits the changes in output/ and README.md to main. Without a new race nothing
-# changes and no commit follows. See docs/automation.md.
+# the result (output/prediction_history.json) and puts the position score and the result of
+# the predicted top 3 in README.md; commits the changes in output/ and README.md to main.
+# Without a new race nothing changes and no commit follows. See docs/automation.md.
 on:
   schedule:
     # Monday and Tuesday (UTC) every 3 hours, because GitHub sometimes skips scheduled runs. Without
@@ -78,8 +78,8 @@ jobs:
       - name: Pre-race predictions against the result
         run: uv run f1 evaluate
 
-      # Even without a new result: the score block follows output/prediction_history.json and
-      # only changes after a newly scored race.
+      # Even without a new result: the score block and the Result column in the prediction block
+      # follow output/prediction_history.json and only change after a newly scored race.
       - name: Score in the README
         run: uv run f1 readme
 

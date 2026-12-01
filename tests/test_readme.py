@@ -1,4 +1,8 @@
-"""The two blocks in README.md (`f1 readme`): the predicted top 3 and the position score."""
+"""The two blocks in README.md (`f1 readme`).
+
+The predicted top 3 (with a `Result` column once the race has been scored) and the position
+score.
+"""
 
 import logging
 
@@ -15,6 +19,7 @@ from f1_predictor.readme import (
     SCORE_START,
     ReadmeError,
     latest_pre_race_prediction,
+    result_label,
     update_readme,
 )
 
@@ -96,6 +101,43 @@ QATAR = _scored_race(22, "Qatar Grand Prix", 59.4, 51.2)
 ABU_DHABI = _scored_race(23, "Abu Dhabi Grand Prix", 48.0, 55.0)
 
 
+def _with_drivers(entry, *drivers):
+    """`entry` plus the `drivers` of `f1 evaluate`, as (driver_id, position_text, status)."""
+    rows = [
+        {"driver_id": driver_id, "position_text": position_text, "status": status}
+        for driver_id, position_text, status in drivers
+    ]
+    return {**entry, "drivers": rows}
+
+
+# The official result for the drivers of `DRIVERS`. LEC (predicted 4th) is in it too, but
+# outside the top 3.
+RESULT = [
+    ("ver", "1", "Finished"),
+    ("lec", "2", "Finished"),
+    ("pia", "3", "Finished"),
+    ("nor", "5", "Lapped"),
+]
+QATAR_RESULT = _with_drivers(QATAR, *RESULT)
+# The same result in another round and in another season: it does not belong to this race.
+LAS_VEGAS_RESULT = _with_drivers(_scored_race(21, "Las Vegas Grand Prix", 70.0, 60.0), *RESULT)
+LAST_SEASON_RESULT = {**QATAR_RESULT, "race": {**QATAR["race"], "season": 2025}}
+TABLE = [
+    "| Pos | Driver | Team | Qualifying |",
+    "|---:|---|---|---:|",
+    "| 1 | NOR | mclaren | P2 |",
+    "| 2 | VER | red_bull | P1 |",
+    "| 3 | PIA | mclaren | - |",
+]
+RESULT_TABLE = [
+    "| Pos | Driver | Team | Qualifying | Result |",
+    "|---:|---|---|---:|---:|",
+    "| 1 | NOR | mclaren | P2 | P5 |",
+    "| 2 | VER | red_bull | P1 | P1 |",
+    "| 3 | PIA | mclaren | - | P3 |",
+]
+
+
 def _save_history(history_path, races):
     write_json(history_path, {"schema_version": 1, "summary": [], "races": races})
 
@@ -113,6 +155,14 @@ def history_path(tmp_path):
 
 def _block(text, start, end):
     return text[text.index(start) : text.index(end)]
+
+
+def _table(readme):
+    """The table lines of the prediction block in the README file."""
+    text = readme.read_text(encoding="utf-8")
+    return [
+        line for line in _block(text, README_START, README_END).splitlines() if line.startswith("|")
+    ]
 
 
 def test_readme_shows_the_top_three_with_a_link_to_the_json(
@@ -217,6 +267,157 @@ def test_readme_keeps_windows_line_endings(tmp_path, predictions_dir, history_pa
     content = readme.read_bytes()
     assert b"| 1 | NOR | mclaren | P2 |\r\n" in content
     assert b"| Average (1 race) | 59 | 51 |\r\n" in content
+    assert content.count(b"\n") == content.count(b"\r\n")
+
+
+# --- Result column ---
+
+
+@pytest.mark.parametrize(
+    ("position_text", "status", "label"),
+    [
+        ("1", "Finished", "P1"),
+        ("17", "Retired", "P17"),  # classified late retirement: the official place
+        ("17", "+3 Laps", "P17"),  # the same in the older status vocabulary
+        ("R", "Retired", "DNF"),
+        ("R", "Engine", "DNF"),
+        ("W", "Did not start", "DNS"),
+        ("D", "Disqualified", "DSQ"),
+        ("D", "Finished", "DSQ"),  # the position text alone is enough
+        ("E", "Finished", "DSQ"),
+        ("19", "Disqualified", "DSQ"),  # the source keeps a number for some disqualifications
+        ("19", "Excluded", "DSQ"),
+        ("N", "Not classified", "N"),  # any other code stays as it is
+    ],
+)
+def test_result_label(position_text, status, label):
+    assert result_label(position_text, status) == label
+
+
+def test_readme_shows_the_result_of_the_predicted_drivers_once_the_race_is_scored(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    _save_history(history_path, [LAS_VEGAS_RESULT])  # only the previous race is scored
+    update_readme(readme, predictions_dir, history_path)
+    assert _table(readme) == TABLE
+
+    _save_history(history_path, [LAS_VEGAS_RESULT, QATAR_RESULT])
+
+    assert update_readme(readme, predictions_dir, history_path) is True
+
+    text = readme.read_text(encoding="utf-8")
+    block = _block(text, README_START, README_END)
+    assert block.splitlines()[1:] == [
+        "**Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after "
+        "qualifying with model `xgb_ranker`:",
+        "",
+        *RESULT_TABLE,
+        "",
+        "[Full prediction](output/predictions/2026-22.json)",
+    ]
+    assert "LEC" not in block  # in the result, but not in the predicted top 3
+    # The score block does not depend on the drivers.
+    score = _block(text, SCORE_START, SCORE_END)
+    assert "| Previous race: Qatar Grand Prix 2026 (round 22) | 59 | 51 |" in score
+    assert "| Average (2 races) | 65 | 56 |" in score
+    assert text.startswith("# F1 Predictor\n\n")
+    assert text.endswith(f"{SCORE_END}\n\n## Verder\n")
+
+
+def test_result_column_shows_retirements_disqualifications_and_absent_drivers(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    # nor retired, ver was disqualified (the source keeps his 19th place as the text) and pia
+    # qualified but is not in the result at all.
+    entry = _with_drivers(QATAR, ("nor", "R", "Retired"), ("ver", "19", "Disqualified"))
+    _save_history(history_path, [entry])
+
+    update_readme(readme, predictions_dir, history_path)
+
+    assert _table(readme)[2:] == [
+        "| 1 | NOR | mclaren | P2 | DNF |",
+        "| 2 | VER | red_bull | P1 | DSQ |",
+        "| 3 | PIA | mclaren | - | - |",
+    ]
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        pytest.param(None, id="no history"),
+        pytest.param("{broken", id="unreadable history"),
+        pytest.param([], id="no races"),
+        pytest.param([LAS_VEGAS_RESULT], id="only another round"),
+        pytest.param([LAST_SEASON_RESULT], id="only another season"),
+        pytest.param([QATAR], id="entry without drivers"),
+        pytest.param([{**QATAR, "drivers": []}], id="entry with empty drivers"),
+    ],
+)
+def test_table_has_no_result_column_without_a_result_for_that_race(
+    tmp_path, predictions_dir, history_path, history
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    if isinstance(history, str):
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        history_path.write_text(history, encoding="utf-8")
+    elif history is not None:
+        _save_history(history_path, history)
+
+    update_readme(readme, predictions_dir, history_path)
+
+    assert _table(readme) == TABLE
+
+
+def test_readme_is_written_once_when_the_result_arrives(
+    tmp_path, predictions_dir, history_path, caplog
+):
+    caplog.set_level(logging.INFO)
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    _save_history(history_path, [QATAR_RESULT])
+    assert update_readme(readme, predictions_dir, history_path) is True
+    content, modified = readme.read_bytes(), readme.stat().st_mtime_ns
+
+    assert update_readme(readme, predictions_dir, history_path) is False
+    assert readme.read_bytes() == content
+    assert readme.stat().st_mtime_ns == modified
+    assert "not rewritten" in caplog.text
+
+
+def test_prediction_of_the_next_race_has_no_result_column(tmp_path, predictions_dir, history_path):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    _save_history(history_path, [QATAR_RESULT])
+    update_readme(readme, predictions_dir, history_path)
+    assert _table(readme) == RESULT_TABLE
+
+    # The history only has the previous race until the result of round 23 comes in.
+    _save(predictions_dir, _prediction(round_=23, name="Abu Dhabi Grand Prix"))
+
+    assert update_readme(readme, predictions_dir, history_path) is True
+
+    assert "**Abu Dhabi Grand Prix 2026**" in readme.read_text(encoding="utf-8")
+    assert _table(readme) == TABLE
+
+
+def test_readme_keeps_windows_line_endings_with_the_result_column(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path, newline="\r\n")
+    _save(predictions_dir, _prediction())
+    _save_history(history_path, [QATAR_RESULT])
+
+    update_readme(readme, predictions_dir, history_path)
+
+    content = readme.read_bytes()
+    assert b"| Pos | Driver | Team | Qualifying | Result |\r\n" in content
+    assert b"|---:|---|---|---:|---:|\r\n" in content
+    assert b"| 1 | NOR | mclaren | P2 | P5 |\r\n" in content
     assert content.count(b"\n") == content.count(b"\r\n")
 
 

@@ -20,7 +20,7 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 [Full prediction](output/predictions/2026-22.json)
 <!-- prediction:end -->
 
-This block is updated automatically after every qualifying ([docs/automation.md](docs/automation.md)).
+This block is updated automatically after every qualifying; after the race it also shows the result of each predicted driver ([docs/automation.md](docs/automation.md)).
 
 ## Prediction scores
 
