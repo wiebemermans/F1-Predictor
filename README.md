@@ -9,15 +9,15 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 ## Latest prediction
 
 <!-- prediction:start -->
-**Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
+**Abu Dhabi Grand Prix 2026** (round 23, race on 2026-12-06), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
 
-| Pos | Driver | Team | Qualifying | Result |
-|---:|---|---|---:|---:|
-| 1 | ANT | mercedes | P2 | P1 |
-| 2 | RUS | mercedes | P1 | P2 |
-| 3 | NOR | mclaren | P3 | P5 |
+| Pos | Driver | Team | Qualifying |
+|---:|---|---|---:|
+| 1 | ANT | mercedes | P2 |
+| 2 | HAD | red_bull | P1 |
+| 3 | VER | red_bull | P4 |
 
-[Full prediction](output/predictions/2026-22.json)
+[Full prediction](output/predictions/2026-23.json)
 <!-- prediction:end -->
 
 This block is updated automatically after every qualifying; after the race it also shows the result of each predicted driver ([docs/automation.md](docs/automation.md)).
