@@ -221,7 +221,7 @@ The race order is determined from `season` and `round`. The first twenty races a
 - [x] Metrics implemented and checked by hand on a small example
 - [x] Baselines A and B implemented; championship points are strictly from before the race
 - [x] Walk-forward backtest implemented: train on all earlier races, test on the next race; no random split
-- [x] Results saved per model, season and race; baseline output in `output/backtest_baselines.csv`
+- [x] Results saved per model, season and race; baseline output in `output/backtests/backtest_baselines.csv`
 - [x] **Documentation updated:** metric definitions, baseline rules, tie-breaks, backtest protocol, output and the baseline results are in [`docs/evaluation.md`](docs/evaluation.md).
 
 **Done when:** you have reproducible scores per baseline over the same races, including the chosen prediction moment and evaluation rules. These are the numbers against which your later model will be compared; the starting grid and championship standings are meaningful references, not a guarantee the model must beat.
@@ -255,7 +255,7 @@ df["driver_form_5"] = df.groupby("driver")["finish_position"].transform(
 
 - [x] Each feature group in its own function in `features/`, switchable via the config (`FeatureConfig`, read from `config/config.yaml`)
 - [x] Leakage test in pytest: artificially change the result of race N and check that the features of race N do not change
-- [x] Keep an experiment log (feature, backtest score, conclusion); scores in `output/backtest_features.csv`
+- [x] Keep an experiment log (feature, backtest score, conclusion); scores in `output/backtests/backtest_features.csv`
 - [x] CLI command `f1 features` that builds a table in `data/processed/`
 - [x] **Documentation updated:** meaning, data source, availability at the prediction moment and handling of missing values per feature, building the feature table, the leakage tests and the experiment log are in [`docs/features.md`](docs/features.md).
 
@@ -349,11 +349,13 @@ After this phase everything works as before; only the structure and documentatio
 requests. Part 1 (repo hygiene, code structure and documentation, without touching `output/`) can
 start right away. Part 2 (reorganizing the `output/` folder, running the workflows manually and the
 release) starts only after the last race of 2026 (6 December) and the last scheduled `post-race.yml`
-run (Tuesday 8 December), so from Wednesday 9 December, and always after a `git pull`.
+run (Tuesday 8 December), so from Wednesday 9 December, and always after a `git pull`. (Part 2
+started on Monday 7 December, right after the last bot commit of the season: the remaining runs
+only commit if Jolpica corrects a result.)
 
 **Repo hygiene**
 
-- [ ] Delete branches that are already merged into `main` (locally and on `origin`) as soon as part 1 is merged; turn on "Automatically delete head branches" on GitHub (setting of the repo owner)
+- [x] Delete branches that are already merged into `main` (locally and on `origin`) as soon as part 1 is merged; turn on "Automatically delete head branches" on GitHub (setting of the repo owner; it was already on and `origin` only has `main`, and the three merged local branches `chore/english-translation`, `feat/readme-result` and `fix/translation-followups` were deleted on 2026-12-07)
 - [x] Remove `notebooks/` (the findings are in [`docs/data_schema.md`](docs/data_schema.md) and [`docs/data_pipeline.md`](docs/data_pipeline.md): API structure, numbers as text and pagination per row) and remove the dev dependency `jupyter` (`uv.lock` loses 84 packages; not a single remaining package changes version)
 - [x] Trim `.gitignore` to the rules that apply to this project (was ~200 lines of GitHub template, now 29 lines with group comments; `/site` was removed, because it would ignore the website folder from phase 13; no tracked file is ignored and the same local files remain ignored)
 - [x] Remove `tests/test_smoke.py` (every other test already imports the package; the test overview in [`docs/testing.md`](docs/testing.md) is updated)
@@ -366,21 +368,21 @@ run (Tuesday 8 December), so from Wednesday 9 December, and always after a `git 
 
 **Folder `output/`**
 
-- [ ] Group the CSVs: `output/exploration/` (exploration, now `phase4_*.csv`, later without the `phase4_` prefix) and `output/backtests/` (backtests, tuning, model comparison, feature importance; those keep their name)
-- [ ] The JSON for the website stays at the top: `predictions/`, `model_comparison.json`, `prediction_history.json`
-- [ ] Adjust `paths.py`, workflows, tests (`test_workflows.py`, the repo snapshot check in `test_pipeline.py`) and docs; delete old files
-- [ ] Regenerate the exploration report with the full 2026 season (`uv run python -m f1_predictor.evaluation.explore`); the figures in `docs/exploration.md` currently come from an earlier state
+- [x] Group the CSVs: `output/exploration/` (exploration, was `phase4_*.csv`, now without the `phase4_` prefix) and `output/backtests/` (backtests, tuning, model comparison, feature importance; those keep their name) (the 12 CSVs moved with `git mv`)
+- [x] The JSON for the website stays at the top: `predictions/`, `model_comparison.json`, `prediction_history.json` (only `model_comparison.csv` moved; the contract in [`docs/usage.md`](docs/usage.md) is unchanged, so `schema_version` stays 1)
+- [x] Adjust `paths.py`, workflows, tests (`test_workflows.py`, the repo snapshot check in `test_pipeline.py`) and docs; delete old files (`paths.py` got `BACKTESTS_DIR` and `EXPLORATION_DIR`; the workflows and `test_workflows.py` needed no change, because they stage all of `output/`; the redirects in `test_pipeline.py` mirror the new layout, guarded by a test; no file is left at the old paths)
+- [x] Regenerate the exploration report with the full 2026 season (`uv run python -m f1_predictor.evaluation.explore`); the figures in `docs/exploration.md` came from an earlier state (now through round 23: 275 races; the generator also holds the polished wording of the report, so a regeneration only changes figures and paths)
 - [ ] After the move, run both automation workflows once manually (`workflow_dispatch`) and check that they do not commit anything unexpected
 
 **Documentation**
 
-- [x] Docs per topic instead of per phase: e.g. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `evaluation.md`; README links without phase numbers (also the titles, the running text, the references in code and the help text of `f1 backtest`; the `phase4_*.csv` names follow when reorganizing `output/`)
+- [x] Docs per topic instead of per phase: e.g. `phase4_exploration.md` → `exploration.md`, `phase5_baselines.md` → `evaluation.md`; README links without phase numbers (also the titles, the running text, the references in code and the help text of `f1 backtest`; the `phase4_*.csv` names followed when `output/` was reorganized)
 - [x] One place for the current results (model vs. baselines); other docs link to it instead of repeating numbers ([`docs/model.md`](docs/model.md#comparison-with-the-baselines) with the date, the number of races and `output/model_comparison.json` as the source)
-- [ ] Refresh the numbers in [`docs/model.md`](docs/model.md#comparison-with-the-baselines) from `output/model_comparison.json` (still the run of 24 November) and honestly reread the conclusions: among others the summary, "Winner versus pole sitter", "New races as an independent test" and the sentence about the holdout in the README. On the holdout of 30 November the model gets fewer winners (52.6%) than the pole sitter (58.8%)
+- [x] Refresh the numbers in [`docs/model.md`](docs/model.md#comparison-with-the-baselines) from `output/model_comparison.json` and honestly reread the conclusions: among others the summary, "Winner versus pole sitter", "New races as an independent test" and the sentence about the holdout in the README (now the final state of the 2026 season, run of 2026-12-07: on the holdout the final model gets fewer winners than the pole sitter, 52.2% (60 of 115 races) against 58.3% (67), but the most podium places of all models, 2.052 per race against 1.922 for the qualifying order)
 - [x] Remove duplicate explanations (e.g. project layout in `CLAUDE.md` and `docs/development.md`) (the layout now only lives in [`docs/development.md`](docs/development.md), `CLAUDE.md` imports that and keeps only the agent rules; the README command list, the CI paragraph in `development.md` and the output table in `model.md` have also become links)
 - [x] Align `.github/agent-instructions.md` and `CLAUDE.md` (among others the Copilot co-author line) (the co-author line per tool, the language rule, the branch prefixes with pull requests and the exception for the bot now live in `agent-instructions.md`; `CLAUDE.md` refers to it)
 - [ ] Release/tag `v0.1.0` after the reorganization of `output/` and the manual workflow runs: milestone "the pipeline works from data to automatic prediction"
-- [ ] **Documentation updated:** new paths, file names and layout are in README, `CLAUDE.md` and the docs; no dead links.
+- [x] **Documentation updated:** new paths, file names and layout are in README, `CLAUDE.md` and the docs; no dead links (the moved CSVs have their new paths in `CLAUDE.md`, the docs and this roadmap, the exploration CSVs are now in the output table of [`docs/usage.md`](docs/usage.md#output-files), and a link check over all Markdown files finds 0 dead links)
 
 **Done when:** tests, coverage and Ruff pass, both workflows run with the new paths, and
 the README leads a new reader to the right docs without detours.
