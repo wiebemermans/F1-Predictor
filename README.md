@@ -11,11 +11,11 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API.
 <!-- prediction:start -->
 **Abu Dhabi Grand Prix 2026** (round 23, race on 2026-12-06), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
 
-| Pos | Driver | Team | Qualifying |
-|---:|---|---|---:|
-| 1 | ANT | mercedes | P2 |
-| 2 | HAD | red_bull | P1 |
-| 3 | VER | red_bull | P4 |
+| Pos | Driver | Team | Qualifying | Result |
+|---:|---|---|---:|---:|
+| 1 | ANT | mercedes | P2 | P3 |
+| 2 | HAD | red_bull | P1 | P8 |
+| 3 | VER | red_bull | P4 | P1 |
 
 [Full prediction](output/predictions/2026-23.json)
 <!-- prediction:end -->
@@ -27,8 +27,8 @@ This block is updated automatically after every qualifying; after the race it al
 <!-- score:start -->
 | Position score | Prediction | Qualifying order |
 |---|---:|---:|
-| Previous race: Qatar Grand Prix 2026 (round 22) | 85 | 78 |
-| Average (1 race) | 85 | 78 |
+| Previous race: Abu Dhabi Grand Prix 2026 (round 23) | 75 | 73 |
+| Average (2 races) | 80 | 76 |
 
 [All scores per race](output/prediction_history.json)
 <!-- score:end -->
