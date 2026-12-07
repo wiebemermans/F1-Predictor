@@ -9,23 +9,26 @@ they score against the baselines, and how to read the interpretation. The featur
 
 The scores of the models against the baselines are in one place, in
 [Comparison with the baselines](#comparison-with-the-baselines). Below is what follows from
-them, in words.
+them, in words. The figures are those of the final state of the 2026 season (run of 2026-12-07).
 
 - Four models were tuned on the test races of 2015–2021 and then scored on a holdout of 2022
   and later: Ridge, XGBoost regression, an XGBoost ranker with `rank:pairwise` and an XGBoost
   ranker with `rank:ndcg`.
 - **Final model.** The final model is the chosen model with the best average top-3 prediction
-  (podium overlap) on the validation races: the pairwise ranker. Ridge scores equally high
-  there, but the ranker predicts the correct winner more often.
-- **Top 3.** On the holdout the final model predicts on average slightly more podium places
-  correctly than the qualifying order.
+  (podium overlap) on the validation races of the tuning run: the pairwise ranker. Ridge scores
+  equally high there, but the ranker predicts the correct winner more often.
+- **Top 3.** On the holdout the final model predicts the most podium places correctly of all
+  models: on average 2.05 of the 3, against 1.92 for the qualifying order. Its lead over the
+  other models is small.
 - **Order.** Ridge, the regression and the pairwise ranker beat the qualifying baseline on MAE,
-  Spearman, podium and top-10 overlap, but modestly. The final model improves the MAE slightly;
-  Ridge does best.
+  Spearman, podium and top-10 overlap, but modestly. The final model improves the MAE by 0.098
+  positions; Ridge does best, with 0.128.
 - **Winner.** No model predicts the winner correctly more often than the rule "the pole sitter
-  wins". Ridge and the ndcg ranker come closest; the pairwise ranker stays behind.
+  wins". Ridge ties it (67 of 115 races) and the ndcg ranker comes close; the regression and
+  the pairwise ranker stay behind.
 - **ndcg.** The ndcg ranker gets its winner score by more often simply picking the pole sitter.
-  In doing so it loses the gain on the rest of the order: its MAE equals that of the baseline.
+  In doing so it loses the gain on the rest of the order: its MAE is no better than that of the
+  baseline.
 - **Simplicity wins.** The best tree models are small (depth 1–2), and the models lie so close
   together that the choice between them is largely noise.
 
@@ -89,7 +92,7 @@ test race is predicted by a model trained on all earlier races, with `min_train_
   hyperparameters, feature set and final model are chosen (`run_model_tuning`). The backtest
   gets only the seasons up to and including 2021. That gives exactly the same folds as on all
   data, because features use only earlier races; this was also recalculated as a check.
-- **Holdout:** the test races from 2022 through round 21 of 2026, 113 races, starting with the
+- **Holdout:** the test races from 2022 through round 23 of 2026, 115 races, starting with the
   2022 regulation change. The holdout was only scored after the choice was fixed.
 - **Why.** Whoever picks the best of 80 configurations on the same races they report on gets an
   overly rosy score. The validation scores of the chosen models are therefore optimistic; the
@@ -140,7 +143,7 @@ replaced by the podium rule, because the top 3 is the most important goal of the
 
 ## Tuning result
 
-The full summary per configuration is in `output/model_tuning.csv`.
+The full summary per configuration is in `output/backtests/model_tuning.csv`.
 
 | Family | Chosen | Validation MAE | ΔMAE (SE) vs. qualifying | Podium overlap | Winner correct |
 |---|---|---:|---:|---:|---:|
@@ -157,10 +160,14 @@ overlap (292 of the 420 podium places correct). The ranker picks the correct win
 On the validation races no model is better in the top 3 than the qualifying order itself
 (2.100). On the holdout all four are (see below).
 
+The validation rows of the XGBoost models in `output/model_comparison.json` (Linux runner) differ
+slightly from this tuning run (Windows); the model choice was made on the tuning run, following
+the rules in `select_final_model`.
+
 The choice is in the `model` section of [config.yaml](../config/config.yaml): `tuned` per family
 and `final` for the final model. The test `test_configured_models_follow_from_the_selection_rules`
-applies the rules to `output/model_tuning.csv` and checks that the configuration follows from
-them.
+applies the rules to `output/backtests/model_tuning.csv` and checks that the configuration follows
+from them.
 
 **Patterns in the tuning**
 
@@ -183,85 +190,95 @@ them.
 ## Comparison with the baselines
 
 Here are the scores of the models against the baselines; the other documents link here instead
-of repeating the figures. The tables are a snapshot of the 2026-11-24 run, on data from 2014
-through round 21 of 2026: 273 races, of which 253 test races and 113 on the holdout. The source
-is `output/model_comparison.json` (with the same figures in `output/model_comparison.csv`):
-`post-race.yml` updates those files after every race ([automation.md](automation.md)), so they
-are ahead of the tables below.
+of repeating the figures. The tables show the final state of the 2026 season: the run of
+2026-12-07, on data from 2014 through round 23 of 2026 (Abu Dhabi): 275 races, of which 255 test
+races and 115 on the holdout. The source is `output/model_comparison.json` (with the same
+figures in `output/backtests/model_comparison.csv`). `post-race.yml` updates those files after
+every race ([automation.md](automation.md)), so after the next race they are ahead of the tables
+below. The model rows come from the Linux runner of that workflow. The Windows tuning run behind
+the model choice, or a local run, can differ slightly for the XGBoost models (see "Linux and
+Windows differ for XGBoost" in [automation.md](automation.md#when-a-commit-happens)).
 
 All models and baselines come from one `run_model_backtest` call, so they run on exactly the
-same races; the baseline scores are the same as in `output/backtest_baselines.csv`. ΔMAE is the
-average difference per race with the qualifying baseline (paired), with the standard error in
-brackets; negative is better. "Better/worse" is the share of races with a lower or higher MAE
-than the qualifying baseline. The position score (0–100, higher is better) counts only
-classified drivers; see [evaluation.md](evaluation.md#position-score). That column was added
-later (November 2026), calculated on the same 253 races with the same code and data: the other
-columns came back exactly in that run.
+same races; the baseline scores are the same as in `output/backtests/backtest_baselines.csv`.
+ΔMAE is the average difference per race with the qualifying baseline (paired), with the standard
+error in brackets; negative is better. "Better/worse" is the share of races with a lower or
+higher MAE than the qualifying baseline. The position score (0–100, higher is better) counts
+only classified drivers; see [evaluation.md](evaluation.md#position-score).
 
-**Holdout 2022–2026 (113 races): the fair comparison**
+**Holdout 2022–2026 (115 races): the fair comparison**
 
 | Model | MAE | Spearman | Winner correct | Podium overlap | Top-10 overlap | Position score | ΔMAE (SE) | Better/worse |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Baseline qualifying position | 3.388 | 0.655 | 59.3% | 1.929 | 7.788 | 58.3 | – | – |
-| Baseline championship points | 3.971 | 0.573 | 44.2% | 1.637 | 7.451 | 49.4 | +0.583 (0.105) | 27% / 69% |
-| Ridge | 3.260 | 0.680 | 58.4% | 1.991 | 7.920 | 61.7 | −0.128 (0.047) | 50% / 37% |
-| XGBoost regression | 3.300 | 0.674 | 52.2% | 2.035 | 7.885 | 61.6 | −0.088 (0.050) | 50% / 44% |
-| XGBoost ranker pairwise (final model) | 3.306 | 0.672 | 54.0% | 2.018 | 7.876 | 61.5 | −0.082 (0.051) | 50% / 41% |
-| XGBoost ranker ndcg | 3.381 | 0.660 | 58.4% | 2.035 | 7.841 | 59.9 | −0.007 (0.060) | 49% / 47% |
+| Baseline qualifying position | 3.372 | 0.658 | 58.3% | 1.922 | 7.800 | 58.6 | – | – |
+| Baseline championship points | 3.945 | 0.577 | 44.3% | 1.635 | 7.478 | 49.9 | +0.573 (0.103) | 27% / 69% |
+| Ridge | 3.243 | 0.683 | 58.3% | 1.991 | 7.930 | 62.0 | −0.128 (0.046) | 51% / 37% |
+| XGBoost regression | 3.281 | 0.676 | 53.0% | 2.017 | 7.904 | 61.7 | −0.091 (0.050) | 51% / 44% |
+| XGBoost ranker pairwise (final model) | 3.274 | 0.675 | 52.2% | 2.052 | 7.904 | 61.9 | −0.098 (0.049) | 53% / 41% |
+| XGBoost ranker ndcg | 3.384 | 0.660 | 56.5% | 2.000 | 7.896 | 59.9 | +0.012 (0.059) | 48% / 49% |
 
-For comparison with the score block in the README: on the holdout the final model averages 61.5
-points and the qualifying order 58.3. One race deviates strongly from that; only over a season
-does the average say something.
+For comparison with the score block in the README: on the holdout the final model averages 61.9
+points and the qualifying order 58.6. A single race can deviate strongly from that; only over a
+season does the average say something.
 
 Paired against Ridge on the holdout:
 
 | Model | ΔMAE (SE) vs. Ridge |
 |---|---:|
-| XGBoost regression | +0.041 (0.026) |
-| pairwise ranker | +0.046 (0.028) |
-| ndcg ranker | +0.122 (0.033) |
+| XGBoost regression | +0.038 (0.026) |
+| pairwise ranker | +0.030 (0.026) |
+| ndcg ranker | +0.140 (0.035) |
 
-**All 253 test races (2015–2026), comparable with the baseline and feature backtests**
+**All 255 test races (2015–2026), comparable with the baseline and feature backtests**
 
 | Model | MAE | Spearman | Winner correct | Podium overlap | Top-10 overlap | Position score | ΔMAE (SE) | Better/worse |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Baseline qualifying position | 3.517 | 0.637 | 56.1% | 2.024 | 7.648 | 59.7 | – | – |
-| Baseline championship points | 4.006 | 0.561 | 41.1% | 1.763 | 7.265 | 51.2 | +0.489 (0.067) | 31% / 66% |
-| Ridge | 3.433 | 0.656 | 53.4% | 2.043 | 7.798 | 62.3 | −0.084 (0.029) | 50% / 39% |
-| XGBoost regression | 3.445 | 0.655 | 51.4% | 2.032 | 7.783 | 62.4 | −0.072 (0.032) | 49% / 45% |
-| XGBoost ranker pairwise (final model) | 3.432 | 0.656 | 53.8% | 2.055 | 7.775 | 62.6 | −0.085 (0.031) | 50% / 42% |
-| XGBoost ranker ndcg | 3.490 | 0.645 | 55.3% | 2.055 | 7.711 | 60.4 | −0.028 (0.037) | 51% / 44% |
+| Baseline qualifying position | 3.509 | 0.638 | 55.7% | 2.020 | 7.655 | 59.8 | – | – |
+| Baseline championship points | 3.994 | 0.564 | 41.2% | 1.761 | 7.278 | 51.4 | +0.486 (0.067) | 31% / 65% |
+| Ridge | 3.425 | 0.658 | 53.3% | 2.043 | 7.804 | 62.5 | −0.084 (0.029) | 50% / 38% |
+| XGBoost regression | 3.430 | 0.656 | 52.5% | 2.016 | 7.800 | 62.7 | −0.079 (0.033) | 51% / 44% |
+| XGBoost ranker pairwise (final model) | 3.428 | 0.656 | 54.1% | 2.063 | 7.780 | 62.7 | −0.081 (0.030) | 51% / 42% |
+| XGBoost ranker ndcg | 3.490 | 0.645 | 55.3% | 2.035 | 7.757 | 60.6 | −0.019 (0.037) | 52% / 44% |
 
-The validation period separately is in `output/model_comparison.csv` (`period = validation`).
-`output/model_tuning.csv` does not yet have a `position_score` column: it will only appear at the
-next `f1 tune`. The selection rules do not use the position score.
+The validation period separately is in `output/backtests/model_comparison.csv`
+(`period = validation`). `output/backtests/model_tuning.csv` does not yet have a `position_score`
+column: it will only appear at the next `f1 tune`. The selection rules do not use the position
+score.
 
 ## Winner versus pole sitter
 
 The predicted winner of the qualifying baseline is the pole sitter. On the holdout the pole
-sitter won 67 of the 113 races (59.3%). Per model, from the same walk-forward folds:
+sitter won 67 of the 115 races (58.3%). Per model, from the same walk-forward folds:
 
 | Model | Winner correct | Picks the pole sitter | Picks someone else: model right / pole sitter right | McNemar p |
 |---|---:|---:|---:|---:|
-| Ridge | 58.4% | 61% (69 races) | 16 / 17 | 1.00 |
-| XGBoost regression | 52.2% | 65% (74 races) | 11 / 19 | 0.20 |
-| XGBoost ranker pairwise | 54.0% | 75% (85 races) | 6 / 12 | 0.24 |
-| XGBoost ranker ndcg | 58.4% | 81% (91 races) | 7 / 8 | 1.00 |
+| Ridge | 58.3% | 60% (69 races) | 17 / 17 | 1.00 |
+| XGBoost regression | 53.0% | 64% (74 races)* | 13 / 19 | 0.38 |
+| XGBoost ranker pairwise | 52.2% | 74% (85 races)* | 5 / 12 | 0.14 |
+| XGBoost ranker ndcg | 56.5% | 79% (91 races)* | 7 / 9 | 0.80 |
+
+"Picks the pole sitter" comes from a refit of every fold on Windows, because the CSV does not
+store the predicted winner; the other columns come from `output/backtests/backtest_models.csv`
+(Linux runner). \* For the XGBoost models the refit differs from the CSV in the winner hit of a
+few holdout races (1 for the regression, 2 for each ranker), so these shares are approximate;
+Ridge is identical on both platforms.
 
 - **Where it goes wrong.** The loss lies entirely in the races where a model overrules the pole
   sitter. Typical cases are picking Verstappen over another pole sitter in 2022–2024 (based on
-  form), and picking Norris or Piastri over a Verstappen pole in 2025.
-- **What ndcg does.** The ndcg ranker follows the pole sitter more often (81% vs. 75%) and
-  overrules more sparingly. That brings the winner percentage back to the level of the baseline,
-  but not above it.
+  form), picking Norris or Piastri over a Verstappen pole in 2025, and picking Antonelli or
+  Russell over another pole sitter in 2026.
+- **What ndcg does.** The ndcg ranker follows the pole sitter more often (79% vs. 74% for the
+  pairwise ranker) and overrules more sparingly. That brings the winner percentage close to the
+  level of the baseline (56.5% vs. 58.3%), but not above it.
 - **Significance.** The McNemar test compares only the races in which model and pole sitter
-  differ. None of the differences is significant: there is no evidence that the models are worse
-  at picking the winner, but also none that they are better.
+  differ (an exact two-sided test on the races where only one of the two is right). None of the
+  differences is significant, the smallest p-value being 0.14: there is no evidence that the
+  models are worse at picking the winner, but also none that they are better.
 
 ## New races as an independent test
 
-The 2026 races of rounds 18–21 (United States, Mexico City, Brazil, Las Vegas) were fetched after
-the model choice and so were not part of the selection at all.
+The 2026 races of rounds 18–23 (United States, Mexico City, Brazil, Las Vegas, Qatar, Abu Dhabi)
+were fetched after the model choice and so were not part of the selection at all.
 
 | Round | Pole sitter | Winner | Pairwise ranker | ndcg ranker | Ridge |
 |---|---|---|---|---|---|
@@ -269,35 +286,53 @@ the model choice and so were not part of the selection at all.
 | 19 Mexico City | hamilton | max_verstappen | hamilton | hamilton | max_verstappen |
 | 20 Brazil | norris | norris | antonelli | antonelli | antonelli |
 | 21 Las Vegas | antonelli | max_verstappen | antonelli | antonelli | max_verstappen |
+| 22 Qatar | russell | antonelli | antonelli | antonelli | antonelli |
+| 23 Abu Dhabi | hadjar | max_verstappen | antonelli | antonelli | antonelli |
 
-- **MAE.** Averaged over these four races: qualifying baseline 3.73; Ridge, the regression and
-  the pairwise ranker all three 3.23; ndcg ranker 3.34.
-- **Winner.** The pole sitter won 2 of the 4 races; Ridge picked 3 correctly, both rankers 1.
-- **Reading it.** Four races are an anecdote, not evidence.
+The picks come from a refit of the folds on Windows. For each of these six races the winner hit
+of every model is the same as in `output/backtests/backtest_models.csv` (Linux runner), and for
+the pairwise ranker in rounds 22 and 23 the refit gives the same top 3 as the pre-race
+predictions of the automation (`output/predictions/2026-22.json` and `2026-23.json`).
+
+- **MAE.** Averaged over these six races, from `backtest_models.csv`: qualifying baseline 3.30;
+  Ridge 2.92, the regression 2.89, the pairwise ranker 2.97 and the ndcg ranker 3.24.
+- **Winner.** The pole sitter won 2 of the 6 races; Ridge picked 4 correctly, both rankers 2.
+- **Pre-race predictions.** Rounds 22 and 23 were also predicted before the race. The scores of
+  those two predictions are in `output/prediction_history.json`: the MAE is the same as that of
+  the pairwise ranker in the backtest (1.909 and 2.636).
+- **Reading it.** Six races are an anecdote, not evidence.
 
 ## Conclusions
 
 1. **The models beat the starting order on the ordering, but modestly.** On the holdout the MAE
    of Ridge, the regression and the pairwise ranker is lower than that of the qualifying
    baseline, and Spearman, podium and top-10 overlap are higher. Per race, a model is better in
-   about half of the races and worse in fewer. Only Ridge's difference is larger than two
-   standard errors.
-2. **For no model is the winner prediction better than "the pole sitter wins".** The ndcg ranker
-   closes the gap with the pairwise ranker on winners, but only by following the pole sitter more
+   about half of the races and worse in fewer. Only Ridge's difference is clearly larger than
+   two standard errors (2.78); that of the pairwise ranker is borderline (1.99) and that of the
+   regression is not (1.82). The MAE of the ndcg ranker is slightly worse than that of the
+   baseline (+0.012).
+2. **For no model is the winner prediction better than "the pole sitter wins".** Ridge ties it
+   (67 of 115 races) and the ndcg ranker comes close (65); the regression (61) and the pairwise
+   ranker (60) stay behind. The ndcg ranker gets there only by following the pole sitter more
    often, and in doing so loses the gain on the rest of the field. The `rank:ndcg` objective is
    therefore not an improvement as final model.
-3. **The final model is not the best on the holdout.**
-   - **Top 3:** on average it predicts more podium places correctly than the qualifying order,
-     but slightly fewer than the regression and the ndcg ranker (a few podium places over the
-     whole holdout).
-   - **Order:** Ridge has a lower MAE, while the ranker was better on the validation races.
+3. **The final model is the best on the holdout in podium overlap, but not in MAE or winners.**
+   - **Top 3:** it predicts the most podium places correctly of all models, which is what it was
+     chosen on (on the validation races): 236 of the 345 on the holdout (2.052 per race). The
+     regression gets 232, the ndcg ranker 230, Ridge 229 and the qualifying order 221. Only the
+     gain over the qualifying order (+0.130 per race, SE 0.047) is larger than two standard
+     errors, the lead over the other models is not.
+   - **Order:** Ridge has a lower MAE (3.243 against 3.274) and also the best Spearman, top-10
+     overlap and position score, while the ranker was better on the validation races. The MAE
+     difference is 0.030 (SE 0.026): within the noise.
+   - **Winner:** Ridge gets 67 winners right, as many as the pole sitter, the final model 60.
    - **Why the choice stays:** such reversals fit models that are nearly equivalent, between
      which the selection mostly picks up noise. Switching the final model now based on the
      holdout would take away the holdout's independence.
 4. **What this means.** According to the roadmap, a model that slightly beats the starting grid
    is already a good result. Anyone who later still picks a different model based on the holdout
-   makes a decision influenced by the holdout. Examples are the regression or the ndcg ranker for
-   the top 3, or Ridge for the whole order. From then on, only new races are still an
+   makes a decision influenced by the holdout. An example is Ridge, which has the lowest MAE and
+   the most winners (a tie with the pole sitter). From then on, only new races are still an
    independent test.
 
 These are historical backtest scores, not a guarantee for future races.
@@ -305,8 +340,8 @@ These are historical backtest scores, not a guarantee for future races.
 ## Interpretation of the final model
 
 `train_final_model` writes the feature importance of the final model to
-`output/model_feature_importance.csv`, computed on all training rows (5567 rows, 2014 through
-2026 round 21).
+`output/backtests/model_feature_importance.csv`, computed on all training rows (5567 rows, 2014
+through 2026 round 21: the `f1 train` run of 2026-11-24).
 
 | Feature | Gain share | Avg. \|SHAP\| |
 |---|---:|---:|
@@ -352,7 +387,7 @@ result and writes:
 - `output/models/xgb_ranker_d2_n50_all.json`: metadata (class, parameters, feature columns,
   `FeatureConfig`, first and last training race, number of rows, versions of Python, XGBoost,
   scikit-learn and pandas, git commit with `dirty` flag, creation date).
-- `output/model_feature_importance.csv`: the interpretation above.
+- `output/backtests/model_feature_importance.csv`: the interpretation above.
 
 `output/models/` is in `.gitignore`: the model is binary and can be rebuilt with one command.
 Joblib files are pickles. Only load files you created yourself, with the same XGBoost and
@@ -373,17 +408,26 @@ uv run f1 train      # seconds
 
 Which command writes which file is in [usage.md](usage.md#output-files).
 
-The outcomes are deterministic: two runs of `run_model_backtest` gave byte-identical CSVs. After
-the switch to `config.yaml` (instead of constants in the code), `f1 backtest` again gave
-byte-identical CSVs for all three suites. Checks performed on the 2026-11-24 run:
+The outcomes are deterministic on one machine: two runs of `run_model_backtest` gave
+byte-identical CSVs. After the switch to `config.yaml` (instead of constants in the code),
+`f1 backtest` again gave byte-identical CSVs for all three suites. Between Windows and Linux the
+XGBoost models rank some races differently ([automation.md](automation.md#when-a-commit-happens));
+the baselines and Ridge give the same results on both.
+
+Checks performed at the time, on the 2026-11-24 run (Windows). This is a historical record: the
+checks were not repeated for every later run, and since the model rows come from the Linux runner
+the second check no longer holds for the XGBoost models (see [Tuning result](#tuning-result)):
 
 - the baseline rows in `backtest_models.csv` are identical to `backtest_baselines.csv`;
 - the validation scores of the chosen models are identical to their row in `model_tuning.csv`;
 - after fetching rounds 18–21 of 2026, rounds 1–17 and all validation scores are unchanged;
 - the saved model gives the same predictions after reloading.
 
-The winner analysis above comes from a separate analysis on the same folds; it is not included as
-a function in the package.
+The winner analysis above (the share that picks the pole sitter, and the picks in the new races)
+comes from a separate analysis on the same folds: a refit of every fold on Windows, which is not
+included as a function in the package. It reproduces `winner_hit` in `backtest_models.csv` for
+Ridge and the baselines in all 255 races and for the XGBoost models in all but 20 of the 765
+model-races (Windows against Linux).
 
 ## Limitations
 
@@ -396,8 +440,9 @@ a function in the package.
 - **The search was repeated.** The grid was expanded after the first run, and the ndcg family was
   added later. That happened only on validation races, but more searching makes the validation
   scores of the chosen models more optimistic.
-- **Small differences.** The differences between models (0.04–0.05 positions, excluding the ndcg
-  ranker) are of the same order as their standard error, and the gain per race varies strongly.
+- **Small differences.** The differences between models (0.01–0.04 positions of MAE, excluding
+  the ndcg ranker) are of the same order as their standard error (0.02–0.03), and the gain per
+  race varies strongly.
 - **Training and hyperparameters.**
   - Each model trains on all races since 2014, without greater weight for recent seasons and
     straight through the regulation changes of 2022 and 2026.

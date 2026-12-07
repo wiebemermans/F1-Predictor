@@ -1,7 +1,8 @@
 name: CI
 
 # Changes that only touch documentation do not start CI: the tests do not read Markdown.
-# `output/` is deliberately not listed here, because a test reads `output/model_tuning.csv`.
+# `output/` is deliberately not listed here, because a test reads
+# `output/backtests/model_tuning.csv`.
 on:
   push:
     branches: [main]

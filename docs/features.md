@@ -166,14 +166,15 @@ of `FeatureConfig`. All experiments and both baselines run in a single `run_back
 uv run f1 backtest --suite features
 ```
 
-The output is `output/backtest_features.csv`, with one row per model and test race and the same
-columns as `output/backtest_baselines.csv`.
+The output is `output/backtests/backtest_features.csv`, with one row per model and test race and
+the same columns as `output/backtests/backtest_baselines.csv`.
 
 ## Experiment log
 
 Run of 2026-11-24 on 13 seasons (2014 up to and including round 21 of 2026): 273 races, of which
-253 test races per model. The scores of the baselines on the same races are in
-[model.md](model.md#comparison-with-the-baselines). ΔMAE is the average difference per race with
+253 test races per model. This log is a snapshot: the baseline scores in
+[model.md](model.md#comparison-with-the-baselines) cover all test races to date (255 after round
+23), so they differ slightly from the 253 races here. ΔMAE is the average difference per race with
 the previous row (paired over the same races), with the standard error in parentheses; negative
 is better.
 

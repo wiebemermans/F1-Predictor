@@ -24,7 +24,7 @@ from f1_predictor.evaluation.model_selection import (
 )
 from f1_predictor.features.build import FeatureConfig, build_features, feature_columns
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
-from f1_predictor.paths import CONFIG_PATH, OUTPUT_DIR
+from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
 POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 SMALL_XGB = {"max_depth": 2, "n_estimators": 5}
@@ -221,8 +221,8 @@ def test_select_final_model_uses_podium_then_winner_then_mae():
 
 def test_configured_models_follow_from_the_selection_rules():
     # The choice in config/config.yaml must follow from the rules, applied to the recorded
-    # tuning run (output/model_tuning.csv, validation races 2015-2021).
-    summary = pd.read_csv(OUTPUT_DIR / "model_tuning.csv")
+    # tuning run (output/backtests/model_tuning.csv, validation races 2015-2021).
+    summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     config = load_config()
 
     tuned = select_tuned_models(summary, tuning_candidates())
@@ -384,7 +384,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
 ):
     caplog.set_level(logging.INFO)
     # The recorded tuning run as outcome; the real grid takes about 45 minutes.
-    summary = pd.read_csv(OUTPUT_DIR / "model_tuning.csv")
+    summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     calls = []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)
     runner = CliRunner()

@@ -49,10 +49,10 @@ The feature groups are described in [features.md](features.md), the model famili
 of threads: the same configuration would give a different model on each machine.
 
 The fixed choice in `model` follows from the selection rules in [model.md](model.md), applied to
-`output/model_tuning.csv`. The test `test_configured_models_follow_from_the_selection_rules` guards
-that. If you deliberately choose a different model, also adjust that test and record the reason in
-[model.md](model.md). After a change to `features`, the tuning is no longer comparable; then run
-`f1 tune` again.
+`output/backtests/model_tuning.csv`. The test
+`test_configured_models_follow_from_the_selection_rules` guards that. If you deliberately choose a
+different model, also adjust that test and record the reason in [model.md](model.md). After a
+change to `features`, the tuning is no longer comparable; then run `f1 tune` again.
 
 ## Commands
 
@@ -75,7 +75,7 @@ error (exit code 0).
 | `f1 readme` | updates the two blocks in `README.md`: the top 3 of the latest pre-race prediction (with the result of each driver once the race has been scored) and the position score of the previous race with the average | seconds |
 
 The data exploration is not an `f1` command: `uv run python -m f1_predictor.evaluation.explore`
-reads `data/raw/`, writes the analysis CSVs to `output/` and the report to
+reads `data/raw/`, writes the analysis CSVs to `output/exploration/` and the report to
 [exploration.md](exploration.md).
 
 Examples:
@@ -83,8 +83,8 @@ Examples:
 ```powershell
 uv run f1 fetch --start 2020 --end 2021   # only 2020 and 2021
 uv run f1 fetch --force                    # also re-fetch closed seasons
-uv run f1 backtest --suite baselines       # baselines only: output/backtest_baselines.csv
-uv run f1 backtest --suite features        # the feature groups: output/backtest_features.csv
+uv run f1 backtest --suite baselines       # baselines only: output/backtests/backtest_baselines.csv
+uv run f1 backtest --suite features        # feature groups: output/backtests/backtest_features.csv
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # the next race, if qualifying has been processed
 uv run f1 evaluate                         # pre-race predictions against the result
@@ -232,27 +232,41 @@ the `Result` column normally appears in the latter
 
 ## Output files
 
+The CSVs are grouped in `output/backtests/` (backtests, tuning, model comparison and feature
+importance) and `output/exploration/` (the data exploration). The JSON files that a website reads
+stay at the top of `output/`: `predictions/`, `model_comparison.json` and
+`prediction_history.json`.
+
 | File | Command | In git | Content |
 |---|---|---|---|
 | `data/raw/results_{season}.parquet` | `fetch` | no | raw results, qualifying and sprint points ([data_schema.md](data_schema.md)) |
 | `data/processed/features.parquet` | `features` | no | raw columns plus features |
-| `output/backtest_baselines.csv` | `backtest --suite baselines` | yes | scores per race of the baselines |
-| `output/backtest_features.csv` | `backtest --suite features` | yes | scores per race of the feature experiments |
-| `output/backtest_models.csv` | `backtest` | yes | scores per race of the baselines and the chosen models, with the same columns as the other backtest CSVs |
-| `output/model_comparison.csv` | `backtest` | yes | summary per period (`validation`, `holdout`, `all`) |
+| `output/backtests/backtest_baselines.csv` | `backtest --suite baselines` | yes | scores per race of the baselines |
+| `output/backtests/backtest_features.csv` | `backtest --suite features` | yes | scores per race of the feature experiments |
+| `output/backtests/backtest_models.csv` | `backtest` | yes | scores per race of the baselines and the chosen models, with the same columns as the other backtest CSVs |
+| `output/backtests/model_comparison.csv` | `backtest` | yes | summary per period (`validation`, `holdout`, `all`) |
 | `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website |
-| `output/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
+| `output/backtests/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
 | `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
-| `output/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
+| `output/backtests/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
+| `output/exploration/quality_summary.csv` | `explore` module | yes | dataset quality: row counts, missing values, domain check, Spearman of grid and finish |
+| `output/exploration/retirement_by_team.csv` | `explore` module | yes | retirement rate and number of starts per team |
+| `output/exploration/retirement_by_season.csv` | `explore` module | yes | retirement rate and number of starts per season |
+| `output/exploration/team_strength_by_season.csv` | `explore` module | yes | average finish position per team and season |
+| `output/exploration/circuit_effects.csv` | `explore` module | yes | per circuit: Spearman of start and finish, average position change, retirement rate |
+| `output/exploration/driver_circuit_bias.csv` | `explore` module | yes | per driver and circuit: average finish compared with the driver's own average |
 | `output/predictions/{season}-{round}.json` | `predict` | yes | prediction per race |
 | `output/predictions/latest.json` | `predict` | yes | copy of the last predicted race |
 | `output/prediction_history.json` | `evaluate` | yes | pre-race predictions next to the result |
 | `README.md` (two blocks between markers) | `readme` | yes | top 3 of the latest pre-race prediction (after the race with the result of each driver); position score of the previous race and the average |
 
-All files are written atomically: first to a temporary file, then renamed. JSON files are only
-rewritten when their content changes; the timestamp and the `run` block do not count for that. A run
-without new data therefore changes nothing in git
-([automation.md](automation.md#when-a-commit-happens)).
+The `explore` rows come from `uv run python -m f1_predictor.evaluation.explore`, which is not an
+`f1` command and also writes the report [exploration.md](exploration.md).
+
+The files of the `f1` commands are written atomically: first to a temporary file, then renamed. The
+exploration module writes its files directly. JSON files are only rewritten when their content
+changes; the timestamp and the `run` block do not count for that. A run without new data therefore
+changes nothing in git ([automation.md](automation.md#when-a-commit-happens)).
 
 ## JSON format (contract for a website)
 
@@ -309,12 +323,12 @@ later, `all`) one row per model.
 ```json
 {
   "schema_version": 1,
-  "generated_at": "2026-11-24T20:38:44+00:00",
+  "generated_at": "2026-12-07T08:58:36+00:00",
   "final_model": "xgb_ranker_d2_n50_all",
   "reference": "qualifying_position",
   "periods": {
     "holdout": [
-      {"model": "qualifying_position", "family": "baseline", "races": 113, "mae_positions": 3.388, "spearman": 0.655, "winner_hit": 0.593, "podium_overlap": 1.929, "top10_overlap": 7.788, "position_score": 58.284, "delta_mae": 0.0, "delta_mae_se": 0.0, "better_share": 0.0, "worse_share": 0.0}
+      {"model": "qualifying_position", "family": "baseline", "races": 115, "mae_positions": 3.372, "spearman": 0.658, "winner_hit": 0.583, "podium_overlap": 1.922, "top10_overlap": 7.8, "position_score": 58.589, "delta_mae": 0.0, "delta_mae_se": 0.0, "better_share": 0.0, "worse_share": 0.0}
     ]
   },
   "run": {}

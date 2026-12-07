@@ -72,9 +72,10 @@ are updated by the project itself every race weekend: [docs/automation.md](docs/
 ## Backtests and model
 
 The backtest is walk-forward: every race is predicted with only earlier races as training, the
-first 20 races are training history only. On the holdout (2022 and later) the models beat the
-qualifying baseline modestly on MAE and Spearman, but they do not predict the winner correctly
-more often than the rule "the pole sitter wins". The commands are described in
+first 20 races are training history only. On the holdout (2022 and later) three of the four models
+beat the qualifying baseline modestly on MAE and Spearman, and the final model predicts the most
+podium places correctly, but no model predicts the winner correctly more often than the rule "the
+pole sitter wins". The commands are described in
 [docs/usage.md](docs/usage.md#commands), the scores of the models against the baselines in
 [docs/model.md](docs/model.md#comparison-with-the-baselines) and the feature choice in the
 [experiment log](docs/features.md#experiment-log).

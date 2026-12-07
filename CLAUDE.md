@@ -33,16 +33,16 @@ uv run ruff check .              # lint
 uv run ruff format --check .     # format check (CI runs all three)
 uv run f1 fetch                           # data -> data/raw/results_{season}.parquet (config: data)
 uv run f1 features                        # feature table -> data/processed/features.parquet
-uv run f1 backtest --suite baselines      # baselines -> output/backtest_baselines.csv
-uv run f1 backtest --suite features       # feature groups -> output/backtest_features.csv
-uv run f1 tune                            # grid on validation seasons -> output/model_tuning.csv (~45 min)
-uv run f1 backtest                        # baselines + model.tuned -> backtest_models.csv, model_comparison.csv/.json
-uv run f1 train                           # model.final -> output/models/ + output/model_feature_importance.csv
+uv run f1 backtest --suite baselines      # baselines -> output/backtests/backtest_baselines.csv
+uv run f1 backtest --suite features       # feature groups -> output/backtests/backtest_features.csv
+uv run f1 tune                            # grid on validation seasons -> output/backtests/model_tuning.csv (~45 min)
+uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json
+uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
 uv run f1 predict --next                  # next race from the calendar; exit 0 with "nothing to predict" before qualifying
 uv run f1 evaluate                        # pre-race predictions vs. results (+ position score) -> output/prediction_history.json
 uv run f1 readme                          # top 3 of the latest pre-race prediction (+ result once scored) + position score -> two blocks in README.md
-uv run python -m f1_predictor.evaluation.explore   # exploration report -> output/ + docs/exploration.md
+uv run python -m f1_predictor.evaluation.explore   # exploration report -> output/exploration/ + docs/exploration.md
 ```
 
 Every `f1` command reads `config/config.yaml` (`--config PATH` for another file). Library functions
@@ -94,8 +94,8 @@ Rules for agents that are easy to miss in it:
   lowest validation MAE; final model by highest validation podium overlap (tie: winner hit
   rate, then MAE), see `select_final_model`. The choice lives in `config/config.yaml`;
   `test_configured_models_follow_from_the_selection_rules` checks it against
-  `output/model_tuning.csv`. XGBoost models use no `subsample`: row sampling depends on the
-  thread count and breaks reproducibility across machines.
+  `output/backtests/model_tuning.csv`. XGBoost models use no `subsample`: row sampling depends on
+  the thread count and breaks reproducibility across machines.
 
 ## Git
 

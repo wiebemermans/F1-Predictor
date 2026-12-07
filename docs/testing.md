@@ -42,7 +42,7 @@ still catches new code without tests.
 |---|---|
 | `test_data.py` | Jolpica client: pagination, retries on 429/5xx (with `Retry-After`), immediate failure on other 4xx, pause only after real network calls, cache. Parsing of API JSON, the season file (merging qualifying and sprint, missing values), `fetch_seasons` (skipping, refreshing, errors per season), the race calendar (start times in UTC, missing time or qualifying, season not yet published, without cache) and loading the season files (`load_all_results`: order, an empty folder). |
 | `test_calendar.py` | The next race according to the calendar (`next_race` and `race_to_predict` with a fixed clock: before, during and after qualifying, at the start time, after the last race). |
-| `test_explore.py` | The exploration report: data quality, domain check, retirements, circuit effects. |
+| `test_explore.py` | The exploration report: data quality, domain check, retirements, circuit effects, and the files it writes (one CSV per table, by default in `output/exploration/`, without the old phase prefix in the name). |
 | `test_evaluation.py` | Metrics (with a hand-checked example, perfect and reversed prediction, top 10 with 20 drivers, tied positions, invalid input). The position score: 100 for a perfect prediction, average 0 over all orders of four drivers, edge cases k = 0, 1 and 2, a retired predicted winner does not count, classified late retirements do count, disqualifications (also with a number as `position_text`) do not, missing `position_text`, every metric present. Also baselines A and B, the walk-forward backtest (chronological, only earlier races, the same races per model, invalid input) and Ridge. |
 | `test_features.py` | Each feature group, `FeatureConfig`, the leakage tests, the feature table, `f1 features` and the feature backtest. |
 | `test_models.py` | The contract of every `RacePredictor` (see [Guarding against leakage](#guarding-against-leakage)), the XGBoost models (following signal, determinism, groups per race, missing values, parameters) and feature importance. |
@@ -102,7 +102,10 @@ functions that read or write files receive the paths of the temporary folder via
 `output/` folders of the repository and of `README.md` (size and modification time). Any difference
 makes the test fail. If a redirect is missing, for example for a new command, the test fails
 instead of silently overwriting committed output. For a new command that writes files, add a
-redirect in `_redirects` and the command to `COMMANDS`.
+redirect in `_redirects` and the command to `COMMANDS`. Inside the temporary `output` folder the
+redirects use the layout of the real `output/` (the CSVs in `backtests/`, the JSON files at the
+top); `test_redirects_mirror_the_default_output_paths` checks that for every redirected writer
+the path relative to the temporary folder equals the default path relative to `OUTPUT_DIR`.
 
 ### Race weekend
 
@@ -170,9 +173,9 @@ to `main`:
 
 A push or PR that only changes Markdown files, `docs/` or `LICENSE` does not start CI
 (`paths-ignore`). If even one other file is included, everything runs. `output/` is deliberately
-not part of that list, because `test_model_selection.py` reads `output/model_tuning.csv`. If CI
-ever becomes a required check for `main`, a skipped run stays "pending" and such a docs-only PR can
-no longer be merged; then adjust the configuration.
+not part of that list, because `test_model_selection.py` reads `output/backtests/model_tuning.csv`.
+If CI ever becomes a required check for `main`, a skipped run stays "pending" and such a docs-only
+PR can no longer be merged; then adjust the configuration.
 
 The scheduled workflows `predict.yml` and `post-race.yml` do not run the tests; they are described
 in [automation.md](automation.md). A PR that changes one of those workflows also starts that

@@ -23,7 +23,7 @@ model:
   # a tie the highest share of correct winners, then the lowest MAE.
   final: xgb_ranker
   # Per family the configuration with the lowest validation MAE from `f1 tune`
-  # (output/model_tuning.csv); `f1 backtest` compares these models with the baselines.
+  # (output/backtests/model_tuning.csv); `f1 backtest` compares these models with the baselines.
   tuned:
     ridge:
       feature_set: upto_championship

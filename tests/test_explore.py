@@ -1,7 +1,10 @@
+import inspect
+
 import pandas as pd
 import pytest
 
 from f1_predictor.evaluation.explore import (
+    EXPLORATION_FILE_NAMES,
     build_circuit_effects,
     build_driver_circuit_bias,
     build_quality_summary,
@@ -9,6 +12,7 @@ from f1_predictor.evaluation.explore import (
     build_retirement_stats,
     write_exploration_outputs,
 )
+from f1_predictor.paths import EXPLORATION_DIR
 
 
 def _race(season: int, round_: int, circuit: str, grids: list[int], statuses: list[str]):
@@ -127,9 +131,25 @@ def test_write_exploration_outputs_uses_given_paths(tmp_path):
     finished = ["Finished"] * 2
     df = pd.concat([_race(2023, round_, "x", [1, 2], finished) for round_ in range(1, 4)])
     report_path = tmp_path / "docs" / "report.md"
+    output_dir = tmp_path / "out"
 
-    outputs = write_exploration_outputs(df, output_dir=tmp_path / "out", report_path=report_path)
+    outputs = write_exploration_outputs(df, output_dir=output_dir, report_path=report_path)
 
+    report = report_path.read_text(encoding="utf-8")
     assert outputs["report"] == report_path
-    assert "Retirement rate per season" in report_path.read_text(encoding="utf-8")
+    assert "Retirement rate per season" in report
     assert all(path.exists() for path in outputs.values())
+    # One CSV per table, without the old `phase4_` prefix; the report is not among them.
+    written = sorted(path.name for path in output_dir.iterdir())
+    assert written == sorted(EXPLORATION_FILE_NAMES.values())
+    assert not any(name.startswith("phase4_") for name in written)
+    # The report points to the CSVs where they are written by default.
+    for name in ("team_strength", "circuit_effects"):
+        assert f"`output/exploration/{EXPLORATION_FILE_NAMES[name]}`" in report
+
+
+def test_write_exploration_outputs_defaults_to_the_exploration_folder():
+    # `main()` calls the function without paths and tests never run it, so check the default.
+    parameters = inspect.signature(write_exploration_outputs).parameters
+
+    assert parameters["output_dir"].default == EXPLORATION_DIR
