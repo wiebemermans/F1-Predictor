@@ -12,7 +12,7 @@ to the README. All computation happens in GitHub Actions; the result is JSON and
 | Workflow | When | What | Commits to `main` |
 |---|---|---|---|
 | [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` and the top 3 in `README.md` |
-| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtest_*.csv`, `model_comparison.csv/.json`, `prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
+| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtests/backtest_*.csv` and `model_comparison.csv`, `output/model_comparison.json`, `output/prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
 If nothing new arrives, no file changes and no commit follows. So there are many runs, but few
@@ -131,8 +131,9 @@ other's work, nothing is lost.
   races. On the holdout the averages shift little: the final model reached a MAE of 3.306 on Windows
   and 3.291 on Linux, and a podium overlap of 2.018 and 2.053. On the same machine the results stay
   reproducible. Therefore the first commit of `post-race.yml` replaces the model rows with the Linux
-  figures. From then on the backtest and the predictions run on the same runner, but the figures in
-  [model.md](model.md) and a local run on Windows may deviate slightly.
+  figures. From then on the backtest and the predictions run on the same runner. The figures in
+  [model.md](model.md) are the Linux figures; a local run on Windows, and the tuning run behind the
+  model choice (`model_tuning.csv`, Windows), may deviate slightly.
 
 ## Permissions and secrets
 
@@ -168,13 +169,15 @@ must commit to a separate branch.
 | `output/predictions/latest.json` | `predict.yml` | copy of the chronologically latest prediction |
 | `README.md` (the prediction block) | `predict.yml`, `post-race.yml` | the predicted top 3 of the latest race, with a link to the JSON (`predict.yml`); after the race with the column `Result`, the official result of each of the three drivers (`post-race.yml`) |
 | `README.md` (the score block) | `post-race.yml` | the position score of the previous race and the average, for prediction and qualifying order |
-| `output/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race and summaries, now including the latest race |
+| `output/backtests/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race and summaries, now including the latest race |
 | `output/model_comparison.json` | `post-race.yml` | summary for a website ([contract](usage.md#model-comparison-outputmodel_comparisonjson)) |
 | `output/prediction_history.json` | `post-race.yml` | every pre-race prediction next to the result ([contract](usage.md#history-outputprediction_historyjson)) |
 
-The figures in [features.md](features.md) and [model.md](model.md) are snapshots of the run of
-2026-11-24. The files in `output/` now keep pace with every race; the current comparison with the
-baselines is in `output/model_comparison.json` ([model.md](model.md#comparison-with-the-baselines)).
+The experiment log in [features.md](features.md) is a snapshot of the run of 2026-11-24.
+[model.md](model.md) shows the final state of the 2026 season (run of 2026-12-07, after round 23).
+The files in `output/` keep pace with every race, so after the next race they are ahead of that
+page again; the current comparison with the baselines is in `output/model_comparison.json`
+([model.md](model.md#comparison-with-the-baselines)).
 
 ## Running manually
 

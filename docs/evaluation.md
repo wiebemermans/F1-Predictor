@@ -113,16 +113,16 @@ Generate the CSV from the available parquet files:
 uv run f1 backtest --suite baselines
 ```
 
-The output is `output/backtest_baselines.csv`, with one row per baseline and test race. The data
-is written atomically. To inspect the test folds on a small synthetic dataset, `run_backtest` can be
-called directly with a DataFrame and predictor factories.
+The output is `output/backtests/backtest_baselines.csv`, with one row per baseline and test race.
+The data is written atomically. To inspect the test folds on a small synthetic dataset,
+`run_backtest` can be called directly with a DataFrame and predictor factories.
 
 ## Results
 
 The scores of both baselines are shown next to those of the models, on exactly the same races, in
-[model.md](model.md#comparison-with-the-baselines). `output/backtest_baselines.csv` has the scores
-per race and baseline; `output/model_comparison.json` and `.csv` summarize them and are updated
-after every race.
+[model.md](model.md#comparison-with-the-baselines). `output/backtests/backtest_baselines.csv` has
+the scores per race and baseline; `output/model_comparison.json` and
+`output/backtests/model_comparison.csv` summarize them and are updated after every race.
 
 These are aggregated historical scores, not a guarantee for future races or independently held-out
 test data. They form the reproducible reference for the models. The implementation details are in

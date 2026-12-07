@@ -37,6 +37,12 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `output/`: reproducible reports, backtest results, predictions and the history. These CSV and
   JSON files are deliberately kept in Git and are updated by the automation
   ([usage.md](usage.md#output-files)); `output/models/` (trained models) is not in Git.
+  - `predictions/`: the prediction JSON per race and `latest.json`.
+  - `backtests/`: the CSVs of the backtests, the tuning, the model comparison and the feature
+    importance.
+  - `exploration/`: the CSVs of the data exploration.
+  - `model_comparison.json` and `prediction_history.json` stay at the top, next to
+    `predictions/`: together they are the JSON that a website reads.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests with synthetic data, one file per module area;
   `tests/fixtures/` contains the mini dataset in Jolpica format for the integration test. The
@@ -55,8 +61,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest).
   Unknown keys are rejected.
 - `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`, `PROCESSED_DIR`,
-  `OUTPUT_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these constants instead of relative paths.
-  Default values such as `data_dir=RAW_DIR` are fixed at import time, so tests pass explicit paths.
+  `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these
+  constants instead of relative paths. Default values such as `data_dir=RAW_DIR` are fixed at import
+  time, so tests pass explicit paths.
 - `runinfo.py`: the provenance of a run (git commit and `dirty` flag, package versions and
   configuration) for the `run` block in every JSON and for the model metadata.
 - `output.py`: atomic writing of CSV and JSON. `write_json` turns NaN into `null`;
