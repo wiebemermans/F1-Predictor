@@ -17,7 +17,7 @@ from f1_predictor.models.baselines import (
     RacePredictor,
 )
 from f1_predictor.models.linear import RidgeFeaturePredictor
-from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
+from f1_predictor.paths import BACKTESTS_DIR, RAW_DIR
 
 from .metrics import METRIC_COLUMNS, score_race
 
@@ -105,7 +105,7 @@ def _write_csv(results: pd.DataFrame, output_path: Path) -> None:
 
 def run_baseline_backtest(
     data_dir: Path = RAW_DIR,
-    output_path: Path = OUTPUT_DIR / "backtest_baselines.csv",
+    output_path: Path = BACKTESTS_DIR / "backtest_baselines.csv",
     min_train_races: int = 20,
 ) -> pd.DataFrame:
     """Load the season parquets, run both baselines and write the race scores."""
@@ -130,7 +130,7 @@ def feature_experiments(
 
 def run_feature_backtest(
     data_dir: Path = RAW_DIR,
-    output_path: Path = OUTPUT_DIR / "backtest_features.csv",
+    output_path: Path = BACKTESTS_DIR / "backtest_features.csv",
     min_train_races: int = 20,
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:

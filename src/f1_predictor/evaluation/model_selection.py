@@ -22,7 +22,7 @@ from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.models.baselines import RacePredictor
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec
 from f1_predictor.output import write_json_if_changed
-from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
+from f1_predictor.paths import BACKTESTS_DIR, OUTPUT_DIR, RAW_DIR
 from f1_predictor.runinfo import utc_now
 
 from .backtest import BASELINE_FACTORIES, _write_csv, run_backtest
@@ -167,7 +167,7 @@ def select_final_model(summary: pd.DataFrame, tuned: Mapping[str, str]) -> str:
 
 def run_model_tuning(
     data_dir: Path = RAW_DIR,
-    output_path: Path = OUTPUT_DIR / "model_tuning.csv",
+    output_path: Path = BACKTESTS_DIR / "model_tuning.csv",
     min_train_races: int = 20,
     candidates: Iterable[ModelSpec] | None = None,
     last_season: int = VALIDATION_LAST_SEASON,
@@ -224,8 +224,8 @@ def summarize_periods(
 
 def run_model_backtest(
     data_dir: Path = RAW_DIR,
-    output_path: Path = OUTPUT_DIR / "backtest_models.csv",
-    summary_path: Path = OUTPUT_DIR / "model_comparison.csv",
+    output_path: Path = BACKTESTS_DIR / "backtest_models.csv",
+    summary_path: Path = BACKTESTS_DIR / "model_comparison.csv",
     min_train_races: int = 20,
     *,
     models: Mapping[str, ModelSpec],
@@ -285,9 +285,11 @@ def write_comparison_json(
     run: Mapping[str, Any],
     output_path: Path = OUTPUT_DIR / "model_comparison.json",
 ) -> Path:
-    """Write `comparison_payload` to `output_path` (by default next to the CSV summary).
+    """Write `comparison_payload` to `output_path`.
 
-    Only on a substantive change: without new races the file is left alone.
+    The default is `output/model_comparison.json`, at the top of `output/` for a website; the
+    CSV summary is in `output/backtests/`. Only on a substantive change: without new races the
+    file is left alone.
     """
     if not write_json_if_changed(
         output_path, comparison_payload(summary, models, final_model, run)

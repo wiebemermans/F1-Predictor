@@ -127,7 +127,7 @@ def backtest(
         ),
     ] = Suite.models,
 ) -> None:
-    """Walk-forward backtest; writes scores per race and summaries to output/."""
+    """Walk-forward backtest; writes CSVs to output/backtests/ and the JSON summary to output/."""
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
     try:

@@ -21,7 +21,7 @@ from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FEATURE_GROUPS, FeatureConfig, build_features
 from f1_predictor.features.build import feature_columns as config_feature_columns
 from f1_predictor.output import write_atomic, write_json
-from f1_predictor.paths import OUTPUT_DIR, RAW_DIR
+from f1_predictor.paths import BACKTESTS_DIR, OUTPUT_DIR, RAW_DIR
 from f1_predictor.runinfo import git_revision, library_versions, utc_now
 
 from .baselines import RacePredictor
@@ -153,7 +153,7 @@ def _model_metadata(
 def train_final_model(
     data_dir: Path = RAW_DIR,
     model_dir: Path = OUTPUT_DIR / "models",
-    importance_path: Path = OUTPUT_DIR / "model_feature_importance.csv",
+    importance_path: Path = BACKTESTS_DIR / "model_feature_importance.csv",
     *,
     spec: ModelSpec,
     config: FeatureConfig | None = None,

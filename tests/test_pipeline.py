@@ -10,6 +10,7 @@ each check one step.
 """
 
 import copy
+import inspect
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,7 +34,7 @@ from f1_predictor.evaluation.model_selection import run_model_backtest, write_co
 from f1_predictor.features.build import feature_columns, write_feature_table
 from f1_predictor.models.predict import predict_race, write_prediction
 from f1_predictor.models.train import train_final_model
-from f1_predictor.paths import ROOT
+from f1_predictor.paths import OUTPUT_DIR, ROOT
 from f1_predictor.readme import (
     README_END,
     README_START,
@@ -142,7 +143,12 @@ def _write_readme(path: Path) -> None:
 
 
 def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> dict:
-    """The CLI calls these functions without paths; here they get the temporary folder."""
+    """The CLI calls these functions without paths; here they get the temporary folder.
+
+    Inside `output_dir` the layout is that of the real `output/`: the CSVs in `backtests/`,
+    the JSON files at the top (checked by `test_redirects_mirror_the_default_output_paths`).
+    """
+    backtests_dir = output_dir / "backtests"
     return {
         "fetch_seasons": partial(fetch_seasons, client=client),
         "write_feature_table": partial(
@@ -151,16 +157,18 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
         "run_baseline_backtest": partial(
             run_baseline_backtest,
             data_dir=raw_dir,
-            output_path=output_dir / "backtest_baselines.csv",
+            output_path=backtests_dir / "backtest_baselines.csv",
         ),
         "run_feature_backtest": partial(
-            run_feature_backtest, data_dir=raw_dir, output_path=output_dir / "backtest_features.csv"
+            run_feature_backtest,
+            data_dir=raw_dir,
+            output_path=backtests_dir / "backtest_features.csv",
         ),
         "run_model_backtest": partial(
             run_model_backtest,
             data_dir=raw_dir,
-            output_path=output_dir / "backtest_models.csv",
-            summary_path=output_dir / "model_comparison.csv",
+            output_path=backtests_dir / "backtest_models.csv",
+            summary_path=backtests_dir / "model_comparison.csv",
         ),
         "write_comparison_json": partial(
             write_comparison_json, output_path=output_dir / "model_comparison.json"
@@ -169,7 +177,7 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
             train_final_model,
             data_dir=raw_dir,
             model_dir=output_dir / "models",
-            importance_path=output_dir / "model_feature_importance.csv",
+            importance_path=backtests_dir / "model_feature_importance.csv",
         ),
         "predict_race": partial(predict_race, data_dir=raw_dir, client=client),
         "write_prediction": partial(write_prediction, output_dir=output_dir / "predictions"),
@@ -186,6 +194,28 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
             history_path=output_dir / "prediction_history.json",
         ),
     }
+
+
+def _redirected_output_paths() -> list[tuple[str, str]]:
+    """The (function, keyword) pairs that `_redirects` points into the output folder."""
+    output_dir = Path("output")
+    redirects = _redirects(Path("raw"), Path("processed"), output_dir, client=None)
+    return [
+        (name, keyword)
+        for name, redirect in redirects.items()
+        for keyword, path in redirect.keywords.items()
+        if isinstance(path, Path) and path.is_relative_to(output_dir)
+    ]
+
+
+@pytest.mark.parametrize(("name", "keyword"), _redirected_output_paths())
+def test_redirects_mirror_the_default_output_paths(name, keyword, tmp_path):
+    output_dir = tmp_path / "output"
+    redirect = _redirects(tmp_path / "raw", tmp_path / "processed", output_dir, client=None)[name]
+    default = inspect.signature(redirect.func).parameters[keyword].default
+
+    # Inside the output folder the test layout is the real one: only the root differs.
+    assert redirect.keywords[keyword].relative_to(output_dir) == default.relative_to(OUTPUT_DIR)
 
 
 @pytest.fixture(scope="module")
@@ -272,15 +302,16 @@ def test_features_use_qualifying_position_and_earlier_races(pipeline):
 
 
 def test_backtests_score_every_model_on_the_same_races(pipeline):
+    backtests_dir = pipeline.output_dir / "backtests"
     for name in ("backtest_baselines.csv", "backtest_features.csv", "backtest_models.csv"):
-        results = pd.read_csv(pipeline.output_dir / name)
+        results = pd.read_csv(backtests_dir / name)
         for model, rows in results.groupby("model"):
             races = list(zip(rows["season"], rows["round"], strict=True))
             assert races == TEST_RACES, f"{name}: {model}"
 
     tuned = {spec.name for spec in pipeline.project.model.tuned.values()}
     expected_models = {"qualifying_position", "championship_points", *tuned}
-    models = pd.read_csv(pipeline.output_dir / "backtest_models.csv")
+    models = pd.read_csv(backtests_dir / "backtest_models.csv")
     assert set(models["model"]) == expected_models
 
     comparison = _strict_json(pipeline.output_dir / "model_comparison.json")
@@ -301,7 +332,7 @@ def test_train_writes_model_metadata_and_feature_importance(pipeline):
     metadata = _strict_json(model_dir / f"{spec.name}.json")
     assert metadata["training"]["races"] == 3
     assert metadata["training"]["rows"] == 18
-    importance = pd.read_csv(pipeline.output_dir / "model_feature_importance.csv")
+    importance = pd.read_csv(pipeline.output_dir / "backtests" / "model_feature_importance.csv")
     assert set(importance["model"]) == {spec.name}
     assert importance["feature"].tolist() == metadata["feature_columns"]
 
@@ -545,7 +576,7 @@ def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
     assert "Average: position score" in stdout
     assert "Not classified, does not count: ELI (R)" in stdout
     # The backtests count the new race, as in the workflow after the race.
-    models = pd.read_csv(weekend.output_dir / "backtest_models.csv")
+    models = pd.read_csv(weekend.output_dir / "backtests" / "backtest_models.csv")
     assert (2024, 2) in set(zip(models["season"], models["round"], strict=True))
     assert models["position_score"].notna().all()
 
