@@ -8,7 +8,7 @@ import pandas as pd
 
 from f1_predictor.data.load import load_all_results
 from f1_predictor.features.groups import retirement_mask
-from f1_predictor.paths import OUTPUT_DIR, ROOT
+from f1_predictor.paths import EXPLORATION_DIR, ROOT
 
 log = logging.getLogger(__name__)
 
@@ -225,27 +225,34 @@ def build_report(
         f"- Mean finish position: {quality['avg_finish_position']:.2f}\n"
         f"- Median finish position: {quality['median_finish_position']:.2f}\n\n"
         "## Method and definitions\n\n"
-        "- **Start position:** `grid`, where a pit-lane start (`grid = 0`) counts as the last "
-        "starting place of the field. The raw data stays unchanged; this mapping "
-        "happens only in the analysis.\n"
-        "- **Retirement:** every status except finished and disqualified, so DNF and "
-        "non-starters (DNS). Finished is `Finished`, `+N Lap(s)` (older seasons) or "
-        "`Lapped` (more recent seasons). Disqualifications do not count as retirements. "
-        "The status is used instead of `position_text`, because drivers who retired late "
-        "enough still receive a numeric classification.\n"
-        "- **Circuit effects:** the mean finish position per circuit is not a usable "
-        "measure (with 20 participants always 10.5). Therefore the Spearman correlation "
-        "between start position and finish is computed per race and averaged per circuit; "
-        "lower means a less predictable circuit.\n"
-        f"- **Driver-circuit bias:** only combinations with at least "
-        f"{MIN_DRIVER_CIRCUIT_RACES} races; raw difference without correction for team "
-        "strength.\n\n"
+        "- **Starting position:** `grid`, where a pit-lane start (`grid = 0`) counts as the last "
+        "starting\n"
+        "  spot of the field. The raw data stays unchanged; this mapping only happens in the "
+        "analysis.\n"
+        "- **Retirement:** every status except finished and disqualified, so DNF and non-starters "
+        "(DNS).\n"
+        "  Finished is `Finished`, `+N Lap(s)` (older seasons) or `Lapped` (more recent seasons).\n"
+        "  Disqualifications do not count as retirements. The status is used instead of "
+        "`position_text`,\n"
+        "  because drivers who retired late enough still get a numeric classification.\n"
+        "- **Circuit effects:** the mean finish position per circuit is not a usable measure "
+        "(with 20\n"
+        "  participants it is always 10.5). Therefore, per race the Spearman correlation between "
+        "starting\n"
+        "  position and finish is calculated and averaged per circuit; lower means a less "
+        "predictable\n"
+        "  circuit.\n"
+        "- **Driver-circuit bias:** only combinations with at least "
+        f"{MIN_DRIVER_CIRCUIT_RACES} races; raw difference without\n"
+        "  correction for team strength.\n\n"
         "## Ranges and domain check\n\n"
-        "Numeric ranges were checked for impossible values. A generic "
-        "IQR rule was not applied here: start places, rounds, points and lap totals "
-        "are discrete values that differ per season and race context. `grid = 0` "
-        "and `laps = 0` are valid pit-lane starts/non-starters or early retirements "
-        "and are not flagged as errors.\n\n"
+        "Numeric ranges have been checked for impossible values. A generic IQR rule has not been "
+        "applied\n"
+        "here: start positions, rounds, points and lap totals are discrete values that differ per "
+        "season\n"
+        "and race context. `grid = 0` and `laps = 0` are valid pit-lane starts or drivers who did "
+        "not start\n"
+        "or retired early, and are not flagged as errors.\n\n"
         + _table(
             "| Column | Minimum | Maximum |\n|---|---:|---:|",
             [
@@ -263,23 +270,28 @@ def build_report(
         )
         + "\n\n"
         "## Main observations\n\n"
-        "1. The start position is a strong but imperfect predictor of the "
-        f"final classification (Spearman {quality['grid_finish_spearman']:.4f}). Race noise and "
-        "retirements remain important.\n"
+        "1. The start position is a strong but not perfect predictor of the final classification\n"
+        f"   (Spearman {quality['grid_finish_spearman']:.4f}). Race noise and retirements remain "
+        "important.\n"
         "2. There are no duplicates and only "
-        f"{quality['missing_values'].get('quali_position', 0)} missing "
-        "`quali_position` values; the dataset is consistent.\n"
+        f"{quality['missing_values'].get('quali_position', 0)} missing `quali_position` values; "
+        "the dataset is consistent.\n"
         f"3. The retirement rate per season lies between {season_rate_min:.1f}% and "
-        f"{season_rate_max:.1f}%; per team between {team_rate_min:.1f}% and "
-        f"{team_rate_max:.1f}%. Teams with few starts (new teams, current season) "
-        "have unreliable percentages; so also look at the number of starts.\n"
-        "4. Circuits differ in predictability: the mean Spearman correlation "
-        f"between start and finish ranges from {circuits['start_finish_spearman'].min():.2f} to "
+        f"{season_rate_max:.1f}%; per team between {team_rate_min:.1f}% and {team_rate_max:.1f}%.\n"
+        "   Teams with few starts (new or short-lived teams) have unreliable percentages, so also "
+        "look at\n"
+        "   the number of starts.\n"
+        "4. Circuits differ in predictability: the average Spearman correlation between start and "
+        "finish\n"
+        f"   ranges from {circuits['start_finish_spearman'].min():.2f} to "
         f"{circuits['start_finish_spearman'].max():.2f} (circuits with at least "
-        f"{MIN_CIRCUIT_RACES} races). On chaotic circuits the start position weighs less.\n"
-        "5. Some drivers perform better or worse at certain circuits than their own "
-        "average, but the number of races per combination is small and team strength is not "
-        "corrected for. A circuit feature for the model needs shrinkage.\n\n"
+        f"{MIN_CIRCUIT_RACES} races). At chaotic circuits the starting\n"
+        "   position matters less.\n"
+        "5. Some drivers perform better or worse at certain circuits than their own average, but "
+        "the number\n"
+        "   of races per combination is small and team strength is not corrected. A circuit "
+        "feature for the\n"
+        "   model needs shrinkage.\n\n"
         "## Retirement rate per season\n\n"
         + _table(
             "| Season | Starts | Retirement rate |\n|---|---:|---:|",
@@ -298,8 +310,9 @@ def build_report(
             ],
         )
         + "\n\n## Strongest team per season\n\n"
-        "The team with the lowest mean finish position per season; lower is better. "
-        "All teams are in `output/phase4_team_strength_by_season.csv`.\n\n"
+        "The team with the lowest mean finish position per season; lower is better. All teams are "
+        "in\n"
+        "`output/exploration/team_strength_by_season.csv`.\n\n"
         + _table(
             "| Season | Team | Mean team finish |\n|---|---|---:|",
             [
@@ -310,38 +323,40 @@ def build_report(
         )
         + "\n\n## Circuit effects\n\n"
         f"Circuits with at least {MIN_CIRCUIT_RACES} races. All circuits are in "
-        "`output/phase4_circuit_effects.csv`.\n\n"
+        "`output/exploration/circuit_effects.csv`.\n\n"
         "### Least predictable\n\n"
         + _table(circuit_header, [circuit_row(row) for _, row in chaotic.iterrows()])
         + "\n\n### Most predictable\n\n"
         + _table(circuit_header, [circuit_row(row) for _, row in predictable.iterrows()])
         + "\n\n## Driver-circuit bias\n\n"
-        "The strongest deviations from the driver's own mean finish.\n\n"
+        "The strongest deviations from the driver's own average finish.\n\n"
         "### Positive bias (better than usual)\n\n"
         + _table(bias_header, [bias_row(row) for _, row in best_driver.iterrows()])
         + "\n\n### Negative bias (worse than usual)\n\n"
         + _table(bias_header, [bias_row(row) for _, row in worst_driver.iterrows()])
         + "\n\n## Conclusion\n\n"
-        "The dataset is good enough for the baselines and the features. The start position is "
-        "the strongest single predictor; team strength, retirement risk and circuit character "
-        "are additional signals. Retirement and circuit features must account for small "
-        "numbers and for both status vocabularies of Jolpica.\n"
+        "The dataset is good enough for the baselines and the features. The start position is the\n"
+        "strongest single predictor; team strength, retirement risk and circuit character are "
+        "additional\n"
+        "signals. Retirement and circuit features must take small sample sizes into account, and "
+        "cover both\n"
+        "status vocabularies of Jolpica.\n"
     )
 
 
 EXPLORATION_FILE_NAMES = {
-    "summary": "phase4_quality_summary.csv",
-    "retirement": "phase4_retirement_by_team.csv",
-    "retirement_by_season": "phase4_retirement_by_season.csv",
-    "team_strength": "phase4_team_strength_by_season.csv",
-    "circuit_effects": "phase4_circuit_effects.csv",
-    "driver_bias": "phase4_driver_circuit_bias.csv",
+    "summary": "quality_summary.csv",
+    "retirement": "retirement_by_team.csv",
+    "retirement_by_season": "retirement_by_season.csv",
+    "team_strength": "team_strength_by_season.csv",
+    "circuit_effects": "circuit_effects.csv",
+    "driver_bias": "driver_circuit_bias.csv",
 }
 
 
 def write_exploration_outputs(
     df: pd.DataFrame,
-    output_dir: Path = OUTPUT_DIR,
+    output_dir: Path = EXPLORATION_DIR,
     report_path: Path = ROOT / "docs" / "exploration.md",
 ) -> dict[str, Path]:
     """Write the CSVs and the report of the data exploration."""
