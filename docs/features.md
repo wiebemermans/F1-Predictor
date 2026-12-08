@@ -139,9 +139,9 @@ driver with `quali_position` 1 (not `grid`). Some choices:
   95%); 42 rows are capped. Without a cap they would weigh heavily in Ridge.
 - **Negative values** are kept: 10 rows were faster than the pole sitter in an earlier session.
 
-This group is built and measured in the feature backtest, but is not yet part of a model feature
-set: it only joins the tuning grid at the next `f1 tune` (see
-[model.md](model.md#model-variants)).
+The feature sets `all_quali_pace` and `upto_championship_quali_pace` contain this group
+([model.md](model.md#model-variants)). Since the tune of 2026-12-08 Ridge and the XGBoost
+regression use it; the final model does not ([model.md](model.md#tuning-result)).
 
 ## Special cases
 
@@ -276,8 +276,14 @@ place and one extra winner in 140 races, but a slightly worse MAE. That is noise
 
 A likely explanation: within a session the gap follows the qualifying order almost one to one,
 and between sessions it mixes conditions. The spacing between drivers, which the order does not
-show, apparently says little about the race result. The group stays available, but outside the
-models.
+show, apparently says little about the race result.
+
+**Tune, 2026-12-08.** The two feature sets with the gap then joined the tuning grid (160
+configurations, validation races only). By the selection rules, Ridge
+(`ridge_a100_upto_championship_quali_pace`, MAE 3.574 → 3.572) and the XGBoost regression
+(`xgb_regressor_d2_n100_all_quali_pace`, 3.562 → 3.547) now use the gap. The final model stays
+`xgb_ranker_d2_n50_all`, without the gap, so the live predictions do not change. Details are in
+[model.md](model.md#tuning-result).
 
 The differences are small, and these are historical backtest scores, not a guarantee for future
 races. All groups stay enabled by default in the feature table. The feature choice per model was
@@ -296,4 +302,4 @@ made as part of the model choice, on the validation races (2015–2021); see [mo
   their circuit results with an average over different cars.
 - Finishing positions are not normalized for the field size (18–22 participants).
 - Weather, tire strategy and practice data are not in the data and are not used. Qualifying times
-  are, via `quali_pace`, but that group is not in a model feature set (see the experiment log).
+  are, via `quali_pace`, but the final model does not use that group (see the experiment log).

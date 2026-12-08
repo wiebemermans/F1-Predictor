@@ -18,7 +18,7 @@ import pandas as pd
 import xgboost as xgb
 
 from f1_predictor.data.load import load_all_results
-from f1_predictor.features.build import FEATURE_GROUPS, FeatureConfig, build_features
+from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.features.build import feature_columns as config_feature_columns
 from f1_predictor.output import write_atomic, write_json
 from f1_predictor.paths import BACKTESTS_DIR, OUTPUT_DIR, RAW_DIR
@@ -37,16 +37,25 @@ MODEL_FAMILIES: dict[str, Callable[..., RacePredictor]] = {
     "xgb_ranker_ndcg": XGBNDCGRankerPredictor,
 }
 
-# Groups that are built and measured in the feature backtest, but are not yet part of a feature
-# set: they only join the tuning grid at the next `f1 tune`, so that until then the tuned models
-# and `output/backtests/model_tuning.csv` stay valid (see docs/model.md).
-UNTUNED_GROUPS = frozenset({"quali_pace"})
+# The six groups of the first tuning runs. `all` keeps this meaning, so that a model name such as
+# `xgb_ranker_d2_n50_all` means the same in earlier predictions, tuning runs and the history.
+BASE_GROUPS = (
+    "starting_position",
+    "driver_form",
+    "team_form",
+    "championship",
+    "circuit_history",
+    "teammate",
+)
+# The groups that improved the Ridge backtest in the feature backtest (see docs/features.md).
+UPTO_CHAMPIONSHIP = ("starting_position", "driver_form", "team_form", "championship")
 
-# Feature sets that are compared in the tuning: all tuned groups, or the groups that improved
-# the Ridge backtest in the feature backtest (see docs/features.md).
+# Feature sets that are compared in the tuning: both sets above, also with the gap to pole.
 FEATURE_SETS: dict[str, tuple[str, ...]] = {
-    "all": tuple(group for group in FEATURE_GROUPS if group not in UNTUNED_GROUPS),
-    "upto_championship": ("starting_position", "driver_form", "team_form", "championship"),
+    "all": BASE_GROUPS,
+    "upto_championship": UPTO_CHAMPIONSHIP,
+    "all_quali_pace": (*BASE_GROUPS, "quali_pace"),
+    "upto_championship_quali_pace": (*UPTO_CHAMPIONSHIP, "quali_pace"),
 }
 
 _NAME_ABBREVIATIONS = {"alpha": "a", "max_depth": "d", "n_estimators": "n"}

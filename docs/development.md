@@ -112,8 +112,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   race), `XGBNDCGRankerPredictor` (`rank:ndcg`) and `DEFAULT_XGB_PARAMS`.
 - `common.py`: shared input checks for predictors that train on feature columns.
 - `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters and
-  `subsample`), the feature sets (`FEATURE_SETS`; groups in `UNTUNED_GROUPS` are built but stay
-  out of every feature set until a new `f1 tune`) and `train_final_model` (joblib and a metadata JSON with the git commit in
+  `subsample`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
+  runs, a new group gets its own feature set in the grid) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
 - `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
   target race, so the prediction equals the backtest fold of that race; a race that has yet to

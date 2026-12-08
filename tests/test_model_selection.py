@@ -28,12 +28,7 @@ from f1_predictor.features.build import (
     build_features,
     feature_columns,
 )
-from f1_predictor.models.train import (
-    FEATURE_SETS,
-    UNTUNED_GROUPS,
-    ModelSpec,
-    train_final_model,
-)
+from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
 POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
@@ -175,14 +170,15 @@ def test_model_spec_builds_named_predictor_with_feature_set():
     assert predictor.params["max_depth"] == 3
 
 
-def test_untuned_groups_stay_out_of_every_feature_set():
-    # A new group joins the model feature sets only with a new `f1 tune`; until then the tuned
-    # models in config/config.yaml must keep exactly the features they were tuned with.
-    assert UNTUNED_GROUPS.issubset(FEATURE_GROUPS)
-    assert FEATURE_SETS["all"] == tuple(g for g in FEATURE_GROUPS if g not in UNTUNED_GROUPS)
-    for groups in FEATURE_SETS.values():
-        assert UNTUNED_GROUPS.isdisjoint(groups)
-    assert "quali_gap_pct" not in ModelSpec("xgb_ranker", "all").feature_columns(FeatureConfig())
+def test_feature_sets_use_known_groups_and_all_keeps_its_meaning():
+    # `all` stays the six groups of the earlier tuning runs, so model names in the history keep
+    # their meaning; every built group is in at least one feature set.
+    used = {group for groups in FEATURE_SETS.values() for group in groups}
+    assert used == set(FEATURE_GROUPS)
+    assert "quali_pace" not in FEATURE_SETS["all"]
+    assert FEATURE_SETS["all_quali_pace"] == tuple(FEATURE_GROUPS)
+    columns = ModelSpec("ridge", "upto_championship_quali_pace").feature_columns(FeatureConfig())
+    assert columns[-1] == "quali_gap_pct"
 
 
 def test_model_spec_rejects_unknown_family_and_feature_set():
@@ -196,13 +192,16 @@ def test_tuning_candidates_cover_the_grid_once():
     candidates = tuning_candidates()
     names = [spec.name for spec in candidates]
 
-    assert len(candidates) == 8 + 3 * 2 * 4 * 3
+    # 4 feature sets × (4 Ridge alphas + 3 XGBoost families × 4 depths × 3 numbers of trees)
+    assert len(candidates) == 4 * (4 + 3 * 4 * 3) == 160
     assert len(set(names)) == len(names)
-    assert sum(spec.family == "ridge" for spec in candidates) == 8
+    assert sum(spec.family == "ridge" for spec in candidates) == 16
     assert {
         "ridge_a100_upto_championship",
         "xgb_ranker_d4_n300_all",
         "xgb_ranker_ndcg_d1_n50_upto_championship",
+        "xgb_ranker_d2_n50_all_quali_pace",
+        "ridge_a10_upto_championship_quali_pace",
     }.issubset(names)
 
 
@@ -407,7 +406,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     tmp_path, monkeypatch, caplog
 ):
     caplog.set_level(logging.INFO)
-    # The recorded tuning run as outcome; the real grid takes about 45 minutes.
+    # The recorded tuning run as outcome; the real grid takes about two hours.
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     calls = []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)
