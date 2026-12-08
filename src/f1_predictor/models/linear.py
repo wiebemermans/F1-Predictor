@@ -12,7 +12,14 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .baselines import _rank_by, _validate_drivers
-from .common import check_feature_columns, feature_matrix, finish_target
+from .common import (
+    check_feature_columns,
+    check_half_life,
+    feature_matrix,
+    finish_target,
+    race_ordinal,
+    recency_weights,
+)
 
 
 class RidgeFeaturePredictor:
@@ -21,20 +28,31 @@ class RidgeFeaturePredictor:
     Missing feature values are imputed with the median of the training data of the
     same fold, so the test race never influences the imputation or scaling.
     Equal predictions are sorted alphabetically on `driver_id`.
+
+    With `half_life` (in races) recent races weigh more in the Ridge fit (see `recency_weights`);
+    the imputer and the scaler stay unweighted.
     """
 
-    def __init__(self, feature_columns: Sequence[str], alpha: float = 1.0) -> None:
+    def __init__(
+        self, feature_columns: Sequence[str], alpha: float = 1.0, half_life: float | None = None
+    ) -> None:
         self.feature_columns = check_feature_columns(feature_columns)
         self.alpha = alpha
+        self.half_life = None if half_life is None else check_half_life(half_life)
         self._pipeline: Pipeline | None = None
 
     def fit(self, train: pd.DataFrame) -> Self:
         target = finish_target(train)
+        fit_params = {}
+        if self.half_life is not None:
+            fit_params["ridge__sample_weight"] = recency_weights(
+                race_ordinal(train), self.half_life
+            )
         self._pipeline = make_pipeline(
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
             Ridge(alpha=self.alpha),
-        ).fit(feature_matrix(train, self.feature_columns, "Training data"), target)
+        ).fit(feature_matrix(train, self.feature_columns, "Training data"), target, **fit_params)
         return self
 
     def _fitted_pipeline(self) -> Pipeline:

@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import xgboost as xgb
+from sklearn.pipeline import Pipeline
 
 from f1_predictor.models.baselines import (
     ChampionshipPointsBaseline,
@@ -16,6 +17,7 @@ from f1_predictor.models.boosting import (
     XGBRankerPredictor,
     XGBRegressorPredictor,
 )
+from f1_predictor.models.common import race_ordinal, recency_weights
 from f1_predictor.models.linear import RidgeFeaturePredictor
 from f1_predictor.models.train import MODEL_FAMILIES
 
@@ -66,9 +68,9 @@ def _split(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 # --- Contract for every RacePredictor ---
 
 
-def _model_factory(family: str) -> Callable[[], RacePredictor]:
+def _model_factory(family: str, **extra) -> Callable[[], RacePredictor]:
     params = {} if family == "ridge" else FAST
-    return partial(MODEL_FAMILIES[family], FEATURES, **params)
+    return partial(MODEL_FAMILIES[family], FEATURES, **params, **extra)
 
 
 # Both baselines plus every family from MODEL_FAMILIES: a new model automatically falls under
@@ -77,6 +79,7 @@ ALL_PREDICTORS: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,
     "championship_points": ChampionshipPointsBaseline,
     **{family: _model_factory(family) for family in MODEL_FAMILIES},
+    **{f"{family}_half_life": _model_factory(family, half_life=3) for family in MODEL_FAMILIES},
 }
 
 
@@ -259,3 +262,165 @@ def test_ndcg_ranker_uses_ndcg_objective_with_same_race_groups(monkeypatch):
         XGBNDCGRankerPredictor(FEATURES).fit(train)
 
     assert captured["objective"] == "rank:ndcg"
+
+
+# --- Recency weights (half-life) ---
+
+WEIGHTED_FAMILIES = ["ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"]
+
+
+def _regime_change_table() -> pd.DataFrame:
+    """Twelve races; the first eight have a reversed signal (the finish is the start reversed)."""
+    data = _table(n_races=12)
+    old = data["race_name"].isin([f"Race {number}" for number in range(8)])
+    data.loc[old, "finish_position"] = 7 - data.loc[old, "start_position"].astype(int)
+    return data
+
+
+def test_recency_weights_halve_per_half_life_and_have_mean_one():
+    weights = recency_weights(np.arange(10), half_life=2)
+
+    assert weights.mean() == pytest.approx(1.0)
+    assert weights[-1] == pytest.approx(2 * weights[-3])
+    assert weights[-3] == pytest.approx(2 * weights[-5])
+    assert (np.diff(weights) > 0).all()
+
+
+def test_recency_weights_do_not_depend_on_row_order():
+    data = _table()
+    shuffled = data.sample(frac=1.0, random_state=1)
+
+    original = pd.Series(recency_weights(race_ordinal(data), 3), index=data.index)
+    reordered = pd.Series(recency_weights(race_ordinal(shuffled), 3), index=shuffled.index)
+
+    pd.testing.assert_series_equal(original, reordered.sort_index())
+
+
+def test_recency_weights_are_all_one_for_a_single_race():
+    race = _table(n_races=1)
+
+    assert race_ordinal(race).tolist() == [0] * len(race)
+    np.testing.assert_array_equal(recency_weights(race_ordinal(race), 3), np.ones(len(race)))
+
+
+def test_race_ordinal_numbers_races_chronologically_and_rejects_missing_keys():
+    data = _table()
+
+    assert race_ordinal(data.sample(frac=1.0, random_state=1)).sort_index().tolist() == (
+        np.repeat(np.arange(8), 6).tolist()
+    )
+    with pytest.raises(ValueError, match="season"):
+        race_ordinal(data.drop(columns="season"))
+    with pytest.raises(ValueError, match="complete"):
+        race_ordinal(data.assign(round=data["round"].where(data.index != 3)))
+
+
+@pytest.mark.parametrize("family", ["ridge", "xgb_regressor"])
+def test_season_and_round_are_only_required_with_a_half_life(family):
+    train, race = _split(_table())
+    train = train.drop(columns=["season", "round"])
+    params = {} if family == "ridge" else FAST
+
+    unweighted = MODEL_FAMILIES[family](FEATURES, **params).fit(train).predict(race)
+
+    assert sorted(unweighted.tolist()) == list(range(1, len(race) + 1))
+    with pytest.raises(ValueError, match="season"):
+        MODEL_FAMILIES[family](FEATURES, half_life=3, **params).fit(train)
+
+
+@pytest.mark.parametrize("family", WEIGHTED_FAMILIES)
+def test_huge_half_life_gives_the_same_ranking_as_unweighted(family):
+    train, race = _split(_table())
+    race = race.set_index(pd.Index([30, 10, 20, 50, 40, 60]))
+
+    unweighted = _model_factory(family)().fit(train).predict(race)
+    weighted = _model_factory(family, half_life=1e9)().fit(train).predict(race)
+
+    pd.testing.assert_series_equal(unweighted, weighted)
+
+
+@pytest.mark.parametrize("family", WEIGHTED_FAMILIES)
+def test_short_half_life_follows_the_recent_races(family):
+    train, race = _split(_regime_change_table())
+    # The recent races (finish = start) are the minority, but they weigh more.
+    params = {} if family == "ridge" else {**FAST, "colsample_bytree": 1.0}
+
+    unweighted = MODEL_FAMILIES[family](FEATURES, **params).fit(train).predict(race)
+    weighted = MODEL_FAMILIES[family](FEATURES, half_life=1, **params).fit(train).predict(race)
+
+    # Without weights the old, reversed races dominate (MAE 3.0 for a fully reversed order).
+    unweighted_mae = (unweighted - race["finish_position"]).abs().mean()
+    weighted_mae = (weighted - race["finish_position"]).abs().mean()
+    assert unweighted_mae > 2
+    assert weighted_mae < 1
+
+
+@pytest.mark.parametrize("make_predictor", [RidgeFeaturePredictor, XGBRegressorPredictor])
+@pytest.mark.parametrize("half_life", [0, -3, True, "24", float("nan"), float("inf")])
+def test_predictors_reject_an_invalid_half_life(make_predictor, half_life):
+    with pytest.raises(ValueError, match="half_life"):
+        make_predictor(FEATURES, half_life=half_life)
+
+
+def test_ranker_gets_one_recency_weight_per_race_independent_of_row_order(monkeypatch):
+    captured = []
+
+    def fake_fit(self, features, label, qid=None, sample_weight=None, **kwargs):
+        captured.append(np.asarray(sample_weight))
+        return self
+
+    monkeypatch.setattr(xgb.XGBRanker, "fit", fake_fit)
+    train, _ = _split(_table())  # seven races
+
+    XGBRankerPredictor(FEATURES, half_life=2).fit(train)
+    XGBRankerPredictor(FEATURES, half_life=2).fit(train.sample(frac=1.0, random_state=1))
+
+    assert len(captured[0]) == 7
+    np.testing.assert_allclose(captured[0], recency_weights(np.arange(7), 2))
+    np.testing.assert_array_equal(captured[0], captured[1])
+
+
+def test_weighted_ranker_ignores_order_of_training_rows():
+    train, race = _split(_table())
+    shuffled = train.sample(frac=1.0, random_state=1)
+
+    original = XGBRankerPredictor(FEATURES, half_life=3, **FAST).fit(train)._race_scores(race)
+    reordered = XGBRankerPredictor(FEATURES, half_life=3, **FAST).fit(shuffled)._race_scores(race)
+
+    np.testing.assert_array_equal(original, reordered)
+
+
+@pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)
+def test_half_life_stays_in_params_but_is_not_an_xgboost_parameter(predictor_class):
+    train, _ = _split(_table())
+
+    weighted = predictor_class(FEATURES, half_life=3, **FAST).fit(train)
+    unweighted = predictor_class(FEATURES, **FAST).fit(train)
+
+    assert weighted.params["half_life"] == 3
+    assert "half_life" not in weighted._fitted_model().get_params()
+    assert "half_life" not in unweighted.params
+
+
+def test_unweighted_models_pass_no_sample_weight(monkeypatch):
+    captured = {}
+
+    def recording_fit(name):
+        def fit(self, *args, **kwargs):
+            captured[name] = kwargs
+            return self
+
+        return fit
+
+    monkeypatch.setattr(xgb.XGBRegressor, "fit", recording_fit("regressor"))
+    monkeypatch.setattr(xgb.XGBRanker, "fit", recording_fit("ranker"))
+    monkeypatch.setattr(Pipeline, "fit", recording_fit("ridge"))
+    train, _ = _split(_table())
+
+    XGBRegressorPredictor(FEATURES).fit(train)
+    XGBRankerPredictor(FEATURES).fit(train)
+    RidgeFeaturePredictor(FEATURES).fit(train)
+
+    assert "sample_weight" not in captured["regressor"]
+    assert "sample_weight" not in captured["ranker"]
+    assert captured["ridge"] == {}

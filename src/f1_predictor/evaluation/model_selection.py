@@ -38,6 +38,8 @@ RIDGE_ALPHAS = (0.1, 1.0, 10.0, 100.0)
 # (depth 2, 100 trees) on the edge of the grid as best; see docs/model.md.
 XGB_MAX_DEPTHS = (1, 2, 3, 4)
 XGB_N_ESTIMATORS = (50, 100, 300)
+# Second tuning stage: the winner of every family with these half-lives (in races) and without.
+HALF_LIVES = (12, 24, 48, 96)
 
 SUMMARY_COLUMNS = [
     "model",
@@ -121,8 +123,9 @@ def _predictors(
 def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> dict[str, str]:
     """Selection rule: per family the lowest mean MAE; on a tie the simplest.
 
-    "Simpler" means: fewer features, then shallower trees, fewer trees and stronger
-    Ridge regularization. Returns the name of the chosen configuration per family.
+    "Simpler" means: fewer features, then shallower trees, fewer trees, stronger
+    Ridge regularization, and no recency weights before a longer half-life. Returns the name of
+    the chosen configuration per family.
     """
     mae = summary.set_index("model")["mae_positions"]
     chosen: dict[str, tuple[tuple[float, ...], str]] = {}
@@ -134,10 +137,31 @@ def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> di
             float(params.get("max_depth", 0)),
             float(params.get("n_estimators", 0)),
             -float(params.get("alpha", 0)),
+            1 / float(params["half_life"]) if "half_life" in params else 0.0,
         )
         if spec.family not in chosen or key < chosen[spec.family][0]:
             chosen[spec.family] = (key, spec.name)
     return {family: name for family, (_, name) in chosen.items()}
+
+
+def stage_one_winners(summary: pd.DataFrame) -> dict[str, ModelSpec]:
+    """The chosen configuration per family from a tuning run of the grid (`tuning_candidates`)."""
+    candidates = tuning_candidates()
+    specs = {spec.name: spec for spec in candidates}
+    chosen = select_tuned_models(summary, candidates)
+    return {family: specs[name] for family, name in chosen.items()}
+
+
+def half_life_candidates(winners: Mapping[str, ModelSpec]) -> list[ModelSpec]:
+    """Per family the winner as it is, followed by one variant per half-life in `HALF_LIVES`."""
+    candidates: list[ModelSpec] = []
+    for spec in winners.values():
+        candidates.append(spec)
+        candidates.extend(
+            ModelSpec(spec.family, spec.feature_set, {**spec.params, "half_life": half_life})
+            for half_life in HALF_LIVES
+        )
+    return candidates
 
 
 def select_final_model(summary: pd.DataFrame, tuned: Mapping[str, str]) -> str:
@@ -163,6 +187,32 @@ def select_final_model(summary: pd.DataFrame, tuned: Mapping[str, str]) -> str:
         )
 
     return min(tuned, key=key)
+
+
+def select_configured_models(
+    tuning_summary: pd.DataFrame, half_life_summary: pd.DataFrame | None = None
+) -> tuple[dict[str, str], str]:
+    """The chosen model name per family and the final family that the selection rules give.
+
+    Without `half_life_summary` only the grid run (`tuning_summary`) counts. With it, the second
+    stage chooses among the winners of the grid with and without a half-life; rows of the two
+    stages are never mixed. A second stage that was not run on the winners of `tuning_summary`
+    is rejected.
+    """
+    if half_life_summary is None:
+        tuned = select_tuned_models(tuning_summary, tuning_candidates())
+        return tuned, select_final_model(tuning_summary, tuned)
+
+    candidates = half_life_candidates(stage_one_winners(tuning_summary))
+    expected = {spec.name for spec in candidates}
+    scored = set(half_life_summary["model"]).difference(BASELINE_FACTORIES)
+    if scored != expected:
+        raise ValueError(
+            "The half-life tuning was not run on the winners of the tuning grid; "
+            "rerun `f1 tune --half-life-only`"
+        )
+    tuned = select_tuned_models(half_life_summary, candidates)
+    return tuned, select_final_model(half_life_summary, tuned)
 
 
 def run_model_tuning(
@@ -200,6 +250,23 @@ def run_model_tuning(
         "Final model according to the podium rule: %s", tuned[select_final_model(summary, tuned)]
     )
     return summary
+
+
+def run_half_life_tuning(
+    stage_one_summary: pd.DataFrame,
+    data_dir: Path = RAW_DIR,
+    output_path: Path = BACKTESTS_DIR / "model_tuning_half_life.csv",
+    min_train_races: int = 20,
+    last_season: int = VALIDATION_LAST_SEASON,
+    config: FeatureConfig | None = None,
+) -> pd.DataFrame:
+    """Second tuning stage: the winner per family of `stage_one_summary`, with and without recency.
+
+    Scores the winners of the grid and a variant per half-life (`half_life_candidates`) on the
+    validation races, in the same format as `run_model_tuning`.
+    """
+    candidates = half_life_candidates(stage_one_winners(stage_one_summary))
+    return run_model_tuning(data_dir, output_path, min_train_races, candidates, last_season, config)
 
 
 def summarize_periods(

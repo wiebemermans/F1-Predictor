@@ -35,7 +35,8 @@ uv run f1 fetch                           # data -> data/raw/results_{season}.pa
 uv run f1 features                        # feature table -> data/processed/features.parquet
 uv run f1 backtest --suite baselines      # baselines -> output/backtests/backtest_baselines.csv
 uv run f1 backtest --suite features       # feature groups -> output/backtests/backtest_features.csv
-uv run f1 tune                            # grid on validation seasons -> output/backtests/model_tuning.csv (~2 h)
+uv run f1 tune                            # grid, then half-life stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv (~2 h 15)
+uv run f1 tune --half-life-only           # only the half-life stage on the recorded grid -> model_tuning_half_life.csv (~15 min)
 uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json
 uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json
@@ -92,9 +93,11 @@ Rules for agents that are easy to miss in it:
 - Hyperparameters and model choice are made on validation races (≤ 2021) only; the holdout
   (≥ 2022) is for reporting. Don't tune on holdout scores. Rules: hyperparameters per family by
   lowest validation MAE; final model by highest validation podium overlap (tie: winner hit
-  rate, then MAE), see `select_final_model`. The choice lives in `config/config.yaml`;
+  rate, then MAE), see `select_final_model`. A second stage (`half_life`, recency weights) scores
+  each family's grid winner with and without weights, same rules (`select_configured_models`).
+  The choice lives in `config/config.yaml`;
   `test_configured_models_follow_from_the_selection_rules` checks it against
-  `output/backtests/model_tuning.csv`. XGBoost models use no `subsample`: row sampling depends on
+  `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`. XGBoost models use no `subsample`: row sampling depends on
   the thread count and breaks reproducibility across machines.
 
 ## Git

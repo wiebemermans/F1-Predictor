@@ -26,6 +26,7 @@ from f1_predictor.runinfo import git_revision, library_versions, utc_now
 
 from .baselines import RacePredictor
 from .boosting import XGBNDCGRankerPredictor, XGBRankerPredictor, XGBRegressorPredictor
+from .common import check_half_life
 from .linear import RidgeFeaturePredictor
 
 log = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "upto_championship_quali_pace": (*UPTO_CHAMPIONSHIP, "quali_pace"),
 }
 
-_NAME_ABBREVIATIONS = {"alpha": "a", "max_depth": "d", "n_estimators": "n"}
+_NAME_ABBREVIATIONS = {"alpha": "a", "half_life": "h", "max_depth": "d", "n_estimators": "n"}
 
 # Parameters that are deliberately not configurable, with the reason for the error message.
 _FORBIDDEN_XGB_PARAMS = {
@@ -76,9 +77,14 @@ def _xgb_parameter_names() -> frozenset[str]:
 def _check_params(family: str, params: Mapping[str, Any]) -> None:
     """Reject unknown parameters (e.g. typos), so they are not silently ignored."""
     for name, value in params.items():
+        if name == "half_life":
+            check_half_life(value)
+            continue
         if family == "ridge":
             if name != "alpha":
-                raise ValueError(f"Unknown parameter for ridge: {name}; only alpha is allowed")
+                raise ValueError(
+                    f"Unknown parameter for ridge: {name}; only alpha and half_life are allowed"
+                )
         elif name in _FORBIDDEN_XGB_PARAMS:
             raise ValueError(f"Parameter {name} is not allowed: {_FORBIDDEN_XGB_PARAMS[name]}")
         elif name not in _xgb_parameter_names():
@@ -109,12 +115,16 @@ class ModelSpec:
 
     @property
     def name(self) -> str:
-        """Readable, unique name, e.g. `xgb_ranker_d3_n300_all`."""
+        """Readable, unique name, e.g. `xgb_ranker_d3_n300_all` or `xgb_ranker_d3_n300_h24_all`.
+
+        `half_life` (`h`) always comes last among the parameters.
+        """
+        params = sorted(self.params.items(), key=lambda item: item[0] == "half_life")
         settings = [
             f"{_NAME_ABBREVIATIONS.get(key, key)}{value:g}"
             if isinstance(value, int | float)
             else f"{key}{value}"
-            for key, value in self.params.items()
+            for key, value in params
         ]
         return "_".join([self.family, *settings, self.feature_set])
 

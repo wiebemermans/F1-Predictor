@@ -9,6 +9,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import pandas as pd
 import requests
 import typer
 
@@ -24,12 +25,11 @@ from f1_predictor.evaluation.history import (
     write_prediction_history,
 )
 from f1_predictor.evaluation.model_selection import (
+    run_half_life_tuning,
     run_model_backtest,
     run_model_tuning,
-    select_final_model,
-    select_tuned_models,
+    select_configured_models,
     summarize_periods,
-    tuning_candidates,
     write_comparison_json,
 )
 from f1_predictor.features.build import write_feature_table
@@ -40,7 +40,7 @@ from f1_predictor.models.predict import (
     write_prediction,
 )
 from f1_predictor.models.train import train_final_model
-from f1_predictor.paths import CONFIG_PATH
+from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 from f1_predictor.readme import ReadmeError, update_readme
 from f1_predictor.runinfo import run_metadata
 
@@ -149,17 +149,38 @@ def backtest(
 
 
 @app.command()
-def tune(ctx: typer.Context) -> None:
-    """Choose hyperparameters on the validation races (2015-2021); takes about two hours."""
+def tune(
+    ctx: typer.Context,
+    half_life_only: Annotated[
+        bool,
+        typer.Option(
+            "--half-life-only",
+            help="Only the second stage (half-lives, about 15 minutes) on the winners in the "
+            "recorded output/backtests/model_tuning.csv",
+        ),
+    ] = False,
+) -> None:
+    """Choose hyperparameters on the validation races (2015-2021); takes about 2 hours 15.
+
+    The grid is followed by a second stage that scores the winner per family with and without
+    recency weights (half-life).
+    """
     project = _project(ctx)
+    min_train_races = project.backtest.min_train_races
+    grid_path = BACKTESTS_DIR / "model_tuning.csv"
+    if half_life_only and not grid_path.exists():
+        _fail(f"{grid_path} not found. Run `f1 tune` first to record the grid.")
     try:
-        summary = run_model_tuning(
-            min_train_races=project.backtest.min_train_races, config=project.features
+        if half_life_only:
+            summary = pd.read_csv(grid_path)
+        else:
+            summary = run_model_tuning(min_train_races=min_train_races, config=project.features)
+        half_life_summary = run_half_life_tuning(
+            summary, min_train_races=min_train_races, config=project.features
         )
     except FileNotFoundError as error:
         _fail(f"{error}. {MISSING_DATA_HINT}")
-    chosen = select_tuned_models(summary, tuning_candidates())
-    final = select_final_model(summary, chosen)
+    chosen, final = select_configured_models(summary, half_life_summary)
     configured = {family: spec.name for family, spec in project.model.tuned.items()}
     if chosen != configured or final != project.model.final:
         log.warning(
