@@ -242,7 +242,10 @@ configurations (`ridge_a10_upto_championship` and `xgb_regressor_d2_n100_all`), 
 paired comparison with Ridge; the next run of `post-race.yml` writes the new rows. Ridge gives
 the same results on Windows and Linux: on the holdout the new Ridge has MAE 3.238, podium overlap
 1.983, 58.3% correct winners and ΔMAE −0.133 (0.048), against 3.243, 1.991, 58.3% and −0.128
-(0.046) before. The final model and its rows stay the same.
+(0.046) before. The final model and its rows stay the same. A local run of `f1 backtest` on
+Windows was not committed, because the XGBoost rows differ between platforms: for the unchanged
+final model it gave on the holdout MAE 3.288, 53.9% correct winners and podium overlap 2.017,
+against 3.274, 52.2% and 2.052 in the Linux run in the tables.
 
 All models and baselines come from one `run_model_backtest` call, so they run on exactly the
 same races; the baseline scores are the same as in `output/backtests/backtest_baselines.csv`.
@@ -510,7 +513,9 @@ model-races (Windows against Linux).
 - **A separate winner prediction**, if the winner remains important. For example a classifier on
   "wins this race" with probabilities per driver, or a rule that keeps the pole sitter in P1
   unless the model picks someone else by a large margin. That must likewise be tuned on the
-  validation races.
+  validation races. Features aimed at the front, such as the pole margin (gap P1–P2) or the gap
+  to the car ahead, fit there: the gap to pole moved the podium of the rankers only slightly
+  ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)).
 - **Weigh recent races more heavily** (sample weights with a half-life), because of regulation
   changes.
 - **Stronger features:** linking team IDs across name changes. The gap to pole was measured on

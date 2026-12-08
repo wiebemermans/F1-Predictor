@@ -285,6 +285,25 @@ configurations, validation races only). By the selection rules, Ridge
 `xgb_ranker_d2_n50_all`, without the gap, so the live predictions do not change. Details are in
 [model.md](model.md#tuning-result).
 
+**Front of the field.** The MAE rule looks at the whole field, so the same tuning run was also
+checked at the front. Each configuration with the gap was compared with the same configuration
+without it, on the validation races only:
+
+| Family | Podium places, difference per 140 races | Configurations better / worse in podium | Winners, difference |
+|---|---:|---:|---:|
+| XGBoost ranker (ndcg) | +2.9 | 21 / 2 | −2.6 |
+| XGBoost ranker (pairwise) | +1.7 | 15 / 4 | +0.2 |
+| XGBoost regression | +0.2 | 15 / 7 | +0.4 |
+| Ridge | 0.0 | 1 / 1 | +0.2 |
+
+For the rankers the gap helps slightly at the front, while the MAE gets slightly worse in every
+family. The effect is about one podium place in 50 races and the winner does not improve. The
+configurations share the same races, so they are not independent tests. The selection rules
+stay as they are: changing them after this result would mean choosing the rule that favors the
+gap. A feature aimed at the front, such as the pole margin (gap P1–P2) or the gap to the car
+ahead, in a separate winner or podium model is an idea for later
+([roadmap](../F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order)).
+
 The differences are small, and these are historical backtest scores, not a guarantee for future
 races. All groups stay enabled by default in the feature table. The feature choice per model was
 made as part of the model choice, on the validation races (2015–2021); see [model.md](model.md).

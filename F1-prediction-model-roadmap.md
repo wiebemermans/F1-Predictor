@@ -486,7 +486,7 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 - [ ] Predict qualifying with practice data (FP1-FP3)
 - [x] Keep qualifying times (Q1-Q3) and the gap to the pole sitter as a feature (feature group `quali_pace`, 2026-12-08): no gain in the feature backtest, also not in a validation preview of the final model ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08)); after a new tune (160 configurations) Ridge and the XGBoost regression use it, the final model `xgb_ranker_d2_n50_all` does not ([model.md](docs/model.md#tuning-result))
 - [ ] Weigh recent races more heavily (sample weights with a half-life), because of regulation changes
-- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 12 do not improve the winner enough; the model currently gets fewer winners than the pole sitter
+- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 12 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08))
 - [ ] Weather data (e.g. Open-Meteo, free) and rain chance as a feature
 - [ ] Tire strategy and lap times from practice (FP2 long runs), e.g. via FastF1
 - [ ] Model comparison: LightGBM, CatBoost
