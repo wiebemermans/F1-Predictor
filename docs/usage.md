@@ -41,7 +41,7 @@ section is required.
 | `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
 | `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
 | `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
-| `model.tuned.<family>.params` | `{}` | Ridge: only `alpha`. XGBoost: every XGBoost parameter except `objective` and `subsample` | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS` |
+| `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective` and `subsample`. Every family: `half_life` (finite number of races above 0) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 
 The feature groups are described in [features.md](features.md), the model families and the tuning in
@@ -49,7 +49,8 @@ The feature groups are described in [features.md](features.md), the model famili
 of threads: the same configuration would give a different model on each machine.
 
 The fixed choice in `model` follows from the selection rules in [model.md](model.md), applied to
-`output/backtests/model_tuning.csv`. The test
+`output/backtests/model_tuning.csv` and, once it has been run, the half-life stage in
+`output/backtests/model_tuning_half_life.csv` (`f1 tune` reports on both). The test
 `test_configured_models_follow_from_the_selection_rules` guards that. If you deliberately choose a
 different model, also adjust that test and record the reason in [model.md](model.md). After a
 change to `features`, the tuning is no longer comparable; then run `f1 tune` again.
@@ -67,7 +68,7 @@ error (exit code 0).
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
 | `f1 features` | builds `data/processed/features.parquet` | seconds |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
-| `f1 tune` | tuning grid on the validation races 2015–2021; reports whether the rules give a different choice than the configuration, but does not change it | ~2 h |
+| `f1 tune [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | ~2 h 15; `--half-life-only` ~15 min (estimate) |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
@@ -247,6 +248,7 @@ stay at the top of `output/`: `predictions/`, `model_comparison.json` and
 | `output/backtests/model_comparison.csv` | `backtest` | yes | summary per period (`validation`, `holdout`, `all`) |
 | `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website |
 | `output/backtests/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
+| `output/backtests/model_tuning_half_life.csv` | `tune` | yes | the same columns for the second stage: the winner per family with and without `half_life` ([model.md](model.md#second-stage-recency-weights)) |
 | `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
 | `output/backtests/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
 | `output/exploration/quality_summary.csv` | `explore` module | yes | dataset quality: row counts, missing values, domain check, Spearman of grid and finish |

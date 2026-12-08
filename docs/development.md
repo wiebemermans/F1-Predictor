@@ -110,7 +110,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   model.
 - `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` (`rank:pairwise`, one group per
   race), `XGBNDCGRankerPredictor` (`rank:ndcg`) and `DEFAULT_XGB_PARAMS`.
-- `common.py`: shared input checks for predictors that train on feature columns.
+- `common.py`: shared input checks for predictors that train on feature columns, and the recency
+  weights (`check_half_life`, `race_ordinal`, `recency_weights`) behind the optional `half_life`
+  hyperparameter.
 - `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters and
   `subsample`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
   runs, a new group gets its own feature set in the grid) and `train_final_model` (joblib and a metadata JSON with the git commit in
@@ -128,7 +130,10 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` and
   `run_feature_backtest` (cumulative feature groups).
 - `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid,
-  `run_model_tuning` (validation seasons only), `run_model_backtest` and `write_comparison_json`.
+  `run_model_tuning` (validation seasons only), the second tuning stage with recency weights
+  (`HALF_LIVES`, `stage_one_winners`, `half_life_candidates`, `run_half_life_tuning`),
+  `select_configured_models` (the selection rules for the CLI), `run_model_backtest` and
+  `write_comparison_json`.
 - `history.py`: `f1 evaluate`. Scores the stored pre-race predictions against the result, for the
   drivers that appear in both lists, with the qualifying order as reference; `format_history` and
   `format_race` make the tables for the terminal and `average_position_score` the average.
