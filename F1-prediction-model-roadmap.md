@@ -494,6 +494,7 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 - [ ] Model comparison: LightGBM, CatBoost
 - [ ] Docker for a reproducible environment
 - [ ] Cap XGBoost at about 4 threads: faster than the default of all threads on these small training sets and leaves the machine usable during `f1 tune`, with the same predictions. A GPU does not help ([model.md](docs/model.md#reproducing))
+- [ ] Run the tuning in parallel: several configurations at the same time, each with 1–4 XGBoost threads, instead of one model on all threads. That uses the cores better on these small training sets; an estimate (not measured) is about 30–45 min instead of about 2 h for the full grid on the current laptop. The predictions stay the same, because the thread count does not change them ([model.md](docs/model.md#reproducing)). New hardware helps far less: a comparable CPU gives about 0–20%, and a GPU nothing
 - [ ] **Update documentation (with each extension picked up):** data sources, configuration, usage, validation and new limitations; update README and relevant docs.
 
 ---
