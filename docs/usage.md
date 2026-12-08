@@ -49,7 +49,7 @@ The feature groups are described in [features.md](features.md), the model famili
 of threads: the same configuration would give a different model on each machine.
 
 The fixed choice in `model` follows from the selection rules in [model.md](model.md), applied to
-`output/backtests/model_tuning.csv` and, once it has been run, the half-life stage in
+`output/backtests/model_tuning.csv` and the half-life stage in
 `output/backtests/model_tuning_half_life.csv` (`f1 tune` reports on both). The test
 `test_configured_models_follow_from_the_selection_rules` guards that. If you deliberately choose a
 different model, also adjust that test and record the reason in [model.md](model.md). After a

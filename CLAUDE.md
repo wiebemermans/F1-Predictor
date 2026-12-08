@@ -97,7 +97,7 @@ Rules for agents that are easy to miss in it:
   each family's grid winner with and without weights, same rules (`select_configured_models`).
   The choice lives in `config/config.yaml`;
   `test_configured_models_follow_from_the_selection_rules` checks it against
-  `output/backtests/model_tuning.csv` and, once it exists, `model_tuning_half_life.csv`. XGBoost models use no `subsample`: row sampling depends on
+  `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`. XGBoost models use no `subsample`: row sampling depends on
   the thread count and breaks reproducibility across machines.
 
 ## Git

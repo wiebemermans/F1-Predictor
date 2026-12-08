@@ -106,7 +106,8 @@ races, and a live prediction still equals the backtest fold of that race.
   parameters: `xgb_ranker_d2_n50_h24_all`. It is not passed to XGBoost, but it is in the `params`
   of the model metadata and of the prediction JSON, for weighted models only. Unweighted models
   have the same names and output as before, so the JSON needs no `schema_version` bump.
-- **Not tuned yet.** No `half_life` is configured: see [the second stage](#second-stage-recency-weights).
+- **Tuned, not used.** In the second stage of 2026-12-08 no family chose a half-life, so no
+  `half_life` is configured: see [the second stage](#second-stage-recency-weights).
 
 ## Tuning and evaluation protocol
 
@@ -188,8 +189,35 @@ in the same columns as `model_tuning.csv`.
   mostly fit noise (step 2 under "How the grid came to be this way").
 - **Possible follow-up.** If a half-life clearly wins, a neighbourhood run is possible: the
   half-lives combined with nearby depth, number of trees and `alpha`.
-- **Status.** The stage has not been run yet (as of 2026-12-08). `config/config.yaml` has no
-  `half_life`, and the sections below describe the grid only.
+**Result (2026-12-08, Windows, about 15 min).** In every family the unweighted winner has the
+lowest validation MAE, so the rules keep the choice of the grid: `config/config.yaml` gets no
+`half_life` and the final model stays `xgb_ranker_d2_n50_all`. Validation MAE per family:
+
+| Family | Unweighted | `h96` | `h48` | `h24` | `h12` |
+|---|---:|---:|---:|---:|---:|
+| Ridge | **3.572** | 3.582 | 3.579 | 3.590 | 3.589 |
+| XGBoost regression | **3.547** | 3.571 | 3.576 | 3.586 | 3.614 |
+| XGBoost ranker (pairwise) | **3.533** | 3.545 | 3.558 | 3.550 | 3.582 |
+| XGBoost ranker (ndcg) | **3.577** | 3.600 | 3.628 | 3.621 | 3.696 |
+
+- **The stronger the weighting, the worse.** A half-life of 96 races costs least, 12 races costs
+  most. With 12 races the ndcg ranker is worse than the qualifying baseline (3.621).
+- **The same folds.** The four unweighted rows are identical to their rows in
+  `model_tuning.csv`.
+- **The front of the field is noise.** A few weighted variants get 3–5 more winners or podium
+  places out of 140 races, but not in one direction. For example, the pairwise ranker with
+  `h96` has 78 winners instead of 75, Ridge with `h12` 295 podium places instead of 290, and the
+  regression with `h12` loses 19 podium places. The rules choose on MAE for this reason.
+- **Likely explanation.**
+  - Weighting shrinks the effective training set (about 17 races at full weight with `h12`), and
+    more variance hurts here, just as more capacity does (see the patterns under
+    [Tuning result](#tuning-result)).
+  - Recency is already in the features: form over the last 3 and 5 races, this season's
+    championship and the qualifying of the race itself. What weighting changes is how features
+    map to the result, and that relation looks stable across 2014–2021.
+- **What it does not show.** The resets of 2022 and 2026 are in the holdout, so whether weighting
+  helps right after a regulation change remains unknown.
+- **No neighbourhood run.** It was only planned if a half-life clearly won.
 
 ## Tuning result
 
@@ -568,9 +596,10 @@ model-races (Windows against Linux).
   differ slightly between the two. For the regression that is enough to reverse the order of its
   two best configurations ([Tuning result](#tuning-result)).
 - **Training and hyperparameters.**
-  - Each model trains on all races since 2014 and, as configured, gives recent seasons no
-    greater weight, straight through the regulation changes of 2022 and 2026. Recency weights
-    now exist (`half_life`), but have not been tuned yet.
+  - Each model trains on all races since 2014 without greater weight for recent seasons,
+    straight through the regulation changes of 2022 and 2026. Recency weights (`half_life`) were
+    tuned and made every family worse on the validation races
+    ([second stage](#second-stage-recency-weights)).
   - The validation races (2015–2021) contain only the 2017 regulation change; 2022 and 2026 are
     in the holdout, which may not be used for tuning. The validation may therefore understate
     the benefit of weighting.
@@ -599,11 +628,11 @@ model-races (Windows against Linux).
   validation races. Features aimed at the front, such as the pole margin (gap P1–P2) or the gap
   to the car ahead, fit there: the gap to pole moved the podium of the rankers only slightly
   ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)).
-- **Run the half-life stage** (`uv run f1 tune --half-life-only`, then `uv run f1 backtest`):
-  weigh recent races more heavily because of regulation changes. If the rules choose a
-  half-life, copy it into `config/config.yaml` and fill in the tuning result. If a half-life
-  clearly wins, a neighbourhood run (half-lives combined with nearby depth, trees and `alpha`)
-  is a possible follow-up; see [the second stage](#second-stage-recency-weights).
+- **Recency weights after a reset (done, no gain on validation).** The half-life stage of
+  2026-12-08 made every family worse ([second stage](#second-stage-recency-weights)). Rerun
+  `uv run f1 tune --half-life-only` after a change to the grid or the features; the question
+  whether weighting helps right after a regulation change can only be answered once a later
+  reset falls in the validation period.
 - **Stronger features:** linking team IDs across name changes. The gap to pole was measured on
   2026-12-08 and added nothing on top of the qualifying position
   ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)). In the tune of the same day
