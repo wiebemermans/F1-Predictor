@@ -219,6 +219,27 @@ lowest validation MAE, so the rules keep the choice of the grid: `config/config.
   helps right after a regulation change remains unknown.
 - **No neighbourhood run.** It was only planned if a half-life clearly won.
 
+**Combined with the gap to pole (check, 2026-12-08).** Ridge and the XGBoost regression already
+use `quali_pace`, so the stage above tested the combination of gap and weighting for them. For the
+final model it was checked separately: the pairwise ranker with depth 2 and 50 trees, with the
+gap and each half-life, on the same 140 validation races (Windows). This was a one-off script
+outside the package and outside the tuning CSVs; it changes nothing in the selection. ΔMAE is the
+paired difference per race with the current final model (SE in brackets):
+
+| Variant of `xgb_ranker_d2_n50` | MAE | ΔMAE (SE) | Podium places | Winners |
+|---|---:|---:|---:|---:|
+| `all` (current final model) | **3.533** | – | 292 | 75 |
+| `all_quali_pace` | 3.545 | +0.012 (0.016) | 293 | 76 |
+| `h12_all_quali_pace` | 3.572 | +0.039 (0.028) | 283 | 76 |
+| `h24_all_quali_pace` | 3.543 | +0.009 (0.021) | 294 | 77 |
+| `h48_all_quali_pace` | 3.548 | +0.015 (0.016) | 287 | 80 |
+| `h96_all_quali_pace` | 3.546 | +0.012 (0.015) | 290 | 77 |
+
+Every combination has a slightly higher MAE than the current final model, each within about one
+standard error. The front of the field moves by a few races out of 140 and not in one direction
+(`h48`: five more winners, five fewer podium places). The gap and the weighting each add little on
+top of the qualifying position and the form features, and together they do not either.
+
 ## Tuning result
 
 The full summary per configuration is in `output/backtests/model_tuning.csv`. The table shows the
