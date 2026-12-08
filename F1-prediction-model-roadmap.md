@@ -484,7 +484,7 @@ changes, and is automatically up to date after every race.
 Ideas for later. Whatever of this is picked up gets its own phase with the same rules.
 
 - [ ] Predict qualifying with practice data (FP1-FP3)
-- [ ] Keep qualifying times (Q1-Q3): the API already delivers them, but `parse.py` only stores the position; with that the gap to the pole sitter can become a feature
+- [x] Keep qualifying times (Q1-Q3) and the gap to the pole sitter as a feature (feature group `quali_pace`, 2026-12-08): no gain in the feature backtest, also not in a validation preview of the final model; the group is not in a model feature set ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08))
 - [ ] Weigh recent races more heavily (sample weights with a half-life), because of regulation changes
 - [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 12 do not improve the winner enough; the model currently gets fewer winners than the pole sitter
 - [ ] Weather data (e.g. Open-Meteo, free) and rain chance as a feature

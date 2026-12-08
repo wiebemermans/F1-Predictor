@@ -34,7 +34,7 @@ section is required.
 |---|---|---|---|
 | `data.start_season` | `2014` | integer from 1950 | first season for `f1 fetch` |
 | `data.end_season` | `null` | `null` or integer ≥ `start_season` | last season for `f1 fetch`; `null` is the current calendar year |
-| `features.groups` | all six groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate` | which feature groups are built; must contain at least the groups of every model in `model.tuned` |
+| `features.groups` | all seven groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate`, `quali_pace` | which feature groups are built; must contain at least the groups of every model in `model.tuned`. `quali_pace` (gap to pole) is built and measured in the feature backtest, but is in no model feature set ([model.md](model.md#model-variants)) |
 | `features.form_windows` | `[3, 5]` | unique positive integers | windows (in races) for driver and team form |
 | `features.rate_window` | `10` | positive integer | window for the retirement rate and the teammate win rate |
 | `features.circuit_shrinkage` | `3.0` | finite number ≥ 0 | shrinkage of the circuit deviation toward 0 when history is short |

@@ -1,3 +1,4 @@
+import math
 from datetime import date
 from types import SimpleNamespace
 
@@ -18,7 +19,13 @@ from f1_predictor.data.jolpica import (
     JolpicaError,
 )
 from f1_predictor.data.load import load_all_results
-from f1_predictor.data.parse import flatten_results, flatten_schedule
+from f1_predictor.data.parse import (
+    QUALI_TIME_COLUMNS,
+    flatten_qualifying,
+    flatten_results,
+    flatten_schedule,
+    lap_seconds,
+)
 
 
 def _race(round_: str, results: list[dict]) -> dict:
@@ -85,6 +92,52 @@ def test_flatten_results_without_results_key():
     race = _race("1", RESULTS)
     del race["Results"]
     assert flatten_results(race) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("1:31.295", 91.295), ("59.123", 59.123), ("2:00.000", 120.0), (" 1:05.5 ", 65.5)],
+)
+def test_lap_seconds_converts_lap_times(text, expected):
+    assert lap_seconds(text) == expected
+
+
+@pytest.mark.parametrize("text", [None, "", "  "])
+def test_lap_seconds_without_time_is_nan(text):
+    assert math.isnan(lap_seconds(text))
+
+
+@pytest.mark.parametrize("text", ["DNF", "1:31:295", "1.31.295", "-1:31.295"])
+def test_lap_seconds_rejects_unknown_text(text):
+    with pytest.raises(ValueError, match="Unknown lap time"):
+        lap_seconds(text)
+
+
+def test_flatten_qualifying_reads_the_times_of_the_sessions_reached():
+    race = {
+        "season": "2023",
+        "round": "1",
+        "QualifyingResults": [
+            {
+                "position": "1",
+                "Driver": {"driverId": "pole"},
+                "Q1": "1:31.500",
+                "Q2": "1:30.900",
+                "Q3": "1:30.295",
+            },
+            # Out in Q1: the API leaves out Q2 and Q3.
+            {"position": "16", "Driver": {"driverId": "slow"}, "Q1": "1:32.000"},
+            # No time set: an empty string.
+            {"position": "20", "Driver": {"driverId": "none"}, "Q1": ""},
+        ],
+    }
+
+    pole, slow, none = flatten_qualifying(race)
+
+    assert (pole["q1_seconds"], pole["q2_seconds"], pole["q3_seconds"]) == (91.5, 90.9, 90.295)
+    assert slow["q1_seconds"] == 92.0
+    assert math.isnan(slow["q2_seconds"]) and math.isnan(slow["q3_seconds"])
+    assert all(math.isnan(none[column]) for column in QUALI_TIME_COLUMNS)
 
 
 def test_races_follows_pagination_and_keeps_split_race():
@@ -200,7 +253,9 @@ def _fake_data() -> dict[str, list[dict]]:
     quali = {
         "season": "2023",
         "round": "1",
-        "QualifyingResults": [{"position": "1", "Driver": {"driverId": "driver_a"}}],
+        "QualifyingResults": [
+            {"position": "1", "Driver": {"driverId": "driver_a"}, "Q1": "1:31.0", "Q2": "1:30.5"}
+        ],
     }
     return {"results": [_race("1", RESULTS)], "qualifying": [quali], "sprint": []}
 
@@ -212,6 +267,39 @@ def test_build_season_table_merges_and_handles_missing():
     assert df.loc[df.driver_id == "driver_b", "quali_position"].isna().all()
     assert (df["sprint_points"] == 0.0).all()
     assert str(df["quali_position"].dtype) == "Int64"
+    driver_a = df.loc[df.driver_id == "driver_a"].iloc[0]
+    assert (driver_a["q1_seconds"], driver_a["q2_seconds"]) == (91.0, 90.5)
+    assert math.isnan(driver_a["q3_seconds"])
+    assert df.loc[df.driver_id == "driver_b", list(QUALI_TIME_COLUMNS)].isna().all().all()
+    assert (df[list(QUALI_TIME_COLUMNS)].dtypes == "float64").all()
+
+
+def test_build_season_table_without_qualifying_has_empty_times():
+    data = {**_fake_data(), "qualifying": []}
+
+    df = build_season_table(2023, FakeClient(data))
+
+    assert df["quali_position"].isna().all()
+    assert df[list(QUALI_TIME_COLUMNS)].isna().all().all()
+    assert (df[list(QUALI_TIME_COLUMNS)].dtypes == "float64").all()
+
+
+def test_fetch_seasons_fetches_old_files_without_times_again(tmp_path, monkeypatch):
+    # Season files from before the qualifying times were stored repair themselves with a
+    # normal fetch; files that already have the times are left alone.
+    monkeypatch.setattr(fetch_module, "RAW_DIR", tmp_path)
+    old, current = date.today().year - 2, date.today().year - 1
+    old_file = tmp_path / f"results_{old}.parquet"
+    pd.DataFrame({"season": [old], "quali_position": [1]}).to_parquet(old_file, index=False)
+    up_to_date = pd.DataFrame({"season": [current], **{c: [90.0] for c in QUALI_TIME_COLUMNS}})
+    up_to_date.to_parquet(tmp_path / f"results_{current}.parquet", index=False)
+
+    # The client fails for the up-to-date season: a fetch of it would show up as failed.
+    failed = fetch_seasons(old, current, client=FakeClient(_fake_data(), fail_on=str(current)))
+
+    assert failed == []
+    assert set(QUALI_TIME_COLUMNS).issubset(pd.read_parquet(old_file).columns)
+    assert len(pd.read_parquet(tmp_path / f"results_{current}.parquet")) == 1
 
 
 def test_fetch_seasons_skips_current_season_without_results(tmp_path, monkeypatch):

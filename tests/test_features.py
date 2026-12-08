@@ -15,7 +15,7 @@ from f1_predictor.features.build import (
     group_columns,
     write_feature_table,
 )
-from f1_predictor.features.groups import retirement_mask
+from f1_predictor.features.groups import QUALI_GAP_CAP, retirement_mask
 
 POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 
@@ -34,8 +34,20 @@ def _race(
     quali: list[int | None] | None = None,
     status: list[str] | None = None,
     sprint: list[float] | None = None,
+    times: list[tuple[float | None, float | None, float | None]] | None = None,
 ) -> pd.DataFrame:
     size = len(finishes)
+    positions = finishes if quali is None else quali
+    if times is None:
+        # Every driver sets a time in each session, slower with a worse qualifying position.
+        times = [
+            (None, None, None) if q is None else (81.0 + 0.3 * q, 80.5 + 0.2 * q, 80.0 + 0.1 * q)
+            for q in positions
+        ]
+    q1, q2, q3 = (
+        [math.nan if row[session] is None else row[session] for row in times]
+        for session in range(3)
+    )
     return pd.DataFrame(
         {
             "season": season,
@@ -45,7 +57,10 @@ def _race(
             "driver_id": drivers or [f"d{index}" for index in range(size)],
             "constructor_id": teams or [f"team_{index // 2}" for index in range(size)],
             "grid": finishes,
-            "quali_position": pd.array(finishes if quali is None else quali, dtype="Int64"),
+            "quali_position": pd.array(positions, dtype="Int64"),
+            "q1_seconds": q1,
+            "q2_seconds": q2,
+            "q3_seconds": q3,
             "finish_position": finishes,
             "position_text": [str(position) for position in finishes],
             "status": status or ["Finished"] * size,
@@ -197,6 +212,16 @@ def test_build_features_rejects_invalid_input():
         build_features(data.assign(start_position=1))
 
 
+def test_quali_times_are_only_required_for_quali_pace():
+    data = _sample_data().drop(columns="q3_seconds")
+
+    message = r"quali_pace needs the columns \['q3_seconds'\].*f1 fetch"
+    with pytest.raises(ValueError, match=message):
+        build_features(data)
+    other_groups = tuple(group for group in FEATURE_GROUPS if group != "quali_pace")
+    assert "quali_gap_pct" not in build_features(data, FeatureConfig(groups=other_groups))
+
+
 # --- Feature groups: exact values on mini data ---
 
 
@@ -314,6 +339,57 @@ def test_teammate_features_compare_within_team():
     assert math.isnan(second["solo"])
     first_rate = features[features["round"].eq(1)]["teammate_beat_rate_10"]
     assert first_rate.isna().all()
+
+
+def _quali_gaps(*races: pd.DataFrame) -> pd.Series:
+    features = build_features(_data(*races), FeatureConfig(groups=("quali_pace",)))
+    return features.set_index(["round", "driver_id"])["quali_gap_pct"]
+
+
+def test_quali_pace_compares_with_the_pole_sitter_in_the_same_session():
+    # Q3 is wet: slower than Q1 and Q2. Each driver is compared in the last session in which
+    # both the driver and the pole sitter set a time, so in the same conditions.
+    times = [
+        (80.0, 79.5, 95.0),  # pole sitter
+        (80.4, 79.6, 95.95),  # Q3: 1% behind the pole lap
+        (79.9, 80.295, None),  # out in Q2: 1% behind the pole sitter's Q2 time
+        (81.6, None, None),  # out in Q1: 2% behind the pole sitter's Q1 time
+        (None, None, None),  # no time: the cap, the slowest value
+    ]
+    gaps = _quali_gaps(_race(2023, 1, [1, 2, 3, 4, 5], times=times)).loc[1]
+
+    assert gaps.tolist() == pytest.approx([0.0, 1.0, 1.0, 2.0, QUALI_GAP_CAP])
+
+
+def test_quali_pace_uses_the_pole_sitter_and_not_the_row_order():
+    # The pole sitter is quali_position 1, wherever the row is; times are capped at 7%.
+    times = [(90.0, None, None), (80.0, 79.0, 78.0), (79.6, 79.79, None)]
+    race = _race(2023, 1, [3, 1, 2], quali=[3, 1, 2], times=times)
+
+    gaps = _quali_gaps(race).loc[1]
+
+    assert gaps.tolist() == pytest.approx([QUALI_GAP_CAP, 0.0, 1.0])
+
+
+def test_quali_pace_falls_back_to_q2_without_q3():
+    # Q3 cancelled: the grid follows Q2 and nobody has a Q3 time.
+    times = [(80.0, 79.0, None), (80.5, 79.79, None)]
+
+    gaps = _quali_gaps(_race(2023, 1, [1, 2], times=times)).loc[1]
+
+    assert gaps.tolist() == pytest.approx([0.0, 1.0])
+
+
+def test_quali_pace_is_empty_for_a_race_without_pole_sitter_time():
+    without_times = _race(2023, 1, [1, 2, 3], times=[(None, None, None)] * 3)
+    without_pole = _race(2023, 2, [1, 2, 3], quali=[None, 2, 3])
+    with_times = _race(2023, 3, [1, 2, 3])
+
+    gaps = _quali_gaps(without_times, without_pole, with_times)
+
+    assert gaps.loc[1].isna().all()
+    assert gaps.loc[2].isna().all()
+    assert gaps.loc[3].notna().all()
 
 
 # --- Leakage ---

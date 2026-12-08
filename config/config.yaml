@@ -13,6 +13,7 @@ features:
     - championship
     - circuit_history
     - teammate
+    - quali_pace # gap to pole; not yet in a model feature set (docs/model.md)
   form_windows: [3, 5] # windows (in races) for driver and team form
   rate_window: 10 # window for retirement rate and teammate win rate
   circuit_shrinkage: 3.0 # shrinkage of the circuit deviation towards 0 with little history

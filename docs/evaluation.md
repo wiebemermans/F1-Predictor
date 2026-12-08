@@ -3,7 +3,7 @@
 ## Prediction moment and input
 
 The prediction is meant for after qualifying and before the race. The first baseline uses
-`quali_position`, because the current parquet data does not contain qualifying times. `grid` is
+`quali_position`: the qualifying order, known at that moment. `grid` is
 the actual starting position and can include grid penalties; that baseline belongs to a different
 prediction moment and is not mixed with the qualifying baseline.
 

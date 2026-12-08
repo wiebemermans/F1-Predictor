@@ -73,6 +73,9 @@ def _raw_dir(tmp_path, seasons=(2022, 2023), rounds: int = 3, n_drivers: int = 6
                         "points": [POINTS.get(position, 0.0) for position in finish],
                         "laps": 50,
                         "quali_position": pd.array(quali, dtype="Int64"),
+                        "q1_seconds": 81.0 + 0.3 * quali,
+                        "q2_seconds": 80.5 + 0.2 * quali,
+                        "q3_seconds": 80.0 + 0.1 * quali,
                         "sprint_points": 0.0,
                     }
                 )
@@ -95,6 +98,9 @@ def _qualifying_race(season: int, round_: int, drivers: list[str]) -> dict:
                 "position": str(position),
                 "Driver": {"driverId": driver, "code": driver.upper()},
                 "Constructor": {"constructorId": f"team_{index // 2}"},
+                "Q1": f"1:21.{position:03d}",
+                "Q2": f"1:20.{position:03d}",
+                "Q3": f"1:19.{position:03d}",
             }
             for index, (position, driver) in enumerate(enumerate(drivers, start=1))
         ],
@@ -128,7 +134,7 @@ def _ranks(payload: dict) -> dict[str, int]:
 # --- Entry list from qualifying ---
 
 
-def test_flatten_race_entry_reads_driver_team_and_qualifying_position():
+def test_flatten_race_entry_reads_driver_team_and_qualifying_result():
     rows = flatten_race_entry(_qualifying_race(2024, 1, ["a", "b"]))
 
     assert rows[1] == {
@@ -141,6 +147,9 @@ def test_flatten_race_entry_reads_driver_team_and_qualifying_position():
         "driver_code": "B",
         "constructor_id": "team_0",
         "quali_position": 2,
+        "q1_seconds": 81.002,
+        "q2_seconds": 80.002,
+        "q3_seconds": 79.002,
     }
 
 
@@ -152,6 +161,7 @@ def test_fetch_race_entry_asks_one_race_and_requires_qualifying():
     assert client.paths == ["2024/2/qualifying"]
     assert entry["driver_id"].tolist() == ["a", "b"]
     assert str(entry["quali_position"].dtype) == "Int64"
+    assert entry["q3_seconds"].tolist() == [79.001, 79.002]
     with pytest.raises(QualifyingNotAvailableError, match="No qualifying result yet"):
         fetch_race_entry(2024, 3, QualifyingClient([]))
 

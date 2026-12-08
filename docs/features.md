@@ -7,7 +7,8 @@ each feature group delivers in the walk-forward backtest.
 ## Golden rule
 
 A feature for race N uses only races before N, plus what is known after qualifying for race N:
-`quali_position`, `constructor_id`, `circuit_id` and the list of participants. In the code,
+`quali_position`, the qualifying times (`q1_seconds`, `q2_seconds`, `q3_seconds`),
+`constructor_id`, `circuit_id` and the list of participants. In the code,
 that means per series first `shift(1)` and only then a rolling or expanding calculation.
 Team features are first aggregated per (team, race) and only then shifted; a `shift(1)` on
 driver rows would otherwise include the teammate's result from the same race.
@@ -49,7 +50,7 @@ are the same as in that file.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `groups` | all six groups | enabled feature groups; the column order is fixed |
+| `groups` | all seven groups | enabled feature groups; the column order is fixed |
 | `form_windows` | `(3, 5)` | windows (number of races) for driver and team form |
 | `rate_window` | `10` | window for the retirement rate and the teammate comparison |
 | `circuit_shrinkage` | `3.0` | k in the shrinkage of the circuit feature; higher pulls harder towards 0 |
@@ -117,12 +118,40 @@ per driver-circuit combination, which the [data exploration](exploration.md) ide
 | `teammate_quali_gap` | own qualifying position minus the average of the teammates in race N; negative = ahead of the teammate | `quali_position`, `constructor_id` | after qualifying | empty without a teammate or if one of the qualifying positions is missing |
 | `teammate_beat_rate_{r}` | share of beaten teammates in the previous r races of the driver | `finish_position`, `constructor_id` | before race N | empty without an earlier race with a teammate; races without a teammate do not count |
 
+### `quali_pace`
+
+| Column | Meaning | Source | Available | Missing |
+|---|---|---|---|---|
+| `quali_gap_pct` | gap to the pole sitter in percent of the pole sitter's lap time, in the last session (Q3, then Q2, then Q1) in which both set a time; capped at 7 | `q1_seconds`, `q2_seconds`, `q3_seconds`, `quali_position` | after qualifying | 7 (the cap) for a driver without a time in common with the pole sitter; empty for the whole race if the pole sitter has no time |
+
+`quali_gap_pct = 100 × (driver's time / pole sitter's time − 1)`, where the pole sitter is the
+driver with `quali_position` 1 (not `grid`). Some choices:
+
+- **Same session.** A driver who went out in Q1 is compared with the pole sitter's Q1 lap, a Q3
+  driver with the pole lap. That compares like with like, also when conditions change between
+  sessions: in 13 races since 2014 the best Q1 lap was faster than the pole lap in Q3 (mostly
+  rain).
+  A gap computed from each driver's best lap would turn negative there. In a wet session the gaps
+  are larger, so P11 can have a smaller gap than P10.
+- **Percent, not seconds.** Lap times range from under a minute to almost two minutes per
+  circuit; a percentage makes circuits comparable. Median 1.35%; the pole sitter is 0.
+- **Cap at 7%** (the 107% rule). Above it are mainly data errors and laps with a problem (up to
+  95%); 42 rows are capped. Without a cap they would weigh heavily in Ridge.
+- **Negative values** are kept: 10 rows were faster than the pole sitter in an earlier session.
+
+This group is built and measured in the feature backtest, but is not yet part of a model feature
+set: it only joins the tuning grid at the next `f1 tune` (see
+[model.md](model.md#model-variants)).
+
 ## Special cases
 
 - The raw data stays unchanged: `build_features` returns a new table with the same index and row
   order.
 - Missing qualifying (22 rows in 2014–2026): last place plus a flag in `starting_position`, empty
-  in `teammate_quali_gap`.
+  in `teammate_quali_gap`, the cap (7) in `quali_gap_pct`.
+- Missing qualifying times: a driver without a time gets the cap in `quali_gap_pct` (81 rows,
+  including the 22 above). In the two races without any times (2025 round 6 and 2026 round 22)
+  `quali_gap_pct` is empty for the whole race (42 rows).
 - Pit-lane starts (`grid = 0`) play no role, because `grid` is not used.
 - Non-starters (DNS) count as retirements; disqualifications do not.
 - Empty historical features (NaN) are not filled in the table; each model decides for itself how
@@ -211,6 +240,45 @@ is better.
    whole field and sometimes pushes the pole sitter back because of the form features.
    [model.md](model.md) examines this again with ranking models.
 
+### Gap to pole (`quali_pace`), 2026-12-08
+
+Run of 2026-12-08 on 2014 through round 23 of 2026: 255 test races per model. The six rows above
+came out exactly the same as in this run's `backtest_features.csv` (the new group is last in the
+order). ΔMAE is paired against the row named, with the standard error in parentheses.
+
+| Experiment | MAE | Spearman | Winner correct | Podium overlap | Top-10 overlap | ΔMAE (SE) |
+|---|---:|---:|---:|---:|---:|---:|
+| + `teammate` (all six groups) | 3.438 | 0.656 | 53.7% | 2.004 | 7.788 | – |
+| + `quali_pace` | 3.441 | 0.656 | 54.5% | 2.004 | 7.773 | +0.003 (0.003) |
+
+Two one-off checks with the same Ridge on the same races (not part of the package):
+
+| Comparison | ΔMAE (SE), all 255 races | ΔMAE (SE), validation 2015–2021 |
+|---|---:|---:|
+| `starting_position` + `quali_pace` vs. `starting_position` | −0.002 (0.001) | −0.001 (0.002) |
+| up to `championship` + `quali_pace` vs. up to `championship` | +0.001 (0.003) | +0.007 (0.004) |
+
+Preview on the validation races only (140 races, 2015–2021), with the tuned configurations from
+`config/config.yaml`:
+
+| Model | MAE | Winner correct | Podium overlap | ΔMAE (SE) from the gap |
+|---|---:|---:|---:|---:|
+| `xgb_ranker_d2_n50_all` | 3.533 | 53.6% | 2.086 | – |
+| same + `quali_gap_pct` | 3.545 | 54.3% | 2.093 | +0.012 (0.016) |
+| `ridge_a10_upto_championship` | 3.574 | 49.3% | 2.086 | – |
+| same + `quali_gap_pct` | 3.580 | 49.3% | 2.079 | +0.006 (0.006) |
+
+**Conclusion.** The gap to pole adds no measurable information on top of the qualifying
+position. Every difference is smaller than about two standard errors, and the larger ones point
+the wrong way. On top of the qualifying position alone the gain is 0.002 positions per driver.
+For the final model, the validation preview gives one extra podium
+place and one extra winner in 140 races, but a slightly worse MAE. That is noise.
+
+A likely explanation: within a session the gap follows the qualifying order almost one to one,
+and between sessions it mixes conditions. The spacing between drivers, which the order does not
+show, apparently says little about the race result. The group stays available, but outside the
+models.
+
 The differences are small, and these are historical backtest scores, not a guarantee for future
 races. All groups stay enabled by default in the feature table. The feature choice per model was
 made as part of the model choice, on the validation races (2015–2021); see [model.md](model.md).
@@ -227,4 +295,5 @@ made as part of the model choice, on the validation races (2015–2021); see [mo
 - The circuit feature does not correct for team strength: a driver who switches teams compares
   their circuit results with an average over different cars.
 - Finishing positions are not normalized for the field size (18–22 participants).
-- Qualifying times, weather, tire strategy and practice data are not in the data and are not used.
+- Weather, tire strategy and practice data are not in the data and are not used. Qualifying times
+  are, via `quali_pace`, but that group is not in a model feature set (see the experiment log).

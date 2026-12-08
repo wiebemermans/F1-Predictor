@@ -81,9 +81,10 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 #### `data/`
 
 - `jolpica.py`: thin client for the Jolpica API: paginated, with cache, pause and retries.
-- `parse.py`: turns API JSON into flat rows.
+- `parse.py`: turns API JSON into flat rows; `lap_seconds` turns qualifying times into seconds.
 - `fetch.py`: the table per season (`build_season_table`) and the atomic writing to parquet
-  (`fetch_seasons`). `fetch_race_entry` retrieves the qualifying list of one race (without cache,
+  (`fetch_seasons`, which also fetches a closed season again if its file lacks the qualifying
+  times). `fetch_race_entry` retrieves the qualifying list of one race (without cache,
   for `f1 predict`) and `fetch_schedule` the calendar of a season with the start of the race and
   qualifying in UTC (also without cache).
 - `load.py`: `load_all_results` loads all `results_*.parquet` files as one table, sorted by season,
@@ -111,7 +112,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   race), `XGBNDCGRankerPredictor` (`rank:ndcg`) and `DEFAULT_XGB_PARAMS`.
 - `common.py`: shared input checks for predictors that train on feature columns.
 - `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters and
-  `subsample`) and `train_final_model` (joblib and a metadata JSON with the git commit in
+  `subsample`), the feature sets (`FEATURE_SETS`; groups in `UNTUNED_GROUPS` are built but stay
+  out of every feature set until a new `f1 tune`) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
 - `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
   target race, so the prediction equals the backtest fold of that race; a race that has yet to

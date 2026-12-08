@@ -11,12 +11,14 @@ from pathlib import Path
 import pandas as pd
 
 from f1_predictor.data.load import load_all_results
+from f1_predictor.data.parse import QUALI_TIME_COLUMNS
 from f1_predictor.paths import PROCESSED_DIR, RAW_DIR
 
 from .groups import (
     championship,
     circuit_history,
     driver_form,
+    quali_pace,
     starting_position,
     team_form,
     teammate,
@@ -24,7 +26,9 @@ from .groups import (
 
 log = logging.getLogger(__name__)
 
-# Fixed order: also determines the column order in the feature table.
+# Fixed order: also determines the column order in the feature table and the cumulative
+# experiments of the feature backtest. New groups go at the end, so earlier experiments stay
+# the same.
 FEATURE_GROUPS: dict[str, Callable[[pd.DataFrame, FeatureConfig], pd.DataFrame]] = {
     "starting_position": starting_position,
     "driver_form": driver_form,
@@ -32,6 +36,7 @@ FEATURE_GROUPS: dict[str, Callable[[pd.DataFrame, FeatureConfig], pd.DataFrame]]
     "championship": championship,
     "circuit_history": circuit_history,
     "teammate": teammate,
+    "quali_pace": quali_pace,
 }
 
 REQUIRED_COLUMNS = frozenset(
@@ -48,6 +53,11 @@ REQUIRED_COLUMNS = frozenset(
         "sprint_points",
     }
 )
+
+# Raw columns that only one group needs, checked only when that group is enabled.
+GROUP_REQUIRED_COLUMNS: dict[str, frozenset[str]] = {
+    "quali_pace": frozenset(QUALI_TIME_COLUMNS),
+}
 
 
 def _is_positive_int(value: object) -> bool:
@@ -120,6 +130,7 @@ def group_columns(group: str, config: FeatureConfig) -> list[str]:
         "championship": ["champ_points_before", "champ_position_before"],
         "circuit_history": ["circuit_prior_races", "circuit_delta_shrunk"],
         "teammate": ["teammate_quali_gap", f"teammate_beat_rate_{rate}"],
+        "quali_pace": ["quali_gap_pct"],
     }
     if group not in columns:
         raise ValueError(f"Unknown feature group: {group}")
@@ -142,6 +153,13 @@ def _validate_input(df: pd.DataFrame, config: FeatureConfig) -> None:
     missing = REQUIRED_COLUMNS.difference(df.columns)
     if missing:
         raise ValueError(f"Data lacks required columns: {sorted(missing)}")
+    for group in config.enabled_groups:
+        missing = GROUP_REQUIRED_COLUMNS.get(group, frozenset()).difference(df.columns)
+        if missing:
+            raise ValueError(
+                f"Feature group {group} needs the columns {sorted(missing)}; season files from "
+                "before they existed are refreshed by `uv run f1 fetch`"
+            )
     if df.empty:
         raise ValueError("Cannot build features on empty data")
     if not df.index.is_unique:

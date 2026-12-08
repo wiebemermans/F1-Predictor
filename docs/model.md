@@ -58,9 +58,17 @@ them, in words. The figures are those of the final state of the 2026 season (run
   at all. This variant was added to investigate the winner problem from the
   [experiment log](features.md#experiment-log).
 - **Labels.** The official classification is also used for retirements, as in the metrics.
-- **Feature sets.** `all` uses all 17 features. `upto_championship` uses the 13 features from
-  the groups that improved the Ridge backtest in the [experiment log](features.md#experiment-log)
-  (`starting_position`, `driver_form`, `team_form`, `championship`).
+- **Feature sets.** `all` uses the 17 features of the six tuned groups. `upto_championship` uses
+  the 13 features from the groups that improved the Ridge backtest in the
+  [experiment log](features.md#experiment-log) (`starting_position`, `driver_form`, `team_form`,
+  `championship`).
+  - The seventh group, `quali_pace` (the gap to pole), is built but is in no feature set
+    (`UNTUNED_GROUPS` in [train.py](../src/f1_predictor/models/train.py)).
+  - A group joins a feature set only with a new `f1 tune`, so that the tuned models keep exactly
+    the features in `output/backtests/model_tuning.csv`.
+  - The measurement of 2026-12-08 found no gain from the gap, also not in a preview on the
+    validation races ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)). A tune
+    with the gap has not been run.
 
 A model is described by a `ModelSpec` (family, feature set and parameters) in
 [train.py](../src/f1_predictor/models/train.py). It supplies a fresh predictor in each fold.
@@ -451,8 +459,9 @@ model-races (Windows against Linux).
 - **Interpretation.** The interpretation is in-sample and describes one model, trained on all
   data.
 - **Features.** All limitations of the features also apply here (see
-  [features.md](features.md#limitations)): no qualifying times, weather, strategy or late grid
-  penalties, and no linking of team IDs on name changes.
+  [features.md](features.md#limitations)): no weather, strategy or late grid penalties, and no
+  linking of team IDs on name changes. The qualifying times are in the data, but the gap to pole
+  is not in a model.
 
 ## Next steps
 
@@ -462,7 +471,11 @@ model-races (Windows against Linux).
   validation races.
 - **Weigh recent races more heavily** (sample weights with a half-life), because of regulation
   changes.
-- **Stronger features:** qualifying times (gap to pole) and linking team IDs across name changes.
+- **Stronger features:** linking team IDs across name changes. The gap to pole was measured on
+  2026-12-08 and added nothing on top of the qualifying position
+  ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)). For a new tune with it
+  (about 70 minutes), add a feature set with `quali_pace` and remove the group from
+  `UNTUNED_GROUPS`.
 - **Automation (done):** the next race is determined automatically and predicted after each
   qualifying; after the race `f1 evaluate` places the prediction next to the result
   ([automation.md](automation.md)).

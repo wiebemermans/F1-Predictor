@@ -4,7 +4,7 @@ Every group function receives the full race table with `race_index` and returns 
 feature columns, with the same index as the input. Historical features use
 only races before race N: per series first `shift(1)`, only then rolling/expanding.
 Of race N itself only data known after qualifying is used
-(`quali_position`, `constructor_id`, `circuit_id` and the entry list).
+(`quali_position`, the qualifying times, `constructor_id`, `circuit_id` and the entry list).
 The meaning of each feature is described in `docs/features.md`.
 """
 
@@ -14,8 +14,13 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from f1_predictor.data.parse import QUALI_TIME_COLUMNS
+
 if TYPE_CHECKING:
     from .build import FeatureConfig
+
+# Upper limit of `quali_gap_pct`, in percent: the 107% rule of qualifying.
+QUALI_GAP_CAP = 7.0
 
 
 def retirement_mask(status: pd.Series) -> pd.Series:
@@ -209,3 +214,26 @@ def teammate(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
         },
         index=df.index,
     )
+
+
+def quali_pace(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
+    """Qualifying gap to the pole sitter of race N, in percent of the pole sitter's lap time.
+
+    Per driver the last session (Q3, then Q2, then Q1) in which both the driver and the pole
+    sitter (`quali_position == 1`) set a time: like-for-like conditions, also when the track
+    gets wet or dries up between sessions. The pole sitter gets 0; small negative values are
+    possible (faster than the pole sitter in an earlier session). The gap is capped at 7%.
+    A driver without a time in common with the pole sitter gets the cap (the slowest value);
+    in a race in which the pole sitter has no time at all, the whole race stays empty.
+    """
+    latest_first = list(reversed(QUALI_TIME_COLUMNS))
+    times = df[latest_first].astype("float64")
+    is_pole = _as_float(df["quali_position"]).eq(1.0)
+    pole_times = times.where(is_pole, axis=0).groupby(df["race_index"]).transform("max")
+
+    # The first session from Q3 to Q1 in which both have a time.
+    ratio = (times / pole_times).bfill(axis=1).iloc[:, 0]
+    gap = (100.0 * (ratio - 1.0)).clip(upper=QUALI_GAP_CAP)
+    race_has_pole_time = pole_times.notna().any(axis=1)
+    gap = gap.where(gap.notna() | ~race_has_pole_time, QUALI_GAP_CAP)
+    return pd.DataFrame({"quali_gap_pct": gap.astype("float64")}, index=df.index)

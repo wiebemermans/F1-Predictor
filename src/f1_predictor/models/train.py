@@ -37,10 +37,15 @@ MODEL_FAMILIES: dict[str, Callable[..., RacePredictor]] = {
     "xgb_ranker_ndcg": XGBNDCGRankerPredictor,
 }
 
-# Feature sets that are compared in the tuning: all groups, or the groups that improved the
-# Ridge backtest in the feature backtest (see docs/features.md).
+# Groups that are built and measured in the feature backtest, but are not yet part of a feature
+# set: they only join the tuning grid at the next `f1 tune`, so that until then the tuned models
+# and `output/backtests/model_tuning.csv` stay valid (see docs/model.md).
+UNTUNED_GROUPS = frozenset({"quali_pace"})
+
+# Feature sets that are compared in the tuning: all tuned groups, or the groups that improved
+# the Ridge backtest in the feature backtest (see docs/features.md).
 FEATURE_SETS: dict[str, tuple[str, ...]] = {
-    "all": tuple(FEATURE_GROUPS),
+    "all": tuple(group for group in FEATURE_GROUPS if group not in UNTUNED_GROUPS),
     "upto_championship": ("starting_position", "driver_form", "team_form", "championship"),
 }
 

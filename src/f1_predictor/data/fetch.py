@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 from f1_predictor.data.jolpica import JolpicaClient
 from f1_predictor.data.parse import (
+    QUALI_TIME_COLUMNS,
     flatten_qualifying,
     flatten_race_entry,
     flatten_results,
@@ -62,6 +64,7 @@ def build_season_table(season: int, client: JolpicaClient) -> pd.DataFrame:
     quali = _collect(client, season, "qualifying", flatten_qualifying)
     if quali.empty:
         df["quali_position"] = pd.NA
+        df[list(QUALI_TIME_COLUMNS)] = float("nan")
     else:
         df = df.merge(quali, on=KEYS, how="left", validate="one_to_one")
 
@@ -74,6 +77,7 @@ def build_season_table(season: int, client: JolpicaClient) -> pd.DataFrame:
 
     df["date"] = pd.to_datetime(df["date"])
     df["quali_position"] = df["quali_position"].astype("Int64")
+    df[list(QUALI_TIME_COLUMNS)] = df[list(QUALI_TIME_COLUMNS)].astype("float64")
     df = df.sort_values(["round", "finish_position"]).reset_index(drop=True)
 
     if df["round"].nunique() != df["round"].max():
@@ -83,6 +87,11 @@ def build_season_table(season: int, client: JolpicaClient) -> pd.DataFrame:
 
 def season_path(season: int) -> Path:
     return RAW_DIR / f"results_{season}.parquet"
+
+
+def has_quali_times(path: Path) -> bool:
+    """Whether a season file has the qualifying-time columns (added after the first fetch)."""
+    return set(QUALI_TIME_COLUMNS).issubset(pq.read_schema(path).names)
 
 
 def save_season(df: pd.DataFrame, season: int) -> Path:
@@ -105,10 +114,15 @@ def fetch_seasons(
     this_year = date.today().year
     failed: list[int] = []
     for season in range(start, end + 1):
-        # Past seasons no longer change; always refresh the current season.
-        if season_path(season).exists() and not force and season < this_year:
-            log.info("%d: already exists, skipped", season)
-            continue
+        # Past seasons no longer change; always refresh the current season. A file from before
+        # the qualifying times were stored is fetched again, so old data (also in the cache of
+        # the automation) repairs itself.
+        path = season_path(season)
+        if path.exists() and not force and season < this_year:
+            if has_quali_times(path):
+                log.info("%d: already exists, skipped", season)
+                continue
+            log.info("%d: file lacks the qualifying times, fetched again", season)
         try:
             df = build_season_table(season, client)
             save_season(df, season)
@@ -134,7 +148,7 @@ def fetch_seasons(
 def fetch_race_entry(
     season: int, round_number: int, client: JolpicaClient | None = None
 ) -> pd.DataFrame:
-    """Participants, teams and qualifying positions of one race, also before the race itself.
+    """Participants, teams, qualifying positions and times of one race, also before the race.
 
     Without `client` a client without cache is used: an empty response from before
     qualifying must not come back from the cache after qualifying has been run.
@@ -150,6 +164,7 @@ def fetch_race_entry(
     entry = pd.DataFrame(rows)
     entry["date"] = pd.to_datetime(entry["date"])
     entry["quali_position"] = entry["quali_position"].astype("Int64")
+    entry[list(QUALI_TIME_COLUMNS)] = entry[list(QUALI_TIME_COLUMNS)].astype("float64")
     return entry.sort_values(["quali_position", "driver_id"]).reset_index(drop=True)
 
 
