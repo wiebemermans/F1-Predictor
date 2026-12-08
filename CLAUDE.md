@@ -35,7 +35,7 @@ uv run f1 fetch                           # data -> data/raw/results_{season}.pa
 uv run f1 features                        # feature table -> data/processed/features.parquet
 uv run f1 backtest --suite baselines      # baselines -> output/backtests/backtest_baselines.csv
 uv run f1 backtest --suite features       # feature groups -> output/backtests/backtest_features.csv
-uv run f1 tune                            # grid on validation seasons -> output/backtests/model_tuning.csv (~45 min)
+uv run f1 tune                            # grid on validation seasons -> output/backtests/model_tuning.csv (~2 h)
 uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json
 uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json

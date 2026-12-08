@@ -22,7 +22,12 @@ from f1_predictor.evaluation.model_selection import (
     tuning_candidates,
     write_comparison_json,
 )
-from f1_predictor.features.build import FeatureConfig, build_features, feature_columns
+from f1_predictor.features.build import (
+    FEATURE_GROUPS,
+    FeatureConfig,
+    build_features,
+    feature_columns,
+)
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
@@ -58,6 +63,9 @@ def _raw_dir(tmp_path, seasons=range(2020, 2024), rounds: int = 3, n_drivers: in
                         "constructor_id": [f"team_{index // 2}" for index in range(n_drivers)],
                         "grid": quali,
                         "quali_position": pd.array(quali, dtype="Int64"),
+                        "q1_seconds": 81.0 + 0.3 * quali,
+                        "q2_seconds": 80.5 + 0.2 * quali,
+                        "q3_seconds": 80.0 + 0.1 * quali,
                         "finish_position": finish,
                         "position_text": [str(position) for position in finish],
                         "status": "Finished",
@@ -162,6 +170,17 @@ def test_model_spec_builds_named_predictor_with_feature_set():
     assert predictor.params["max_depth"] == 3
 
 
+def test_feature_sets_use_known_groups_and_all_keeps_its_meaning():
+    # `all` stays the six groups of the earlier tuning runs, so model names in the history keep
+    # their meaning; every built group is in at least one feature set.
+    used = {group for groups in FEATURE_SETS.values() for group in groups}
+    assert used == set(FEATURE_GROUPS)
+    assert "quali_pace" not in FEATURE_SETS["all"]
+    assert FEATURE_SETS["all_quali_pace"] == tuple(FEATURE_GROUPS)
+    columns = ModelSpec("ridge", "upto_championship_quali_pace").feature_columns(FeatureConfig())
+    assert columns[-1] == "quali_gap_pct"
+
+
 def test_model_spec_rejects_unknown_family_and_feature_set():
     with pytest.raises(ValueError, match="model family"):
         ModelSpec("random_forest")
@@ -173,13 +192,16 @@ def test_tuning_candidates_cover_the_grid_once():
     candidates = tuning_candidates()
     names = [spec.name for spec in candidates]
 
-    assert len(candidates) == 8 + 3 * 2 * 4 * 3
+    # 4 feature sets × (4 Ridge alphas + 3 XGBoost families × 4 depths × 3 numbers of trees)
+    assert len(candidates) == 4 * (4 + 3 * 4 * 3) == 160
     assert len(set(names)) == len(names)
-    assert sum(spec.family == "ridge" for spec in candidates) == 8
+    assert sum(spec.family == "ridge" for spec in candidates) == 16
     assert {
         "ridge_a100_upto_championship",
         "xgb_ranker_d4_n300_all",
         "xgb_ranker_ndcg_d1_n50_upto_championship",
+        "xgb_ranker_d2_n50_all_quali_pace",
+        "ridge_a10_upto_championship_quali_pace",
     }.issubset(names)
 
 
@@ -294,14 +316,15 @@ def test_train_final_model_saves_model_metadata_and_importance(tmp_path):
     pd.testing.assert_series_equal(loaded.predict(race_features), predictor.predict(race_features))
 
     metadata = json.loads((model_dir / f"{spec.name}.json").read_text(encoding="utf-8"))
+    expected_columns = feature_columns(FeatureConfig(groups=FEATURE_SETS["all"]))
     assert metadata["model"] == spec.name
-    assert metadata["feature_columns"] == feature_columns()
+    assert metadata["feature_columns"] == expected_columns
     assert metadata["params"]["n_estimators"] == 5
     assert metadata["training"]["races"] == 12
     assert metadata["training"]["last_race"] == {"season": 2023, "round": 3}
 
     importance = pd.read_csv(importance_path)
-    assert importance["feature"].tolist() == feature_columns()
+    assert importance["feature"].tolist() == expected_columns
     assert set(importance["model"]) == {spec.name}
 
 
@@ -383,7 +406,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     tmp_path, monkeypatch, caplog
 ):
     caplog.set_level(logging.INFO)
-    # The recorded tuning run as outcome; the real grid takes about 45 minutes.
+    # The recorded tuning run as outcome; the real grid takes about two hours.
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     calls = []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)

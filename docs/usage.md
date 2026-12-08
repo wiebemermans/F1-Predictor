@@ -34,13 +34,13 @@ section is required.
 |---|---|---|---|
 | `data.start_season` | `2014` | integer from 1950 | first season for `f1 fetch` |
 | `data.end_season` | `null` | `null` or integer ≥ `start_season` | last season for `f1 fetch`; `null` is the current calendar year |
-| `features.groups` | all six groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate` | which feature groups are built; must contain at least the groups of every model in `model.tuned` |
+| `features.groups` | all seven groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate`, `quali_pace` | which feature groups are built; must contain at least the groups of every model in `model.tuned`. `quali_pace` (gap to pole) is only used by the feature sets ending in `_quali_pace` ([model.md](model.md#model-variants)) |
 | `features.form_windows` | `[3, 5]` | unique positive integers | windows (in races) for driver and team form |
 | `features.rate_window` | `10` | positive integer | window for the retirement rate and the teammate win rate |
 | `features.circuit_shrinkage` | `3.0` | finite number ≥ 0 | shrinkage of the circuit deviation toward 0 when history is short |
 | `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
 | `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
-| `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship` | feature set of the model |
+| `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
 | `model.tuned.<family>.params` | `{}` | Ridge: only `alpha`. XGBoost: every XGBoost parameter except `objective` and `subsample` | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS` |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 
@@ -67,7 +67,7 @@ error (exit code 0).
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
 | `f1 features` | builds `data/processed/features.parquet` | seconds |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
-| `f1 tune` | tuning grid on the validation races 2015–2021; reports whether the rules give a different choice than the configuration, but does not change it | ~45 min |
+| `f1 tune` | tuning grid on the validation races 2015–2021; reports whether the rules give a different choice than the configuration, but does not change it | ~2 h |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |

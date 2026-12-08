@@ -157,7 +157,10 @@ must commit to a separate branch.
   re-fetch a closed season as long as the file exists. In January each cache therefore starts empty:
   one full fetch (about 140 requests, 1 to 2 minutes) then also captures the last races of the
   previous year. GitHub deletes a cache that has not been used for 7 days; even then a full fetch
-  simply follows.
+  simply follows. A cached file of a closed season without the qualifying times (from before
+  2026-12-08) is fetched again by `f1 fetch`. The first run after that change therefore does one
+  full fetch; with Jolpica's rate limit that took about 7 minutes locally, within the 20 and 30
+  minute timeouts of the workflows.
 - **Not cached.** The HTTP cache of the Jolpica client (`data/cache/`, expires after an hour) and
   FastF1. FastF1 is not used (yet); the roadmap mentioned it as a possible extension.
 

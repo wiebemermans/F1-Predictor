@@ -23,7 +23,13 @@ uv run f1 fetch --start 2014 --end 2026   # explicit range
 Without options, `--start` and `--end` come from `data.start_season` (2014) and `data.end_season` in
 `config/config.yaml`; `end_season: null` means the current calendar year. An existing file of a
 closed season is skipped. The running season is fetched again; `--force` also fetches closed seasons
-again. An error in one season is logged, after which the other seasons are still processed. If one
+again.
+
+A file of a closed season without the qualifying times (`q1_seconds`, `q2_seconds`, `q3_seconds`,
+stored since 2026-12-08) is fetched again as well. Older data, also in the cache of the automation,
+therefore repairs itself with a plain `uv run f1 fetch`. Fetching all seasons takes about 140
+requests; Jolpica's rate limit then makes the client wait now and then (HTTP 429 with
+`Retry-After`), so a full fetch can take several minutes. An error in one season is logged, after which the other seasons are still processed. If one
 or more seasons fail, the CLI ends with exit code 1. If the running year has no race result yet
 (before the first race), that season is skipped with a warning; that does not count as an error. A
 closed season without results does remain an error.
@@ -32,8 +38,8 @@ closed season without results does remain an error.
 
 The season files only contain races with a result. For a race that has yet to take place,
 `f1 predict` fetches the qualifying result of that one race after qualifying
-(`/{season}/{round}/qualifying`). From that come the participants, their team, `driver_code` and
-`quali_position`, plus the race name, circuit and date. This request deliberately bypasses the
+(`/{season}/{round}/qualifying`). From that come the participants, their team, `driver_code`,
+`quali_position` and the qualifying times, plus the race name, circuit and date. This request deliberately bypasses the
 cache: an empty response from before qualifying would otherwise remain for up to an hour. The season
 files in `data/raw/` are not changed by this. See [usage.md](usage.md).
 

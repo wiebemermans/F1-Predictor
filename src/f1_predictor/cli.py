@@ -150,7 +150,7 @@ def backtest(
 
 @app.command()
 def tune(ctx: typer.Context) -> None:
-    """Choose hyperparameters on the validation races (2015-2021); takes about 45 minutes."""
+    """Choose hyperparameters on the validation races (2015-2021); takes about two hours."""
     project = _project(ctx)
     try:
         summary = run_model_tuning(

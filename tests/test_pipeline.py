@@ -278,6 +278,14 @@ def test_fetch_stores_raw_results_with_special_cases_untouched(pipeline):
     assert rows.loc[(2023, 1, "fay"), "grid"] == 0
     assert rows.loc[(2023, 1, "fay"), "quali_position"] == 6
     assert pd.isna(rows.loc[(2023, 2, "dex"), "quali_position"])
+    # Qualifying times in seconds, only for the sessions reached; an empty time stays empty.
+    assert rows.loc[(2023, 1, "ada"), ["q1_seconds", "q2_seconds", "q3_seconds"]].tolist() == [
+        90.25,
+        89.7,
+        89.15,
+    ]
+    assert rows.loc[(2023, 1, "fay"), ["q2_seconds", "q3_seconds"]].isna().all()
+    assert rows.loc[(2024, 1, "fay"), ["q1_seconds", "q2_seconds", "q3_seconds"]].isna().all()
     assert rows.loc[(2023, 1, "dex"), ["position_text", "status"]].tolist() == ["R", "Engine"]
     # Both status vocabularies stay as the API delivers them.
     assert set(raw.loc[raw["season"] == 2023, "status"]) == {"Finished", "+1 Lap", "Engine"}
@@ -296,6 +304,12 @@ def test_features_use_qualifying_position_and_earlier_races(pipeline):
     assert rows.loc[(2023, 1, "fay"), "start_position"] == 6.0
     # Without qualifying: at the back of the field of six, with a flag.
     assert rows.loc[(2023, 2, "dex"), ["start_position", "start_quali_missing"]].tolist() == [6, 1]
+    # Gap to the pole sitter in the last session both drove: ben (out in Q2) against ada's Q2.
+    assert rows.loc[(2023, 1, "ada"), "quali_gap_pct"] == 0.0
+    assert rows.loc[(2023, 1, "ben"), "quali_gap_pct"] == pytest.approx(100 * (90.1 / 89.7 - 1))
+    # Without a time (fay) or without qualifying at all (dex): the cap.
+    assert rows.loc[(2024, 1, "fay"), "quali_gap_pct"] == 7.0
+    assert rows.loc[(2023, 2, "dex"), "quali_gap_pct"] == 7.0
     # Circuit history across the season boundary: alpha_ring has raced here once before.
     assert rows.loc[(2023, 1, "ada"), "circuit_prior_races"] == 0
     assert rows.loc[(2024, 1, "ada"), "circuit_prior_races"] == 1
