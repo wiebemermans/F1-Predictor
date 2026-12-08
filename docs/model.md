@@ -414,6 +414,27 @@ byte-identical CSVs. After the switch to `config.yaml` (instead of constants in 
 XGBoost models rank some races differently ([automation.md](automation.md#when-a-commit-happens));
 the baselines and Ridge give the same results on both.
 
+**CPU load and GPU.** XGBoost uses all CPU threads by default. With training sets this small (at
+most about 5,000 rows) the overhead of many threads outweighs the gain. A measurement on
+2026-12-08 on a laptop (Intel i9-13900H with 20 threads, NVIDIA RTX 2050) timed one fold with
+3,267 training rows, as the average of 5 runs:
+
+| Configuration | 20 threads (default) | 4 threads | 1 thread | GPU (`device="cuda"`) |
+|---|---:|---:|---:|---:|
+| `xgb_ranker_d2_n50_all` | 159 ms | 155 ms | 203 ms | 192 ms |
+| `xgb_regressor_d2_n100_all` | 211 ms | 93 ms | 135 ms | 252 ms |
+| `xgb_ranker_ndcg_d1_n300_all` | 527 ms | 418 ms | 835 ms | 641 ms |
+| `xgb_ranker_d4_n300_all` | 1048 ms | 584 ms | 1132 ms | 1065 ms |
+
+- The thread count does not change the predictions: 1, 4 and 20 threads gave the same ranks, as
+  expected without `subsample`. About 4 threads is faster here and leaves the rest of the
+  machine free during `f1 tune`; that is on the
+  [backlog](../F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order).
+- The GPU is not faster for data this small, and for three of the four configurations it gives
+  a different order than the CPU. GitHub Actions has no GPU either, so the automation could not
+  reproduce a GPU run. The project therefore does not use the GPU. Ridge (scikit-learn) and the
+  feature building run on the CPU anyway.
+
 Checks performed at the time, on the 2026-11-24 run (Windows). This is a historical record: the
 checks were not repeated for every later run, and since the model rows come from the Linux runner
 the second check no longer holds for the XGBoost models (see [Tuning result](#tuning-result)):

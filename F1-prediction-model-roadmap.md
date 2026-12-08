@@ -491,6 +491,7 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 - [ ] Tire strategy and lap times from practice (FP2 long runs), e.g. via FastF1
 - [ ] Model comparison: LightGBM, CatBoost
 - [ ] Docker for a reproducible environment
+- [ ] Cap XGBoost at about 4 threads: faster than the default of all threads on these small training sets and leaves the machine usable during `f1 tune`, with the same predictions. A GPU does not help ([model.md](docs/model.md#reproducing))
 - [ ] **Update documentation (with each extension picked up):** data sources, configuration, usage, validation and new limitations; update README and relevant docs.
 
 ---
