@@ -10,7 +10,14 @@ import pandas as pd
 import xgboost as xgb
 
 from .baselines import _rank_by, _validate_drivers
-from .common import check_feature_columns, feature_matrix, finish_target
+from .common import (
+    check_feature_columns,
+    check_half_life,
+    feature_matrix,
+    finish_target,
+    race_ordinal,
+    recency_weights,
+)
 
 # Conservative defaults. Deliberately no `subsample`: row sampling in XGBoost depends on the
 # number of threads, so the same code gives different predictions per machine.
@@ -30,6 +37,9 @@ class _XGBoostPredictor:
 
     Missing feature values (NaN) are not imputed; XGBoost learns per split itself
     which side missing values go to.
+
+    The optional parameter `half_life` (in races) is not an XGBoost parameter: it stays in
+    `params`, but is only used for the recency weights in `fit` (see `recency_weights`).
     """
 
     objective: str
@@ -38,8 +48,14 @@ class _XGBoostPredictor:
         self.feature_columns = check_feature_columns(feature_columns)
         if "objective" in params:
             raise ValueError(f"The objective is fixed at {self.objective}")
+        if "half_life" in params:
+            check_half_life(params["half_life"])
         self.params: dict[str, Any] = {**DEFAULT_XGB_PARAMS, **params}
         self._model: xgb.XGBModel | None = None
+
+    @property
+    def _xgb_params(self) -> dict[str, Any]:
+        return {key: value for key, value in self.params.items() if key != "half_life"}
 
     def _fitted_model(self) -> xgb.XGBModel:
         if self._model is None:
@@ -85,8 +101,13 @@ class XGBRegressorPredictor(_XGBoostPredictor):
     def fit(self, train: pd.DataFrame) -> Self:
         target = finish_target(train)
         features = feature_matrix(train, self.feature_columns, "Training data")
-        self._model = xgb.XGBRegressor(objective=self.objective, **self.params).fit(
-            features, target
+        fit_params = {}
+        if "half_life" in self.params:
+            fit_params["sample_weight"] = recency_weights(
+                race_ordinal(train), self.params["half_life"]
+            )
+        self._model = xgb.XGBRegressor(objective=self.objective, **self._xgb_params).fit(
+            features, target, **fit_params
         )
         return self
 
@@ -123,8 +144,17 @@ class XGBRankerPredictor(_XGBoostPredictor):
         # order of the input rows does not influence the model.
         order = np.lexsort((train["driver_id"].astype(str).to_numpy(), race_id.to_numpy()))
         features = feature_matrix(train.iloc[order], self.feature_columns, "Training data")
-        self._model = xgb.XGBRanker(objective=self.objective, **self.params).fit(
-            features, label.iloc[order].astype("int64"), qid=race_id.iloc[order].to_numpy()
+        fit_params = {}
+        if "half_life" in self.params:
+            # One weight per query group; after the sort above the groups run 0..G-1.
+            fit_params["sample_weight"] = recency_weights(
+                np.arange(race_id.nunique()), self.params["half_life"]
+            )
+        self._model = xgb.XGBRanker(objective=self.objective, **self._xgb_params).fit(
+            features,
+            label.iloc[order].astype("int64"),
+            qid=race_id.iloc[order].to_numpy(),
+            **fit_params,
         )
         return self
 

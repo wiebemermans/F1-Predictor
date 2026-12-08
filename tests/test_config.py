@@ -118,6 +118,26 @@ def test_invalid_model_parameters_are_rejected(family, params, message):
         parse_config(raw)
 
 
+@pytest.mark.parametrize("family", ["ridge", "xgb_ranker"])
+@pytest.mark.parametrize("half_life", [0, -3, True, "24", float("nan")])
+def test_invalid_half_life_is_rejected(family, half_life):
+    params = {"half_life": half_life}
+    raw = {"model": {"final": family, "tuned": {family: {"feature_set": "all", "params": params}}}}
+
+    with pytest.raises(ConfigError, match="half_life"):
+        parse_config(raw)
+
+
+@pytest.mark.parametrize(("family", "params"), [("ridge", {"alpha": 10.0}), ("xgb_ranker", {})])
+def test_half_life_is_allowed_for_every_family(family, params):
+    raw = {"final": family, "tuned": {family: {"params": {**params, "half_life": 24}}}}
+
+    spec = parse_config({"model": raw}).final_spec
+
+    assert spec.params["half_life"] == 24
+    assert spec.name.endswith("_h24_all")
+
+
 def test_load_config_reports_missing_file_and_invalid_yaml(tmp_path):
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "missing.yaml")
@@ -186,6 +206,7 @@ def test_cli_fetch_rejects_start_after_end(monkeypatch):
         (["backtest", "--suite", "features"], "run_feature_backtest"),
         (["backtest"], "run_model_backtest"),
         (["tune"], "run_model_tuning"),
+        (["tune", "--half-life-only"], "run_half_life_tuning"),
         (["train"], "train_final_model"),
         (["predict", "--season", "2026", "--round", "1"], "predict_race"),
         (["evaluate"], "evaluate_predictions"),

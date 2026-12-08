@@ -10,13 +10,19 @@ from typer.testing import CliRunner
 
 from f1_predictor import cli
 from f1_predictor.config import load_config
+from f1_predictor.evaluation.backtest import BASELINE_FACTORIES
 from f1_predictor.evaluation.model_selection import (
+    HALF_LIVES,
     SUMMARY_COLUMNS,
     comparison_payload,
+    half_life_candidates,
+    run_half_life_tuning,
     run_model_backtest,
     run_model_tuning,
+    select_configured_models,
     select_final_model,
     select_tuned_models,
+    stage_one_winners,
     summarize_backtest,
     summarize_periods,
     tuning_candidates,
@@ -79,6 +85,43 @@ def _raw_dir(tmp_path, seasons=range(2020, 2024), rounds: int = 3, n_drivers: in
             raw_dir / f"results_{season}.parquet", index=False
         )
     return raw_dir
+
+
+GRID_XGB = {"max_depth": 1, "n_estimators": 50}  # a point of the real tuning grid
+GRID_WINNERS = [
+    ModelSpec("ridge", "all", {"alpha": 100.0}),
+    ModelSpec("xgb_regressor", "all", GRID_XGB),
+    ModelSpec("xgb_ranker", "all", GRID_XGB),
+    ModelSpec("xgb_ranker_ndcg", "all", GRID_XGB),
+]
+
+
+def _grid_summary(winners: list[ModelSpec]) -> pd.DataFrame:
+    """Tuning summary of the whole grid: the `winners` have the lowest MAE, all others 3.5."""
+    names = {spec.name for spec in winners}
+    models = [*BASELINE_FACTORIES, *(spec.name for spec in tuning_candidates())]
+    return pd.DataFrame(
+        {
+            "model": models,
+            "mae_positions": [3.0 if model in names else 3.5 for model in models],
+            "podium_overlap": 2.0,
+            "winner_hit": 0.5,
+        }
+    )
+
+
+def _half_life_summary(grid: pd.DataFrame, half_life_mae_gain: float = -0.1) -> pd.DataFrame:
+    """Second-stage rows for the winners of `grid`; a weighted model differs by the given gain."""
+    scores = grid.set_index("model")
+    rows = [scores.loc[[*BASELINE_FACTORIES]].reset_index()]
+    for spec in half_life_candidates(stage_one_winners(grid)):
+        plain = {key: value for key, value in spec.params.items() if key != "half_life"}
+        row = scores.loc[[ModelSpec(spec.family, spec.feature_set, plain).name]].copy()
+        row.index = [spec.name]
+        if "half_life" in spec.params:
+            row["mae_positions"] += half_life_mae_gain
+        rows.append(row.rename_axis("model").reset_index())
+    return pd.concat(rows, ignore_index=True)
 
 
 def _results(model: str, maes: list[float], winners: list[int]) -> pd.DataFrame:
@@ -181,6 +224,25 @@ def test_feature_sets_use_known_groups_and_all_keeps_its_meaning():
     assert columns[-1] == "quali_gap_pct"
 
 
+def test_model_spec_name_puts_half_life_last_in_any_order():
+    first = ModelSpec("xgb_ranker", "all", {"half_life": 24, "max_depth": 2, "n_estimators": 50})
+    second = ModelSpec("xgb_ranker", "all", {"max_depth": 2, "n_estimators": 50, "half_life": 24})
+
+    assert first.name == second.name == "xgb_ranker_d2_n50_h24_all"
+    assert ModelSpec("ridge", "upto_championship", {"half_life": 12, "alpha": 10.0}).name == (
+        "ridge_a10_h12_upto_championship"
+    )
+    # Without a half-life the name is the same as before.
+    assert ModelSpec("xgb_ranker", "all", SMALL_XGB).name == "xgb_ranker_d2_n5_all"
+
+
+def test_model_spec_passes_half_life_to_the_predictor():
+    assert ModelSpec("ridge", "all", {"alpha": 10.0, "half_life": 12}).predictor().half_life == 12
+    xgb_predictor = ModelSpec("xgb_ranker", "all", {**SMALL_XGB, "half_life": 24}).predictor()
+    assert xgb_predictor.params["half_life"] == 24
+    assert "half_life" not in ModelSpec("xgb_ranker", "all", SMALL_XGB).predictor().params
+
+
 def test_model_spec_rejects_unknown_family_and_feature_set():
     with pytest.raises(ValueError, match="model family"):
         ModelSpec("random_forest")
@@ -222,6 +284,56 @@ def test_select_tuned_models_prefers_lowest_mae_then_simplest():
     assert chosen == {"xgb_ranker": "xgb_ranker_d2_n300_all", "ridge": "ridge_a10_all"}
 
 
+def test_select_tuned_models_prefers_no_half_life_then_the_longer_one_on_equal_mae():
+    def chosen(*half_lives):
+        specs = [
+            ModelSpec("ridge", "all", {"alpha": 10.0, **({"half_life": h} if h else {})})
+            for h in half_lives
+        ]
+        summary = pd.DataFrame({"model": [spec.name for spec in specs], "mae_positions": 3.3})
+        return select_tuned_models(summary, specs)["ridge"]
+
+    assert chosen(24, None, 96) == "ridge_a10_all"
+    assert chosen(24, 96, 12) == "ridge_a10_h96_all"
+    # A lower MAE still wins over the tie-break.
+    specs = [ModelSpec("ridge", "all", {"alpha": 10.0, "half_life": 12}), ModelSpec("ridge", "all")]
+    summary = pd.DataFrame({"model": [spec.name for spec in specs], "mae_positions": [3.2, 3.3]})
+    assert select_tuned_models(summary, specs) == {"ridge": specs[0].name}
+
+
+def test_half_life_candidates_are_the_winner_and_one_variant_per_half_life():
+    winners = {
+        "ridge": ModelSpec("ridge", "upto_championship", {"alpha": 10.0}),
+        "xgb_regressor": ModelSpec("xgb_regressor", "all", SMALL_XGB),
+        "xgb_ranker": ModelSpec("xgb_ranker", "all", SMALL_XGB),
+        "xgb_ranker_ndcg": ModelSpec("xgb_ranker_ndcg", "all", SMALL_XGB),
+    }
+
+    candidates = half_life_candidates(winners)
+    names = [spec.name for spec in candidates]
+
+    assert len(candidates) == 4 * (1 + len(HALF_LIVES)) == 20
+    assert len(set(names)) == 20
+    ridge = candidates[: 1 + len(HALF_LIVES)]
+    assert ridge[0] == winners["ridge"]
+    assert [spec.params.get("half_life") for spec in ridge] == [None, *HALF_LIVES]
+    assert all(spec.params["alpha"] == 10.0 for spec in ridge)
+    assert "xgb_ranker_d2_n5_h24_all" in names
+
+
+def test_stage_one_winners_maps_the_selected_names_back_to_specs():
+    winners = [
+        ModelSpec("ridge", "upto_championship", {"alpha": 100.0}),
+        ModelSpec("xgb_ranker", "all", {"max_depth": 1, "n_estimators": 50}),
+    ]
+
+    result = stage_one_winners(_grid_summary(winners))
+
+    assert result["ridge"] == winners[0]
+    assert result["xgb_ranker"] == winners[1]
+    assert set(result) == {"ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"}
+
+
 def test_select_final_model_uses_podium_then_winner_then_mae():
     summary = pd.DataFrame(
         {
@@ -253,6 +365,42 @@ def test_configured_models_follow_from_the_selection_rules():
     assert select_final_model(summary, tuned) == config.model.final
 
 
+def test_select_configured_models_without_second_stage_follows_the_grid():
+    grid = _grid_summary(GRID_WINNERS)
+
+    tuned, final = select_configured_models(grid)
+
+    assert tuned["ridge"] == "ridge_a100_all"
+    assert tuned["xgb_ranker"] == "xgb_ranker_d1_n50_all"
+    assert final == select_final_model(grid, tuned)
+
+
+def test_select_configured_models_with_second_stage_uses_only_its_rows():
+    grid = _grid_summary(GRID_WINNERS)
+    second = _half_life_summary(grid)
+    # The half-life of 12 wins for every family; the longer half-lives are only equally good.
+    second.loc[second["model"].str.contains("_h12_"), "mae_positions"] -= 0.5
+
+    tuned, final = select_configured_models(grid, second)
+
+    assert tuned["ridge"] == "ridge_a100_h12_all"
+    assert tuned["xgb_ranker"] == "xgb_ranker_d1_n50_h12_all"
+    assert final == select_final_model(second, tuned)
+
+    # Without gain the unweighted winners stay.
+    unchanged, _ = select_configured_models(grid, _half_life_summary(grid, 0.0))
+    assert unchanged["ridge"] == "ridge_a100_all"
+
+
+def test_select_configured_models_rejects_a_second_stage_of_other_winners():
+    grid = _grid_summary(GRID_WINNERS)
+    second = _half_life_summary(grid)
+    other_grid = _grid_summary([ModelSpec("ridge", "all", {"alpha": 10.0}), *GRID_WINNERS[1:]])
+
+    with pytest.raises(ValueError, match="f1 tune --half-life-only"):
+        select_configured_models(other_grid, second)
+
+
 # --- Tuning, model backtest and final model ---
 
 
@@ -271,6 +419,32 @@ def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
     families = saved.set_index("model")["family"]
     assert families["qualifying_position"] == "baseline"
     assert families["xgb_ranker_d2_n5_all"] == "xgb_ranker"
+
+
+def test_run_half_life_tuning_scores_the_winners_on_validation_seasons(tmp_path):
+    raw_dir = _raw_dir(tmp_path)
+    output_path = tmp_path / "output" / "model_tuning_half_life.csv"
+    grid = _grid_summary(
+        [
+            ModelSpec("ridge", "upto_championship", {"alpha": 100.0}),
+            ModelSpec("xgb_regressor", "all", {"max_depth": 1, "n_estimators": 50}),
+            ModelSpec("xgb_ranker", "all", {"max_depth": 1, "n_estimators": 50}),
+            ModelSpec("xgb_ranker_ndcg", "all", {"max_depth": 1, "n_estimators": 50}),
+        ]
+    )
+
+    summary = run_half_life_tuning(grid, raw_dir, output_path, min_train_races=2, last_season=2021)
+
+    saved = pd.read_csv(output_path)
+    assert len(saved) == len(summary) == 2 + 4 * 5
+    assert (saved["races"] == 4).all()
+    rows = saved.set_index("model")
+    assert rows.loc["ridge_a100_h24_upto_championship", "family"] == "ridge"
+    assert json.loads(rows.loc["xgb_ranker_d1_n50_h96_all", "params"])["half_life"] == 96
+    assert "half_life" not in json.loads(rows.loc["xgb_ranker_d1_n50_all", "params"])
+    # The second stage is selectable against the grid it was run on.
+    tuned, _ = select_configured_models(grid, saved)
+    assert set(tuned) == {"ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"}
 
 
 def test_run_model_backtest_matches_tuning_folds_and_reports_periods(tmp_path):
@@ -408,14 +582,23 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     caplog.set_level(logging.INFO)
     # The recorded tuning run as outcome; the real grid takes about two hours.
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
-    calls = []
+    half_life_summary = _half_life_summary(summary, half_life_mae_gain=0.1)
+    calls, half_life_calls = [], []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)
+    monkeypatch.setattr(
+        cli,
+        "run_half_life_tuning",
+        lambda grid, **kw: half_life_calls.append((grid, kw)) or half_life_summary,
+    )
     runner = CliRunner()
 
     following = runner.invoke(cli.app, ["tune"])
 
     assert following.exit_code == 0, following.output
     assert calls == [{"min_train_races": 20, "config": load_config().features}]
+    assert len(half_life_calls) == 1
+    assert half_life_calls[0][0] is summary
+    assert half_life_calls[0][1] == {"min_train_races": 20, "config": load_config().features}
     assert "The configuration follows the selection rules" in caplog.text
 
     caplog.clear()
@@ -429,6 +612,39 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     assert differing.exit_code == 0, differing.output
     assert "The selection rules choose different models" in caplog.text
     assert "final model xgb_ranker" in caplog.text
+
+
+def test_cli_tune_half_life_only_reads_the_recorded_grid_and_skips_it(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    grid = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
+    half_life_calls = []
+    monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: pytest.fail("no grid run"))
+    monkeypatch.setattr(
+        cli,
+        "run_half_life_tuning",
+        lambda summary, **kw: (
+            half_life_calls.append((summary, kw))
+            or _half_life_summary(summary, half_life_mae_gain=0.1)
+        ),
+    )
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
+
+    assert result.exit_code == 0, result.output
+    assert len(half_life_calls) == 1
+    pd.testing.assert_frame_equal(half_life_calls[0][0], grid)
+    assert "The configuration follows the selection rules" in caplog.text
+
+
+def test_cli_tune_half_life_only_fails_without_a_recorded_grid(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "BACKTESTS_DIR", tmp_path)
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
+
+    assert result.exit_code == 1
+    assert "model_tuning.csv not found" in caplog.text
+    assert "f1 tune" in caplog.text
 
 
 def test_cli_train_uses_the_configured_final_model(monkeypatch):
