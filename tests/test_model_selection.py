@@ -355,14 +355,17 @@ def test_select_final_model_uses_podium_then_winner_then_mae():
 
 def test_configured_models_follow_from_the_selection_rules():
     # The choice in config/config.yaml must follow from the rules, applied to the recorded
-    # tuning run (output/backtests/model_tuning.csv, validation races 2015-2021).
+    # tuning run (output/backtests/model_tuning.csv, validation races 2015-2021) and, once it has
+    # been run, the half-life stage on its winners (model_tuning_half_life.csv).
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
+    half_life_path = BACKTESTS_DIR / "model_tuning_half_life.csv"
+    half_life_summary = pd.read_csv(half_life_path) if half_life_path.exists() else None
     config = load_config()
 
-    tuned = select_tuned_models(summary, tuning_candidates())
+    tuned, final = select_configured_models(summary, half_life_summary)
 
     assert tuned == {family: spec.name for family, spec in config.model.tuned.items()}
-    assert select_final_model(summary, tuned) == config.model.final
+    assert final == config.model.final
 
 
 def test_select_configured_models_without_second_stage_follows_the_grid():
