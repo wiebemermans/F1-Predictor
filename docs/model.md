@@ -36,6 +36,9 @@ Linux).
   against the previously configured model, with Ridge +0.013 and the regression +0.003; only the
   ndcg ranker is better (−0.048, SE 0.027). This is what a larger search (320 instead of 160
   configurations) is expected to do to validation scores ([Limitations](#limitations)).
+- **More history.** Adding the seasons 2010–2013 as training history gave no clear validation
+  gain: the re-tuned final model had a 0.044 higher MAE (3.5597 against 3.5156), so the data
+  keeps starting in 2014 ([More history](#more-history-20102013)).
 - **ndcg.** The ndcg ranker has the smallest gain in MAE and, by an approximate count, picks the
   pole sitter most often ([Winner versus pole sitter](#winner-versus-pole-sitter)).
 - **Simplicity wins.** The best tree models are small (depth 2–3, 50–100 trees), and the models
@@ -476,6 +479,143 @@ checked against the 160-configuration grid of 2026-12-08, whose patterns they mo
   edge of the grid. The grid was not expanded: the chosen configuration is not on the edge, and
   `alpha = 100` is worse for `upto_championship` with the classified label (3.5742).
 
+## More history (2010–2013)
+
+The half-life stage showed that recent races do not need extra weight, which suggests that older
+races still help. So the question: does adding the seasons 2010–2013 as training history improve
+the models? 2010 is the first season with today's points system and without refuelling. Tested on
+2026-12-09 and 2026-12-10, on the validation races only; the holdout was scored after the
+decision.
+
+**Design** (decided on 2026-12-09, before any result)
+
+- **The same races are scored.** The data starts in 2010 and `backtest.min_train_races` is 97
+  instead of 20. 2010–2013 have 19, 19, 20 and 19 races, so the first 97 races (2010 round 1
+  through 2015 round 1) are training only, and the first scored race is 2015 round 2 as with the
+  data from 2014: the same 140 validation races and 115 holdout races.
+- **Identity check.** Neither baseline uses earlier seasons, so their per-race scores must be
+  identical to those with the data from 2014. They were, for all 510 baseline rows (validation and
+  holdout).
+- **Adoption rule, fixed in advance.** Switch to the 2010 start only if the final model chosen by
+  the selection rules after a re-tune on the 2010 data has a lower validation MAE than the current
+  final model (`xgb_ranker_d2_n50_classified_all`, 2014 data) by more than one standard error of
+  the paired per-race difference (ΔMAE + SE < 0). The holdout is only reported, after the decision.
+- **Preview and always a re-tune.** A cheap preview came first: the four tuned models, trained
+  with the 2010 history and paired per race against the same models with the 2014 history. It is a
+  diagnostic, not a gate: the full re-tune on Linux always ran.
+- **Team lineage.** `team_form` needed the renames of that era: `virgin` → `marussia` and
+  `lotus_racing` → `caterham`. `renault` (2010–2011) was already mapped to `lotus_f1` (the same
+  Enstone team); `hrt` and the 2010 `mercedes` have no predecessor. The entries stay in the code
+  whatever the outcome: on the data from 2014 they change nothing (the feature table is
+  identical). With the 2010 data team form continues over the renames of 2012: at 2011 round 19 →
+  2012 round 1 `team_finish_mean_5` goes from 17.4 (`lotus_racing`) to 17.0 (`caterham`), from 20.2
+  (`virgin`) to 20.3 (`marussia`) and from 14.5 (`renault`) to 14.0 (`lotus_f1`)
+  ([experiment log](features.md#more-history-20102013-2026-12-10)).
+
+**Preview (post-race run 48416782024, 4 min).** The four tuned models of
+[Tuning result](#tuning-result), validation races. ΔMAE is the paired difference per race, 2010
+history minus 2014 history (SE in brackets):
+
+| Model | MAE 2014 → 2010 | ΔMAE (SE) | Podium places | Winners |
+|---|---|---:|---:|---:|
+| `ridge_a10_classified_h48_upto_championship` | 3.5643 → 3.5681 | +0.0038 (0.0073) | 292 → 293 | 76 → 76 |
+| `xgb_regressor_d2_n100_classified_upto_championship` | 3.5410 → 3.5394 | −0.0016 (0.0180) | 292 → 290 | 79 → 76 |
+| `xgb_ranker_d2_n50_classified_all` (final) | 3.5156 → 3.5286 | +0.0129 (0.0175) | 296 → 293 | 77 → 75 |
+| `xgb_ranker_ndcg_d3_n100_classified_all` | 3.5816 → 3.5871 | +0.0056 (0.0256) | 289 → 293 | 75 → 76 |
+
+No gain for any of the four, all within one standard error. The Ridge feature backtest gives the
+same picture ([experiment log](features.md#more-history-20102013-2026-12-10)).
+
+**Re-tune (Tuning workflow, run 48418056178).** The same grid of 320 configurations and the same
+second stage, on the 2010 data. The tune step took 51 min 38 s against 29 min for the 2014 data:
+the training rows summed over the 140 validation folds go from 258,762 to 511,602 (1.98×). The
+selection rules pick, per family (validation MAE, podium places and winners out of 140 races; in
+brackets the pick on the 2014 data of [Tuning result](#tuning-result)):
+
+| Family | Chosen with the 2010 history | MAE | Podium places | Winners |
+|---|---|---:|---:|---:|
+| Ridge | `ridge_a100_classified_all` | 3.5625 (3.5643) | 290 (292) | 72 (76) |
+| XGBoost regression | `xgb_regressor_d3_n50_classified_upto_championship_quali_pace` | 3.5290 (3.5410) | 294 (292) | 78 (79) |
+| XGBoost ranker (pairwise) | `xgb_ranker_d3_n100_classified_upto_championship` | 3.5156 (3.5156) | 293 (296) | 77 (77) |
+| XGBoost ranker (ndcg) | `xgb_ranker_ndcg_d3_n100_classified_h96_all_quali_pace` | 3.5597 (3.5816) | 295 (289) | 78 (75) |
+
+By the podium rule the final model would be the ndcg ranker (295 places).
+
+- **Most configurations improve.** 266 of the 320 configurations have a lower validation MAE with
+  the 2010 history: Ridge 29 of 32, the regression 77 of 96, the pairwise ranker 74 of 96 and the
+  ndcg ranker 86 of 96. The mean change is −0.012, −0.021, −0.019 and −0.023 positions; the best
+  single gains are −0.03 to −0.09, mostly deeper trees and larger feature sets.
+- **The best ones barely move.** The best configuration per family (after the half-life stage)
+  improves by 0.002 (Ridge), 0.012 (regression), 0.000 (pairwise ranker) and 0.022 (ndcg ranker).
+  More history lifts the weaker and the larger configurations, not the best.
+- **Half-life stage on the 2010 data.** No weighting is best in three of the four families, and
+  shorter half-lives are worse. Only the ndcg ranker picks one (`h96`: 3.5597 against 3.5649
+  unweighted). So "more data, but recent races weigh more" was tested too and does not help. The
+  half-lives span from effectively discarding the old seasons (`h12`) to weighing all races almost
+  equally (`h96`).
+
+**Decision (2026-12-10).** The candidate final model, the ndcg ranker, has a validation MAE of
+3.5597 against 3.5156 for the current final model: ΔMAE +0.044. The rule says keep the 2014 start.
+A standard error is not needed because the difference is positive, so the extra post-race run for
+its per-race rows was skipped. `config/config.yaml` and the tuning CSVs stay as they are (data
+from 2014, `min_train_races: 20`, the same configured models).
+
+**Holdout, reported after the decision** (115 races, the four models of today, 2010 against 2014
+history, paired per race; not used for any choice):
+
+| Model | MAE 2014 → 2010 | ΔMAE (SE) | Podium places | Winners |
+|---|---|---:|---:|---:|
+| `ridge_a10_classified_h48_upto_championship` | 3.2511 → 3.2450 | −0.0061 (0.0030) | 231 → 231 | 66 → 66 |
+| `xgb_regressor_d2_n100_classified_upto_championship` | 3.2702 → 3.2518 | −0.0185 (0.0148) | 230 → 232 | 66 → 63 |
+| `xgb_ranker_d2_n50_classified_all` (final) | 3.2892 → 3.2840 | −0.0052 (0.0151) | 232 → 231 | 60 → 61 |
+| `xgb_ranker_ndcg_d3_n100_classified_all` | 3.3359 → 3.3159 | −0.0200 (0.0234) | 231 → 231 | 63 → 68 |
+
+All four have a slightly lower MAE with the 2010 history, within the noise except Ridge's tiny gain.
+
+**Interpretation.**
+
+- More rows help the configurations that overfit most, in line with the
+  [patterns in the tuning](#patterns-in-the-tuning) (more capacity is worse on about 5,000 rows).
+  The best configurations are small, and more rows hardly change their score.
+- Weighting does not help, consistent with the [second stage](#second-stage-recency-weights):
+  recency is already in the features (form, this season's championship, the qualifying itself),
+  and the relation between features and result looks stable.
+- The slightly lower holdout MAE is not a reason to switch: the rule was fixed on the validation
+  races, and choosing on the holdout would make it a tuning set.
+
+**Caveats.**
+
+- The candidate is chosen on the same validation races it is compared on (winner's curse); the
+  current final model was chosen the same way.
+- The paired SE treats races as independent, but races of one season share an era, so it is
+  somewhat optimistic. The bar of one SE is therefore a lenient definition of a clear gain.
+- Part 2 of the item (2006–2009) is not pursued: it would need rescaled points, more lineage
+  entries, and the qualifying of those years had Q3 on race fuel.
+
+**Repeating it.** Set `data.start_season: 2010` and `backtest.min_train_races: 97` (recompute it
+from the race counts if the start changes) and update the expected values of the committed
+config in `tests/test_config.py`, then run `f1 fetch` and the Tuning workflow
+([automation.md](automation.md#tuning-on-linux-tuneyml)) on a branch. The two tuning CSVs of the
+2010 re-tune are in commit `be25482` (kept in the history of `main` by the merge commit of this
+change) and in the `tuning` artifact of run 48418056178, for as long as GitHub keeps it. The
+validation rows of the same models in the tune run and in the post-race run are identical, also
+on the 2010 data, so runs on a branch can be compared with the committed outputs of `main`.
+
+**Data notes for 2010–2013** (all handled by the existing code):
+
+- Drivers who failed to qualify (107% rule) are absent from the results: 2011 round 1 and 2012
+  round 1 have 22 instead of 24 rows.
+- 8 results in 2011–2012 have no qualifying entry; they get `start_quali_missing`.
+- 9 rows have `position_text` `W` (did not start), mostly with a mechanical status; they count as
+  retirements, like other non-starters.
+- The fields have 24 cars in 2010–2012; finishing positions are not normalized.
+- Circuits that were only raced in that era (Valencia, Yeongam, Buddh) add training rows only.
+- Form windows count races, not time: a returning driver's form comes from their old races
+  (Kubica in 2019 from 2010).
+- 7 rows in 2010–2012 (and 2014 round 1, Bianchi, in the current data) have a status `+N Laps`
+  with `position_text` `R`: `retirement_mask` counts them as finished, `classified_mask` as not
+  classified. A small existing quirk, left as it is ([features.md](features.md#limitations)).
+
 ## Comparison with the baselines
 
 Here are the scores of the models against the baselines; the other documents link here instead
@@ -874,7 +1014,9 @@ model-races.
   - Each model trains on all races since 2014 without greater weight for recent seasons,
     straight through the regulation changes of 2022 and 2026. Recency weights (`half_life`) were
     tuned: only Ridge uses one (48 races, a gain of 0.001 MAE) and for the other families they
-    made the validation MAE worse ([second stage](#second-stage-recency-weights)).
+    made the validation MAE worse ([second stage](#second-stage-recency-weights)). Adding
+    2010–2013 as history was tested too and gave no validation gain
+    ([More history](#more-history-20102013)).
   - The validation races (2015–2021) contain only the 2017 regulation change; 2022 and 2026 are
     in the holdout, which may not be used for tuning. The validation may therefore understate
     the benefit of weighting.
@@ -917,6 +1059,10 @@ model-races.
   2026-12-08 and added nothing on top of the qualifying position
   ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)); in the Linux tune of
   2026-12-09 no configured model uses it ([Tuning result](#tuning-result)).
+- **More history (done, no gain).** The seasons 2010–2013 as extra training history lowered the
+  validation MAE of most configurations but not of the best ones; the re-tuned final model was
+  0.044 worse than the current one, so the data keeps starting in 2014
+  ([More history](#more-history-20102013)). 2006–2009 is not pursued.
 - **The next independent test is the 2027 season.** Every race through 2026 round 23 is in the
   holdout, and the holdout results of earlier configurations were known when this phase was
   designed. Judge the final model on new races, not on a further re-tune against the holdout.

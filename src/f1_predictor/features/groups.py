@@ -22,16 +22,19 @@ if TYPE_CHECKING:
 # Upper limit of `quali_gap_pct`, in percent: the 107% rule of qualifying.
 QUALI_GAP_CAP = 7.0
 
-# `constructor_id` -> lineage root (the earliest id of that lineage in the data). The same
+# `constructor_id` -> lineage root (the id the lineage has in the 2014 data; a label). The same
 # factory and entry raced on under a new id after a rename; takeovers (Lotus -> Renault,
 # Sauber -> Audi) are linked too. At a season start every team's form is last year's car
 # anyway. Ids not listed are their own lineage (brand-new teams start without history); a
-# future rename needs a new entry. The map covers the renames from 2014 (`data.start_season`)
-# onward; earlier seasons need the renames of that era (e.g. `brawn` -> `mercedes`).
+# future rename needs a new entry. The map covers the renames from 2010 onward; seasons before
+# 2010 need the renames of that era, each pointing straight at the root (no chains), e.g.
+# `honda` and `brawn` -> `mercedes`, `bmw_sauber` -> `sauber`.
 TEAM_LINEAGE: dict[str, str] = {
     "renault": "lotus_f1",
     "alpine": "lotus_f1",
     "manor": "marussia",
+    "virgin": "marussia",
+    "lotus_racing": "caterham",
     "racing_point": "force_india",
     "aston_martin": "force_india",
     "alphatauri": "toro_rosso",

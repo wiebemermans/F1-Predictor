@@ -91,13 +91,16 @@ disqualified. The finishing position is the official classification, so also for
 | `team_points_mean_{w}` | average race points of the team (all drivers together) per race, over the previous w team races | `points`, `constructor_id` | before race N | same |
 
 The team is a lineage, not a `constructor_id`. `TEAM_LINEAGE` in
-[`groups.py`](../src/f1_predictor/features/groups.py) maps each later id to the id that started
-the lineage (`renault`, `alpine` → `lotus_f1`; `manor` → `marussia`; `racing_point`,
-`aston_martin` → `force_india`; `alphatauri`, `rb` → `toro_rosso`; `alfa`, `audi` → `sauber`), and
-`team_form` groups by that name. A renamed team therefore keeps its history. A returning id
-continues from the team that raced in between instead of from its own stale races: `sauber` in
-2024 starts from the last races of `alfa` (2019–2023), not from its own races of 2018. Takeovers
-(Lotus → Renault, Sauber → Audi) are linked too, because it is the same factory and entry.
+[`groups.py`](../src/f1_predictor/features/groups.py) maps the other ids of a lineage to its root,
+the id the lineage has in the 2014 data (`renault`, `alpine` → `lotus_f1`; `manor`, `virgin` →
+`marussia`; `lotus_racing` → `caterham`; `racing_point`, `aston_martin` → `force_india`;
+`alphatauri`, `rb` → `toro_rosso`; `alfa`, `audi` → `sauber`), and `team_form` groups by that
+name. `virgin` and `lotus_racing` (2010–2011) only matter with data from before 2014; `renault`
+already covers 2010–2011 (the same Enstone team as `lotus_f1`). A renamed team therefore keeps
+its history. A returning id continues from the team that raced in between instead of from its own
+stale races: `sauber` in 2024 starts from the last races of `alfa` (2019–2023), not from its own
+races of 2018. Takeovers (Lotus → Renault, Sauber → Audi) are linked too, because it is the same
+factory and entry.
 A brand-new team starts without history. A future rename needs a new entry in `TEAM_LINEAGE`;
 see the [experiment log](#team-lineage-team_form-2026-12-09) for the effect of this fix.
 
@@ -356,13 +359,55 @@ the re-tune ([model.md](model.md)). The tables above this subsection were measur
 team form, so their `team_form` and later rows differ slightly from a new run of
 `f1 backtest --suite features`.
 
+### More history (2010–2013), 2026-12-10
+
+Question: do the seasons 2010–2013 as extra training history improve the models? Design and
+decision are in [model.md](model.md#more-history-20102013); this is the feature side. The team
+lineage got the renames of that era (`virgin` → `marussia`, `lotus_racing` → `caterham`; `renault`
+was already mapped to `lotus_f1`), which changes nothing on the data from 2014. With the 2010 data
+team form continues over the renames of 2012: `team_finish_mean_5` at 2011 round 19 → 2012 round 1
+goes from 17.4 (`lotus_racing`) to 17.0 (`caterham`), from 20.2 (`virgin`) to 20.3 (`marussia`) and
+from 14.5 (`renault`) to 14.0 (`lotus_f1`).
+
+Method: the same Ridge measuring instrument, `min_train_races` 97 with the data from 2010 against 20
+with the data from 2014, so exactly the same 140 validation races (2015 round 2 through 2021) are
+scored; the baselines are identical on both. ΔMAE = 2010 history − 2014 history, paired per race,
+with the standard error in parentheses; negative is better.
+
+| Experiment | MAE, 2014 history | MAE, 2010 history | ΔMAE (SE), validation |
+|---|---:|---:|---:|
+| `starting_position` | 3.6365 | 3.6372 | +0.0007 (0.0040) |
+| + `driver_form` | 3.6119 | 3.6223 | +0.0104 (0.0124) |
+| + `team_form` | 3.5949 | 3.5829 | −0.0120 (0.0133) |
+| + `championship` | 3.5769 | 3.5716 | −0.0053 (0.0138) |
+| + `circuit_history` | 3.5829 | 3.5827 | −0.0002 (0.0146) |
+| + `teammate` | 3.6082 | 3.5833 | −0.0249 (0.0137) |
+| + `quali_pace` | 3.6097 | 3.5899 | −0.0199 (0.0156) |
+
+The features of the rows from 2014 onward (5,611 rows) change only where the history matters:
+`circuit_prior_races` in 1,691 rows and `circuit_delta_shrunk` in 2,138, the driver and team form
+columns in 50–186 rows (21–22 rows of early 2014 lose their empty value). The starting position,
+the championship columns, the teammate gap and `quali_gap_pct` are unchanged.
+
+**Conclusion.** The first two rows are 0.001 and 0.010 worse with the 2010 history, the five rows
+from `team_form` on are 0.000 to 0.025 better, and every difference is within about 1.8 standard
+errors. The largest gains are in the rows with the most features (`teammate`, `quali_pace`), which
+matches the pattern of the tuned models: more history helps the larger configurations a little, not
+the best ones ([model.md](model.md#more-history-20102013)). The data keeps starting in 2014.
+
 ## Limitations
 
 - The team lineage map (`TEAM_LINEAGE`) is maintained by hand: a future rename or takeover starts
-  without team history until an entry is added. It covers the renames from 2014 (the first
-  season of the data) onward; earlier seasons need the renames of that era (e.g. `brawn` →
-  `mercedes`). A wrong entry that links two teams racing in the same race is rejected with an
-  error instead of merging them.
+  without team history until an entry is added. It covers the renames from 2010 onward (the data
+  starts in 2014; 2010–2013 was tested as extra history); seasons before 2010 need the renames of
+  that era, each pointing straight at the root (e.g. `honda` and `brawn` → `mercedes`,
+  `bmw_sauber` → `sauber`). A wrong entry that links two teams racing in the same race is
+  rejected with an error instead of merging them.
+- `retirement_mask` (driver form) and `classified_mask` (the classified label and the position
+  score) disagree on rows with a status `+N Laps` but a `position_text` of `R`: the first counts
+  them as finished, the second as not classified. In the current data that is one row (2014
+  round 1, Bianchi); with the 2010–2013 seasons added there are 7 more. A small quirk, left as it
+  is.
 - Point systems differ per period: double points in the last race of 2014, an extra point for the
   fastest lap in 2019–2024 and sprints from 2021. Points features are therefore not fully
   comparable across seasons.

@@ -97,8 +97,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 #### `features/`
 
 - `groups.py`: one function per feature group, plus the shared `retirement_mask`. `TEAM_LINEAGE`
-  maps renamed, taken-over and returning team ids to the id that started the lineage; `team_form`
-  groups by lineage, so a renamed team keeps its history ([features.md](features.md#team_form)).
+  maps renamed, taken-over and returning team ids to the lineage root (the id the lineage has in
+  the 2014 data); `team_form` groups by lineage, so a renamed team keeps its history
+  ([features.md](features.md#team_form)).
 - `build.py`: `FeatureConfig`, `build_features`, `feature_columns` and `write_feature_table`.
   Models read only the columns from `feature_columns(config)`; the leakage tests in
   `tests/test_features.py` run with all groups enabled, so new groups fall under them
