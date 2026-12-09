@@ -11,15 +11,19 @@ from __future__ import annotations
 import json
 import logging
 import math
-from collections.abc import Callable, Iterable, Mapping
+import os
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from joblib import Parallel, delayed, parallel_config
 
 from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.models.baselines import RacePredictor
+from f1_predictor.models.common import check_threads
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec
 from f1_predictor.output import write_json_if_changed
 from f1_predictor.paths import BACKTESTS_DIR, OUTPUT_DIR, RAW_DIR
@@ -110,14 +114,110 @@ def tuning_candidates() -> list[ModelSpec]:
     return candidates
 
 
-def _predictors(
-    specs: Iterable[ModelSpec], config: FeatureConfig
-) -> dict[str, Callable[[], RacePredictor]]:
-    specs = list(specs)
+def _check_unique_names(specs: Sequence[ModelSpec]) -> None:
     names = [spec.name for spec in specs]
     if len(set(names)) != len(names) or set(names) & set(BASELINE_FACTORIES):
         raise ValueError("Model names must be unique and must not clash with a baseline")
-    return {**BASELINE_FACTORIES, **{spec.name: spec.factory(config) for spec in specs}}
+
+
+def _predictors(
+    specs: Iterable[ModelSpec], config: FeatureConfig, threads: int | None = None
+) -> dict[str, Callable[[], RacePredictor]]:
+    specs = list(specs)
+    _check_unique_names(specs)
+    return {**BASELINE_FACTORIES, **{spec.name: spec.factory(config, threads) for spec in specs}}
+
+
+def _score_spec(
+    data: pd.DataFrame,
+    spec: ModelSpec,
+    config: FeatureConfig,
+    min_train_races: int,
+    threads: int | None,
+) -> pd.DataFrame:
+    """The backtest of one configuration; runs in a worker process when tuning in parallel."""
+    return run_backtest(data, {spec.name: spec.factory(config, threads)}, min_train_races)
+
+
+def _cost(spec: ModelSpec) -> int:
+    """Rough relative training cost, so the slowest configurations start first (Ridge is cheap)."""
+    return int(spec.params.get("max_depth", 0)) * int(spec.params.get("n_estimators", 0))
+
+
+def _scored_specs(
+    data: pd.DataFrame,
+    specs: Sequence[ModelSpec],
+    config: FeatureConfig,
+    min_train_races: int,
+    workers: int,
+    threads: int | None,
+) -> Iterator[pd.DataFrame]:
+    """The backtest frame per configuration, in order of completion.
+
+    With one worker everything runs in this process. Otherwise every configuration is a task for
+    a pool of `workers` processes; loky caps the OpenMP and BLAS threads of each worker at
+    `threads`. Leaving the `with` block (also on an error or Ctrl+C) shuts the pool down.
+    """
+    if workers == 1:
+        for spec in specs:
+            yield _score_spec(data, spec, config, min_train_races, threads)
+        return
+    tasks = (delayed(_score_spec)(data, spec, config, min_train_races, threads) for spec in specs)
+    with (
+        parallel_config(backend="loky", inner_max_num_threads=threads),
+        Parallel(
+            n_jobs=min(workers, len(specs)),
+            batch_size=1,
+            # The feature table is small; without memory mapping workers get ordinary arrays.
+            max_nbytes=None,
+            return_as="generator_unordered",
+        ) as parallel,
+    ):
+        yield from parallel(tasks)
+
+
+def _merge_results(frames: Iterable[pd.DataFrame], order: Sequence[str]) -> pd.DataFrame:
+    """Combine backtest frames in the row order of one sequential `run_backtest` call.
+
+    That order is race by race and within a race the models in `order`. `summarize_backtest`
+    keeps the order in which models first appear, so its summary is the same as well.
+    """
+    position = {name: index for index, name in enumerate(order)}
+    results = pd.concat(list(frames), ignore_index=True)
+    return (
+        results.assign(_position=results["model"].map(position))
+        .sort_values(["season", "round", "_position"], kind="stable")
+        .drop(columns="_position")
+        .reset_index(drop=True)
+    )
+
+
+def _elapsed(start: float) -> str:
+    minutes, seconds = divmod(int(time.perf_counter() - start), 60)
+    return f"{minutes}:{seconds:02d}"
+
+
+def _run_specs(
+    data: pd.DataFrame,
+    specs: Sequence[ModelSpec],
+    config: FeatureConfig,
+    min_train_races: int,
+    workers: int,
+    threads: int | None,
+) -> pd.DataFrame:
+    """Score the baselines and `specs` on the same races; equal to one `run_backtest` call.
+
+    The baselines run in this process (they are fast); the configurations run costliest first,
+    so a slow one does not start last. The progress is logged per finished configuration.
+    """
+    frames = [run_backtest(data, BASELINE_FACTORIES, min_train_races)]
+    pending = sorted(specs, key=_cost, reverse=True)
+    start = time.perf_counter()
+    scored = _scored_specs(data, pending, config, min_train_races, workers, threads)
+    for done, frame in enumerate(scored, start=1):
+        frames.append(frame)
+        log.info("Scored %d/%d configurations (%s elapsed)", done, len(pending), _elapsed(start))
+    return _merge_results(frames, [*BASELINE_FACTORIES, *(spec.name for spec in specs)])
 
 
 def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> dict[str, str]:
@@ -222,18 +322,41 @@ def run_model_tuning(
     candidates: Iterable[ModelSpec] | None = None,
     last_season: int = VALIDATION_LAST_SEASON,
     config: FeatureConfig | None = None,
+    workers: int = 1,
+    threads: int | None = None,
 ) -> pd.DataFrame:
     """Score the tuning grid and the baselines on the validation races and write the summary.
 
     The backtest only gets seasons up to and including `last_season`. That gives the same folds
     as on all data, because features only use earlier races and every fold trains only on
     earlier races; the holdout thus stays outside the choice.
+
+    `workers` configurations are scored at the same time, each with `threads` XGBoost threads
+    (`None`: the predictors' default). The outcome does not depend on either setting.
     """
+    check_threads(workers, "workers")
+    if threads is not None:
+        check_threads(threads)
     config = config or FeatureConfig()
     specs = list(candidates or tuning_candidates())
+    _check_unique_names(specs)
+    cpus = os.cpu_count() or 1
+    if threads is not None and workers * threads > cpus:
+        log.warning(
+            "%d workers x %d threads is more than the %d logical CPUs; that slows the run down",
+            workers,
+            threads,
+            cpus,
+        )
+    log.info(
+        "Scoring %d configurations with %d worker(s) x %s XGBoost thread(s)",
+        len(specs),
+        workers,
+        "default" if threads is None else threads,
+    )
     data = build_features(load_all_results(data_dir), config)
     validation = data.loc[data["season"] <= last_season]
-    results = run_backtest(validation, _predictors(specs, config), min_train_races)
+    results = _run_specs(validation, specs, config, min_train_races, workers, threads)
 
     summary = summarize_backtest(results)
     details = {
@@ -259,14 +382,25 @@ def run_half_life_tuning(
     min_train_races: int = 20,
     last_season: int = VALIDATION_LAST_SEASON,
     config: FeatureConfig | None = None,
+    workers: int = 1,
+    threads: int | None = None,
 ) -> pd.DataFrame:
     """Second tuning stage: the winner per family of `stage_one_summary`, with and without recency.
 
     Scores the winners of the grid and a variant per half-life (`half_life_candidates`) on the
-    validation races, in the same format as `run_model_tuning`.
+    validation races, in the same format and with the same settings as `run_model_tuning`.
     """
     candidates = half_life_candidates(stage_one_winners(stage_one_summary))
-    return run_model_tuning(data_dir, output_path, min_train_races, candidates, last_season, config)
+    return run_model_tuning(
+        data_dir,
+        output_path,
+        min_train_races,
+        candidates,
+        last_season,
+        config,
+        workers=workers,
+        threads=threads,
+    )
 
 
 def summarize_periods(

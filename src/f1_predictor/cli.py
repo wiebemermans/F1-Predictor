@@ -56,6 +56,16 @@ class Suite(StrEnum):
     baselines = "baselines"
 
 
+class Power(StrEnum):
+    low = "low"
+    high = "high"
+
+
+# Worker processes and XGBoost threads per worker for `f1 tune --power` (docs/usage.md). Machine
+# settings, not project configuration: the tuning outcome does not depend on them.
+POWER_PRESETS: dict[Power, tuple[int, int]] = {Power.low: (4, 1), Power.high: (4, 3)}
+
+
 @app.callback()
 def main(
     ctx: typer.Context,
@@ -159,14 +169,34 @@ def tune(
             "recorded output/backtests/model_tuning.csv",
         ),
     ] = False,
+    power: Annotated[
+        Power,
+        typer.Option(
+            help="low: 4 workers x 1 thread, the machine stays usable; high: "
+            f"{POWER_PRESETS[Power.high][0]} workers x {POWER_PRESETS[Power.high][1]} threads"
+        ),
+    ] = Power.low,
+    workers: Annotated[
+        int | None,
+        typer.Option(min=1, help="Configurations scored at the same time; overrides --power"),
+    ] = None,
+    threads: Annotated[
+        int | None,
+        typer.Option(min=1, help="XGBoost threads per worker; overrides --power"),
+    ] = None,
 ) -> None:
-    """Choose hyperparameters on the validation races (2015-2021); takes about 2 hours 15.
+    """Choose hyperparameters on the validation races (2015-2021), in parallel worker processes.
 
     The grid is followed by a second stage that scores the winner per family with and without
-    recency weights (half-life).
+    recency weights (half-life). The outcome does not depend on --power, --workers or --threads.
     """
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
+    preset_workers, preset_threads = POWER_PRESETS[power]
+    settings = {
+        "workers": preset_workers if workers is None else workers,
+        "threads": preset_threads if threads is None else threads,
+    }
     grid_path = BACKTESTS_DIR / "model_tuning.csv"
     if half_life_only and not grid_path.exists():
         _fail(f"{grid_path} not found. Run `f1 tune` first to record the grid.")
@@ -174,9 +204,11 @@ def tune(
         if half_life_only:
             summary = pd.read_csv(grid_path)
         else:
-            summary = run_model_tuning(min_train_races=min_train_races, config=project.features)
+            summary = run_model_tuning(
+                min_train_races=min_train_races, config=project.features, **settings
+            )
         half_life_summary = run_half_life_tuning(
-            summary, min_train_races=min_train_races, config=project.features
+            summary, min_train_races=min_train_races, config=project.features, **settings
         )
     except FileNotFoundError as error:
         _fail(f"{error}. {MISSING_DATA_HINT}")

@@ -10,7 +10,8 @@ from typer.testing import CliRunner
 
 from f1_predictor import cli
 from f1_predictor.config import load_config
-from f1_predictor.evaluation.backtest import BASELINE_FACTORIES
+from f1_predictor.data.load import load_all_results
+from f1_predictor.evaluation.backtest import BASELINE_FACTORIES, run_backtest
 from f1_predictor.evaluation.model_selection import (
     HALF_LIVES,
     SUMMARY_COLUMNS,
@@ -440,6 +441,69 @@ def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
     assert families["xgb_ranker_d2_n5_all"] == "xgb_ranker"
 
 
+def test_run_model_tuning_equals_one_sequential_backtest_and_logs_progress(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    raw_dir = _raw_dir(tmp_path)
+    output_path = tmp_path / "model_tuning.csv"
+    data = build_features(load_all_results(raw_dir))
+    validation = data.loc[data["season"] <= 2021]
+    factories = {**BASELINE_FACTORIES, **{spec.name: spec.factory() for spec in SMALL_SPECS}}
+    expected = summarize_backtest(run_backtest(validation, factories, 2))
+
+    # The configurations run costliest first (not in candidate order), so this also checks that
+    # the scores are put back in the order of one sequential backtest.
+    summary = run_model_tuning(raw_dir, output_path, 2, candidates=SMALL_SPECS, last_season=2021)
+
+    pd.testing.assert_frame_equal(summary[SUMMARY_COLUMNS], expected)
+    assert "Scored 3/3 configurations" in caplog.text
+    assert "3 configurations with 1 worker(s) x default XGBoost thread(s)" in caplog.text
+
+
+def test_parallel_tuning_writes_the_same_file_as_sequential_tuning(tmp_path):
+    raw_dir = _raw_dir(tmp_path)
+    sequential_path = tmp_path / "sequential.csv"
+    parallel_path = tmp_path / "parallel.csv"
+
+    run_model_tuning(raw_dir, sequential_path, 2, candidates=SMALL_SPECS, last_season=2021)
+    run_model_tuning(
+        raw_dir,
+        parallel_path,
+        2,
+        candidates=SMALL_SPECS,
+        last_season=2021,
+        workers=2,
+        threads=1,
+    )
+
+    assert parallel_path.read_bytes() == sequential_path.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"workers": 0}, "workers must be a whole number"),
+        ({"workers": True}, "workers must be a whole number"),
+        ({"threads": 0}, "threads must be a whole number"),
+        ({"candidates": [SMALL_SPECS[0], SMALL_SPECS[0]]}, "unique"),
+    ],
+)
+def test_run_model_tuning_rejects_invalid_settings_before_loading_data(tmp_path, settings, message):
+    with pytest.raises(ValueError, match=message):
+        run_model_tuning(tmp_path, tmp_path / "tuning.csv", 2, **settings)
+
+
+def test_run_model_tuning_warns_when_workers_times_threads_exceed_the_cpus(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+
+    # The warning comes before loading the data, so an empty data folder suffices.
+    with pytest.raises(FileNotFoundError):
+        run_model_tuning(tmp_path, tmp_path / "tuning.csv", 2, workers=3, threads=2)
+
+    assert "3 workers x 2 threads is more than the 4 logical CPUs" in caplog.text
+
+
 def test_run_half_life_tuning_scores_the_winners_on_validation_seasons(tmp_path):
     raw_dir = _raw_dir(tmp_path)
     output_path = tmp_path / "output" / "model_tuning_half_life.csv"
@@ -616,10 +680,12 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     following = runner.invoke(cli.app, ["tune"])
 
     assert following.exit_code == 0, following.output
-    assert calls == [{"min_train_races": 20, "config": load_config().features}]
+    # Without options the low preset: 4 workers x 1 thread, for both stages.
+    expected = {"min_train_races": 20, "config": load_config().features, "workers": 4, "threads": 1}
+    assert calls == [expected]
     assert len(half_life_calls) == 1
     assert half_life_calls[0][0] is summary
-    assert half_life_calls[0][1] == {"min_train_races": 20, "config": load_config().features}
+    assert half_life_calls[0][1] == expected
     assert "The configuration follows the selection rules" in caplog.text
 
     caplog.clear()
@@ -655,6 +721,49 @@ def test_cli_tune_half_life_only_reads_the_recorded_grid_and_skips_it(monkeypatc
     assert len(half_life_calls) == 1
     pd.testing.assert_frame_equal(half_life_calls[0][0], grid)
     assert "The configuration follows the selection rules" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ([], cli.POWER_PRESETS[cli.Power.low]),
+        (["--power", "high"], cli.POWER_PRESETS[cli.Power.high]),
+        (["--workers", "6"], (6, cli.POWER_PRESETS[cli.Power.low][1])),
+        (["--power", "high", "--threads", "2"], (cli.POWER_PRESETS[cli.Power.high][0], 2)),
+        (["--workers", "8", "--threads", "1"], (8, 1)),
+    ],
+)
+def test_cli_tune_takes_workers_and_threads_from_the_preset_or_the_options(
+    monkeypatch, options, expected
+):
+    settings = []
+    monkeypatch.setattr(
+        cli,
+        "run_half_life_tuning",
+        lambda summary, **kw: (
+            settings.append((kw["workers"], kw["threads"]))
+            or _half_life_summary(summary, half_life_mae_gain=0.1)
+        ),
+    )
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only", *options])
+
+    assert result.exit_code == 0, result.output
+    assert settings == [expected]
+
+
+@pytest.mark.parametrize("options", [["--workers", "0"], ["--threads", "0"], ["--power", "max"]])
+def test_cli_tune_rejects_invalid_parallel_settings(monkeypatch, options):
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only", *options])
+
+    assert result.exit_code == 2
+
+
+def test_power_presets_cover_every_power_level():
+    assert set(cli.POWER_PRESETS) == set(cli.Power)
+    assert cli.POWER_PRESETS[cli.Power.low] == (4, 1)
 
 
 def test_cli_tune_half_life_only_fails_without_a_recorded_grid(tmp_path, monkeypatch, caplog):
