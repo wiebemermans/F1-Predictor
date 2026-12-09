@@ -25,20 +25,19 @@ Personal project to predict the outcome of F1 races. Check off the tasks (`- [x]
 | 8-9 | Config, CLI, tests | 1-2 weekends |
 | 10 | Automation | 1 weekend |
 | 11 | Cleanup and reorganization | 1 weekend (in two parts) |
-| 12 | Extensions: odds and Elo | 2-3 weekends |
-| 13 | Website (portable F1 page) | 1-2 weekends |
-| 14 | Polish and release | 1 weekend |
+| 12 | Model quality | 1-2 weekends |
+| 13 | Extensions: odds and Elo | 2-3 weekends |
+| 14 | Website (portable F1 page) | 1-2 weekends |
+| 15 | Polish and release | 1 weekend |
 | – | Backlog (optional ideas) | – |
 
 Plan on roughly 3-4 months as a hobby project.
 
-**Why this order:** the website comes deliberately late. First the repo is cleaned up (phase 11),
-then come extensions that produce something worth showing (phase 12). Only then is the page
-built, at a moment when there is enough content and the output paths are fixed.
+**Why this order:** the website comes deliberately late. First the repo is cleaned up (phase 11) and the model is improved with what is already there (phase 12), then come extensions that produce something worth showing (phase 13). Only then is the page built, at a moment when there is enough content and the output paths are fixed.
 
 ## Target structure of the repo
 
-This is what the repo looks like after phase 11 (cleanup). The website from phase 13 is added later.
+This is what the repo looks like after phase 11 (cleanup). The website from phase 14 is added later.
 
 ```
 f1-predictor/
@@ -47,7 +46,8 @@ f1-predictor/
 │   └── workflows/
 │       ├── ci.yml              # tests + linting on every push and pull request
 │       ├── predict.yml         # every 1.5 hours Fri-Sun: fetch data + predict next race + top 3 in README
-│       └── post-race.yml       # after the race: result, backtests, prediction vs. reality + position score in README
+│       ├── post-race.yml       # after the race: result, backtests, prediction vs. reality + position score in README
+│       └── tune.yml            # by hand: tuning on Linux, results to the branch it runs on
 ├── config/
 │   └── config.yaml         # seasons, features, chosen models, backtest
 ├── src/f1_predictor/
@@ -357,7 +357,7 @@ only commit if Jolpica corrects a result.)
 
 - [x] Delete branches that are already merged into `main` (locally and on `origin`) as soon as part 1 is merged; turn on "Automatically delete head branches" on GitHub (setting of the repo owner; it was already on and `origin` only has `main`, and the three merged local branches `chore/english-translation`, `feat/readme-result` and `fix/translation-followups` were deleted on 2026-12-07)
 - [x] Remove `notebooks/` (the findings are in [`docs/data_schema.md`](docs/data_schema.md) and [`docs/data_pipeline.md`](docs/data_pipeline.md): API structure, numbers as text and pagination per row) and remove the dev dependency `jupyter` (`uv.lock` loses 84 packages; not a single remaining package changes version)
-- [x] Trim `.gitignore` to the rules that apply to this project (was ~200 lines of GitHub template, now 29 lines with group comments; `/site` was removed, because it would ignore the website folder from phase 13; no tracked file is ignored and the same local files remain ignored)
+- [x] Trim `.gitignore` to the rules that apply to this project (was ~200 lines of GitHub template, now 29 lines with group comments; `/site` was removed, because it would ignore the website folder from phase 14; no tracked file is ignored and the same local files remain ignored)
 - [x] Remove `tests/test_smoke.py` (every other test already imports the package; the test overview in [`docs/testing.md`](docs/testing.md) is updated)
 
 **Code structure**
@@ -389,7 +389,32 @@ the README leads a new reader to the right docs without detours.
 
 ---
 
-## Phase 12: Extensions: odds and Elo (±2-3 weekends)
+## Phase 12: Model quality (±1-2 weekends)
+
+**Goal:** improve what is there before adding more: fix inputs that are wrong, take noise out of the training labels and make one platform the source of the tuning. Same rules as phases 5-7: no leakage, choices made on the validation seasons (≤ 2021), the holdout (≥ 2022) only for reporting.
+
+**Why now:** the final model beats the qualifying order by about 0.07 positions MAE on the validation races and 0.10 on the holdout (about two standard errors), and the four model families are within noise of each other ([model.md](docs/model.md#comparison-with-the-baselines)). More models or feature groups are unlikely to change that; cleaner input and one platform make every reported number more trustworthy.
+
+**Tuning on Linux**
+
+- [ ] Manual workflow `.github/workflows/tune.yml` (`workflow_dispatch` only): `f1 fetch` and `f1 tune` on the Linux runner, commits `model_tuning.csv` and `model_tuning_half_life.csv` to the branch it runs on and refuses to run on `main`; copying the choice into `config/config.yaml` stays a human step
+- [ ] Linux baseline tune of the unchanged code: record the platform effect (Windows → Linux) per family before the changes below
+
+**Input and labels**
+
+- [ ] Team lineage in `team_form`: a renamed team keeps its history (e.g. `racing_point` → `aston_martin`), and a returning `constructor_id` no longer picks up stale races (Sauber's team form at the start of 2024 came from its 2018 races, not from the `alfa` years); tests and a before/after feature backtest in the experiment log
+- [ ] Optional training on classified finishers only (`label: classified`) for every model family: retirements, non-starters and disqualifications (about 15% of the rows) no longer teach the model a back-of-field position; scored in the full tuning grid on the validation races; tests
+
+**Re-tune and report**
+
+- [ ] Final tune on Linux; configuration by the selection rules; backtests regenerated on Linux
+- [ ] **Documentation updated:** the tune workflow in [`docs/automation.md`](docs/automation.md) and [`docs/remote_compute.md`](docs/remote_compute.md); team lineage and the experiment log in [`docs/features.md`](docs/features.md); the `label` option, the Linux tuning and the new results in [`docs/model.md`](docs/model.md); configuration in [`docs/usage.md`](docs/usage.md); tests in [`docs/testing.md`](docs/testing.md).
+
+**Done when:** tuning, backtests and automation all run on Linux; renamed teams keep their history; the `label` option has been fairly tuned on the validation races; the docs say which change did what, also when nothing helped.
+
+---
+
+## Phase 13: Extensions: odds and Elo (±2-3 weekends)
 
 **Goal:** make the project richer with results worth showing, before the website
 is built. Each extension follows the same rules as phases 5-7: no leakage, choices made on the validation seasons (≤ 2021), the holdout (≥ 2022) only for reporting.
@@ -431,7 +456,7 @@ compared with the existing model, and the automation delivers both without manua
 
 ---
 
-## Phase 13: Website: portable F1 page (±1-2 weekends)
+## Phase 14: Website: portable F1 page (±1-2 weekends)
 
 **Goal:** a static page that explains the F1 predictor and shows the results, independent of where
 it ultimately runs.
@@ -450,7 +475,7 @@ Possible places, without the page itself changing:
 - [ ] Static page (HTML, CSS, a little JavaScript) in its own folder, e.g. `site/`, without a build step or framework
 - [ ] Portable: only relative paths, the data URL in one variable, nothing that only works on GitHub Pages; the page works under any subpath
 - [ ] Reads only the JSON from `output/` (contract in [`docs/usage.md`](docs/usage.md)), never Python code or CSVs
-- [ ] Show: prediction of the next race (with odds from phase 12), model vs. baselines from the backtest, history of predictions vs. result, Elo ranking
+- [ ] Show: prediction of the next race (with odds from phase 13), model vs. baselines from the backtest, history of predictions vs. result, Elo ranking
 - [ ] Explanation in plain language: what the model does, the prediction moment, how the backtest works, and what the model does not know
 - [ ] Shows when the data was last updated (`generated_at`) and clearly reports when there is no prediction yet
 - [ ] Charts only if they add something (e.g. Chart.js); no Streamlit or other server app
@@ -467,7 +492,7 @@ changes, and is automatically up to date after every race.
 
 ---
 
-## Phase 14: Polish and release (±1 weekend)
+## Phase 15: Polish and release (±1 weekend)
 
 - [ ] README: what it does, link and screenshot of the site, the backtest results (a short summary with a link to `docs/model.md`, which remains the only place with the figures), installation and usage, project structure (link to `docs/development.md`), methodology, limitations
 - [ ] Badges: the CI status is already there; still add Python version and license
@@ -486,10 +511,10 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 - [ ] Predict qualifying with practice data (FP1-FP3)
 - [x] Keep qualifying times (Q1-Q3) and the gap to the pole sitter as a feature (feature group `quali_pace`, 2026-12-08): no gain in the feature backtest, also not in a validation preview of the final model ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08)); after a new tune (160 configurations) Ridge and the XGBoost regression use it, the final model `xgb_ranker_d2_n50_all` does not ([model.md](docs/model.md#tuning-result))
 - [x] Weigh recent races more heavily (sample weights with a half-life), because of regulation changes (`half_life` per model family and a second tuning stage `f1 tune --half-life-only`, 2026-12-08): every half-life (12, 24, 48 and 96 races) made every family worse on the validation races, so nothing is configured and the final model stays `xgb_ranker_d2_n50_all`; whether it helps right after a regulation change cannot be measured yet, because 2022 and 2026 are in the holdout ([model.md](docs/model.md#second-stage-recency-weights))
-- [ ] More history before 2014 (e.g. from 2010: no refuelling and today's points system), because the half-life stage showed that older races still help the models. First a cheap preview: fetch 2010–2013 into a separate data folder, so `data/` and `output/` stay unchanged, and score the four current tuned models on the same 140 validation races (2015–2021) with the extra history (about 15–25 min). Only a clear gain is worth a full re-tune (about 1.9× as long, roughly 3.5 h on the current laptop). Check first that the features handle the older seasons: V8 engines, the older `status` values, the qualifying format and missing qualifying times
-- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 12 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08))
-- [ ] Decide on which platform `f1 tune` runs: it ran on Windows, the automation runs on Linux, and XGBoost scores differ between the two; for the regression even the order of its two best configurations reverses ([model.md](docs/model.md#tuning-result))
-- [ ] Run the heavy commands (`f1 tune` and the backtests after it) on another machine, so the laptop stays free: first a manual tuning workflow on GitHub Actions (free for this public repository, roughly 10–25 min, results as a pull request), later the same CLI on a home server; low priority on the laptop already helps now. Running it on Linux also settles the platform item above ([remote_compute.md](docs/remote_compute.md))
+- [ ] More history before 2014 (e.g. from 2010: no refuelling and today's points system), because the half-life stage showed that older races still help the models. First a cheap preview: fetch 2010–2013 into a separate data folder, so `data/` and `output/` stay unchanged, and score the four current tuned models on the same 140 validation races (2015–2021) with the extra history (about 15–25 min). Only a clear gain is worth a full re-tune (about 1.9× as long, roughly 3.5 h on the current laptop). Check first that the features handle the older seasons: V8 engines, the older `status` values, the qualifying format and missing qualifying times. The team lineage in `team_form` (phase 12) then needs the renames of that era too.
+- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 13 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/features.md#gap-to-pole-quali_pace-2026-12-08))
+- [ ] Decide on which platform `f1 tune` runs: it ran on Windows, the automation runs on Linux, and XGBoost scores differ between the two; for the regression even the order of its two best configurations reverses ([model.md](docs/model.md#tuning-result)) (picked up in [phase 12](#phase-12-model-quality-1-2-weekends): tuning moves to Linux)
+- [ ] Run the heavy commands (`f1 tune` and the backtests after it) on another machine, so the laptop stays free: first a manual tuning workflow on GitHub Actions (free for this public repository, roughly 10–25 min, results as a pull request), later the same CLI on a home server; low priority on the laptop already helps now. Running it on Linux also settles the platform item above ([remote_compute.md](docs/remote_compute.md)) (the GitHub Actions part is picked up in [phase 12](#phase-12-model-quality-1-2-weekends))
 - [ ] Weather data (e.g. Open-Meteo, free) and rain chance as a feature
 - [ ] Tire strategy and lap times from practice (FP2 long runs), e.g. via FastF1
 - [ ] Model comparison: LightGBM, CatBoost
