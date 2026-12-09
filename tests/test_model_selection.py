@@ -136,6 +136,24 @@ def _half_life_summary(grid: pd.DataFrame, half_life_mae_gain: float = -0.1) -> 
     return pd.concat(rows, ignore_index=True)
 
 
+def _without_half_life(spec: ModelSpec) -> ModelSpec:
+    """The grid configuration behind `spec`: the same, without recency weights."""
+    plain = {key: value for key, value in spec.params.items() if key != "half_life"}
+    return ModelSpec(spec.family, spec.feature_set, plain)
+
+
+def _configured_half_life_summary(grid: pd.DataFrame) -> pd.DataFrame:
+    """A second stage on `grid` in which exactly the models of `config/config.yaml` win.
+
+    Weighted models are worse by default; the configured ones (with or without a half-life) get
+    the lowest MAE, so the CLI tests keep working whatever half-life the configuration has.
+    """
+    configured = {spec.name for spec in load_config().model.tuned.values()}
+    summary = _half_life_summary(grid, half_life_mae_gain=0.1)
+    summary.loc[summary["model"].isin(configured), "mae_positions"] -= 0.2
+    return summary
+
+
 @pytest.fixture
 def recorded_grid(tmp_path, monkeypatch):
     """A recorded tuning grid that is consistent with `config/config.yaml`; `f1 tune` reads it.
@@ -145,8 +163,8 @@ def recorded_grid(tmp_path, monkeypatch):
     models have the lowest MAE, and the final model also the highest podium overlap.
     """
     config = load_config()
-    summary = _grid_summary(list(config.model.tuned.values()))
-    final = config.model.tuned[config.model.final].name
+    summary = _grid_summary([_without_half_life(spec) for spec in config.model.tuned.values()])
+    final = _without_half_life(config.model.tuned[config.model.final]).name
     summary.loc[summary["model"] == final, "podium_overlap"] = 2.5
     folder = tmp_path / "recorded"
     folder.mkdir()
@@ -893,7 +911,7 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
     assert calls["features"] == {"min_train_races": 20, "config": config.features}
     assert calls["models"]["models"] == config.model.tuned
     # Two models in two periods (holdout and all).
-    assert calls["json"] == (4, "xgb_ranker_d2_n50_all")
+    assert calls["json"] == (4, "xgb_ranker_d2_n50_classified_all")
 
 
 def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
@@ -902,7 +920,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     caplog.set_level(logging.INFO)
     # A recorded tuning run as outcome; the real grid takes minutes, not a unit test.
     summary = recorded_grid
-    half_life_summary = _half_life_summary(summary, half_life_mae_gain=0.1)
+    half_life_summary = _configured_half_life_summary(summary)
     calls, half_life_calls = [], []
     monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: calls.append(kw) or summary)
     monkeypatch.setattr(
@@ -953,8 +971,7 @@ def test_cli_tune_half_life_only_reads_the_recorded_grid_and_skips_it(
         cli,
         "run_half_life_tuning",
         lambda summary, **kw: (
-            half_life_calls.append((summary, kw))
-            or _half_life_summary(summary, half_life_mae_gain=0.1)
+            half_life_calls.append((summary, kw)) or _configured_half_life_summary(summary)
         ),
     )
 

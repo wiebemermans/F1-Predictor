@@ -41,7 +41,7 @@ def _write(tmp_path, raw) -> str:
 def test_committed_config_loads_with_tuned_choices():
     config = load_config()
 
-    assert config.final_spec.name == "xgb_ranker_d2_n50_all"
+    assert config.final_spec.name == "xgb_ranker_d2_n50_classified_all"
     assert list(config.model.tuned) == ["ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"]
     assert config.features == FeatureConfig()
     assert config.backtest.min_train_races == 20
