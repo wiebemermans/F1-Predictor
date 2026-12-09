@@ -15,7 +15,7 @@ from f1_predictor.features.build import (
     group_columns,
     write_feature_table,
 )
-from f1_predictor.features.groups import QUALI_GAP_CAP, retirement_mask
+from f1_predictor.features.groups import QUALI_GAP_CAP, TEAM_LINEAGE, retirement_mask
 
 POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 
@@ -279,6 +279,70 @@ def test_team_form_ignores_teammate_result_in_same_race():
     modified = build_features(changed, config).loc[is_second_race, columns]
 
     pd.testing.assert_frame_equal(original, modified)
+
+
+def _team_race(season: int, round_: int, team: str, team_finishes: list[int]) -> pd.DataFrame:
+    """Race of `team` (drivers `<team>_0`, `<team>_1`) against a fixed team `other`."""
+    other = [position for position in range(1, 5) if position not in team_finishes]
+    return _race(
+        season,
+        round_,
+        team_finishes + other,
+        drivers=[f"{team}_0", f"{team}_1", "other_0", "other_1"],
+        teams=[team, team, "other", "other"],
+    )
+
+
+def test_team_form_continues_across_a_rename():
+    data = _data(
+        _team_race(2020, 1, "racing_point", [1, 2]),
+        _team_race(2020, 2, "racing_point", [3, 4]),
+        _team_race(2021, 1, "aston_martin", [1, 3]),
+    )
+
+    features = build_features(data, FeatureConfig(groups=("team_form",)))
+
+    assert _value(features, 2021, 1, "aston_martin_0", "team_finish_mean_3") == 2.5
+    assert _value(features, 2021, 1, "aston_martin_1", "team_points_mean_3") == 35.0
+    # The other team has an unchanged id and the usual history.
+    assert _value(features, 2021, 1, "other_0", "team_points_mean_3") == 35.0
+    # The raw `constructor_id` stays as it was.
+    assert data["constructor_id"].tolist().count("racing_point") == 4
+
+
+def test_team_form_of_a_returning_id_uses_the_team_that_raced_in_between():
+    data = _data(
+        _team_race(2018, 1, "sauber", [1, 2]),
+        _team_race(2019, 1, "alfa", [3, 4]),
+        _team_race(2020, 1, "sauber", [1, 3]),
+    )
+
+    features = build_features(data, FeatureConfig(groups=("team_form",), form_windows=(1, 2)))
+
+    # The last race was by `alfa` (15 + 12 points); the stale `sauber` race does not count alone.
+    assert _value(features, 2020, 1, "sauber_0", "team_points_mean_1") == 27.0
+    assert _value(features, 2020, 1, "sauber_0", "team_finish_mean_1") == 3.5
+    assert _value(features, 2020, 1, "sauber_0", "team_points_mean_2") == 35.0
+    # The first `alfa` race continues from `sauber`.
+    assert _value(features, 2019, 1, "alfa_0", "team_points_mean_1") == 43.0
+
+
+def test_team_form_of_a_team_without_lineage_starts_without_history():
+    data = _data(
+        _team_race(2023, 1, "haas", [1, 2]),
+        _team_race(2024, 1, "cadillac", [1, 2]),
+        _team_race(2024, 2, "haas", [3, 4]),
+    )
+
+    features = build_features(data, FeatureConfig(groups=("team_form",)))
+
+    assert math.isnan(_value(features, 2024, 1, "cadillac_0", "team_points_mean_3"))
+    assert _value(features, 2024, 2, "haas_0", "team_points_mean_3") == 43.0
+
+
+def test_team_lineage_map_has_no_chains_or_self_references():
+    assert all(root not in TEAM_LINEAGE for root in TEAM_LINEAGE.values())
+    assert all(constructor != root for constructor, root in TEAM_LINEAGE.items())
 
 
 def test_championship_uses_earlier_rounds_of_same_season_only():
