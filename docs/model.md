@@ -57,7 +57,9 @@ them, in words. The figures are those of the final state of the 2026 season (run
   (2^label − 1): the winner counts about twice as much as P2, and the back of the field hardly
   at all. This variant was added to investigate the winner problem from the
   [experiment log](features.md#experiment-log).
-- **Labels.** The official classification is also used for retirements, as in the metrics.
+- **Labels.** By default the official classification is also used for retirements, as in the
+  metrics. The optional hyperparameter `label: classified` trains on classified finishers only
+  ([Hyperparameters](#hyperparameters)).
 - **Feature sets** (`FEATURE_SETS` in [train.py](../src/f1_predictor/models/train.py)):
 
   | Feature set | Groups | Features |
@@ -108,11 +110,32 @@ races, and a live prediction still equals the backtest fold of that race.
 - **XGBoost regression:** one weight per row.
 - **Both rankers:** one weight per race (query group).
 - **Names and output.** `half_life` is abbreviated to `h` and always comes last among the
-  parameters: `xgb_ranker_d2_n50_h24_all`. It is not passed to XGBoost, but it is in the `params`
+  parameters (after `classified`, below): `xgb_ranker_d2_n50_h24_all`. It is not passed to XGBoost, but it is in the `params`
   of the model metadata and of the prediction JSON, for weighted models only. Unweighted models
   have the same names and output as before, so the JSON needs no `schema_version` bump.
 - **Tuned, not used.** In the second stage of 2026-12-08 no family chose a half-life, so no
   `half_life` is configured: see [the second stage](#second-stage-recency-weights).
+
+**Training on classified finishers (`label: classified`).** Every family accepts an optional
+hyperparameter `label`, whose only value is `classified`. Retirements, non-starters and
+disqualifications are about 15% of the rows, and their official position (a front-row starter who
+retired is labelled about 18) teaches the model a back-of-field position that says nothing about
+pace. With `label: classified` the model trains only on the classified finishers, with their rank
+within the race, renumbered 1..k, as the target. Classified uses the same definition as the
+[position score](evaluation.md#position-score): a numeric `position_text` and a status other than
+disqualified or excluded (`classified_mask` and `training_rows` in
+[common.py](../src/f1_predictor/models/common.py)). The rankers build their label from that rank
+as before.
+
+- **Prediction and evaluation are unchanged.** Every driver in the race is still ranked, including
+  those who will retire, and the MAE still counts retirements at their official position. Only
+  the training rows and their target differ, and they come from earlier races, so nothing leaks.
+- **Names and output.** The value is its own name segment after the other parameters and before
+  `h`: `xgb_ranker_d2_n50_classified_h24_all`, `ridge_a10_classified_all`. It is in the `params`
+  of the model metadata and the prediction JSON for models that use it. Models without the
+  parameter keep their names and output, so the JSON needs no `schema_version` bump.
+- **Metadata.** The field with the number of training rows in the model metadata still counts all
+  rows of the training races, not the classified rows the model actually fits on.
 
 ## Tuning and evaluation protocol
 
@@ -131,14 +154,15 @@ test race is predicted by a model trained on all earlier races, with `min_train_
 
 **Grid** (`tuning_candidates` in
 [model_selection.py](../src/f1_predictor/evaluation/model_selection.py)), each with all four feature
-sets, 160 configurations in total:
+sets and each with and without `label: classified`, 320 configurations in total (the 160 earlier
+ones, each also scored with the classified label):
 
 | Family | Parameters | Configurations |
 |---|---|---:|
-| Ridge | `alpha` ∈ {0.1, 1, 10, 100} | 16 |
-| XGBoost regression | `max_depth` ∈ {1, 2, 3, 4} × `n_estimators` ∈ {50, 100, 300} | 48 |
-| XGBoost ranker (pairwise) | same | 48 |
-| XGBoost ranker (ndcg) | same | 48 |
+| Ridge | `alpha` ∈ {0.1, 1, 10, 100} | 32 |
+| XGBoost regression | `max_depth` ∈ {1, 2, 3, 4} × `n_estimators` ∈ {50, 100, 300} | 96 |
+| XGBoost ranker (pairwise) | same | 96 |
+| XGBoost ranker (ndcg) | same | 96 |
 
 **How the grid came to be this way**
 
@@ -157,17 +181,24 @@ sets, 160 configurations in total:
    ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)). The whole grid of 160
    configurations was run again (on Windows, like the earlier runs), in 1 h 56 min. The 80
    existing configurations gave exactly the same scores.
+5. The optional hyperparameter `label: classified` ([Hyperparameters](#hyperparameters)) doubled
+   the grid to 320 configurations: each of the 160 earlier ones is now scored without and with it.
+   The scores of that grid are in [Tuning result](#tuning-result).
 
 **Selection rules**, both on the validation races only:
 
 1. **Hyperparameters** (`select_tuned_models`): per family, the configuration with the lowest
    average MAE. On a tie, the simplest: fewer features, then shallower trees, fewer trees and
-   stronger regularization, and without recency weights before a longer half-life. This rule was
+   stronger regularization, then the official finish position before `label: classified`, and
+   without recency weights before a longer half-life. This rule was
    fixed before the holdout was examined, also for the ndcg ranker. Choosing on the share of
    correct winners over 140 races would mostly select noise: one race is 0.7 percentage points. MAE looks at the whole field and is more stable.
 2. **Final model** (`select_final_model`): of the four chosen configurations, the one with the
    highest average podium overlap (the best top-3 prediction). On a tie, the highest share of
    correct winners decides, then the lowest MAE.
+
+A tuning summary from an older grid (one that lacks configurations of the current grid) is
+rejected with an error that says to rerun `f1 tune`.
 
 **About rule 2.** It was first "the family with the lowest validation MAE". On 2026-11-24 it was
 replaced by the podium rule, because the top 3 is the most important goal of the prediction.
@@ -551,7 +582,7 @@ that race in the backtest, also for a race that has already been run. See [usage
 
 ```powershell
 uv run f1 fetch      # refreshes the current season
-uv run f1 tune       # ~9 min, ~7 min with --power high (160 configurations, then the half-life stage)
+uv run f1 tune       # 320 configurations, then the half-life stage: ~18 min, ~14 min with --power high (estimates, ~2x the 160-configuration runs)
 uv run f1 tune --half-life-only   # ~1 min: only the half-life stage, on the recorded grid
 uv run f1 backtest   # ~1 min
 uv run f1 train      # seconds
@@ -686,8 +717,7 @@ model-races (Windows against Linux).
 - **Interpretation.** The interpretation is in-sample and describes one model, trained on all
   data.
 - **Features.** All limitations of the features also apply here (see
-  [features.md](features.md#limitations)): no weather, strategy or late grid penalties, and no
-  linking of team IDs on name changes. The gap to pole is used by Ridge and the XGBoost
+  [features.md](features.md#limitations)): no weather, strategy or late grid penalties. The gap to pole is used by Ridge and the XGBoost
   regression, not by the final model.
 - **Late qualifying times.** Jolpica had no qualifying times for 2025 round 6 and 2026 round 22,
   so the gap is NaN in those races. If times are missing when a model with the gap predicts live
@@ -707,7 +737,8 @@ model-races (Windows against Linux).
   `uv run f1 tune --half-life-only` after a change to the grid or the features; the question
   whether weighting helps right after a regulation change can only be answered once a later
   reset falls in the validation period.
-- **Stronger features:** linking team IDs across name changes. The gap to pole was measured on
+- **Stronger features:** linking team IDs across name changes is done
+  ([team lineage](features.md#team-lineage-team_form-2026-12-09)). The gap to pole was measured on
   2026-12-08 and added nothing on top of the qualifying position
   ([experiment log](features.md#gap-to-pole-quali_pace-2026-12-08)). In the tune of the same day
   Ridge and the XGBoost regression chose it, the final model did not

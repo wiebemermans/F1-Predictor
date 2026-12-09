@@ -96,7 +96,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 #### `features/`
 
-- `groups.py`: one function per feature group, plus the shared `retirement_mask`.
+- `groups.py`: one function per feature group, plus the shared `retirement_mask`. `TEAM_LINEAGE`
+  maps renamed, taken-over and returning team ids to the id that started the lineage; `team_form`
+  groups by lineage, so a renamed team keeps its history ([features.md](features.md#team_form)).
 - `build.py`: `FeatureConfig`, `build_features`, `feature_columns` and `write_feature_table`.
   Models read only the columns from `feature_columns(config)`; the leakage tests in
   `tests/test_features.py` run with all groups enabled, so new groups fall under them
@@ -115,10 +117,13 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   (4). The thread count is the runtime argument `threads`, passed to XGBoost as `n_jobs` and kept
   out of `params`.
 - `common.py`: shared input checks for predictors that train on feature columns (also
-  `check_threads` for thread and worker counts), and the recency weights (`check_half_life`,
-  `race_ordinal`, `recency_weights`) behind the optional `half_life` hyperparameter.
+  `check_threads` for thread and worker counts), the recency weights (`check_half_life`,
+  `race_ordinal`, `recency_weights`) behind the optional `half_life` hyperparameter, and
+  `classified_mask` (with `NOT_CLASSIFIED_STATUSES`) and the training label helpers
+  (`check_label`, `training_rows`) behind the optional `label: classified` hyperparameter.
 - `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters,
-  `subsample` and `n_jobs`; `predictor`/`factory` take an optional `threads`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
+  `subsample` and `n_jobs`; accepts the optional `half_life` and `label` (`classified`), which
+  are part of the model name; `predictor`/`factory` take an optional `threads`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
   runs, a new group gets its own feature set in the grid) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
 - `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
@@ -129,12 +134,13 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 #### `evaluation/`
 
-- `metrics.py`: `score_race`, `METRIC_COLUMNS` and the position score (`classified_mask`,
-  `classified_ranks`, `position_score`).
+- `metrics.py`: `score_race`, `METRIC_COLUMNS` and the position score (`classified_ranks`,
+  `position_score`; `classified_mask` lives in `models/common.py` and is used here).
 - `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` and
   `run_feature_backtest` (cumulative feature groups).
-- `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid,
-  `run_model_tuning` (validation seasons only; `workers` configurations at the same time in a loky
+- `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid (every
+  configuration without and with `label: classified`, 320 in total; a tuning summary from an older
+  grid is rejected with an error to rerun `f1 tune`), `run_model_tuning` (validation seasons only; `workers` configurations at the same time in a loky
   process pool, merged back into the order of one sequential backtest, with optional checkpoints
   per configuration for resuming), the second tuning stage with recency weights
   (`HALF_LIVES`, `stage_one_winners`, `half_life_candidates`, `run_half_life_tuning`),

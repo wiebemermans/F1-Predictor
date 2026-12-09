@@ -96,6 +96,8 @@ Rules for agents that are easy to miss in it:
   lowest validation MAE; final model by highest validation podium overlap (tie: winner hit
   rate, then MAE), see `select_final_model`. A second stage (`half_life`, recency weights) scores
   each family's grid winner with and without weights, same rules (`select_configured_models`).
+  The grid scores every configuration also with `label: classified` (training on classified
+  finishers only), and the committed tuning CSVs come from the manual Linux workflow `tune.yml`.
   The choice lives in `config/config.yaml`;
   `test_configured_models_follow_from_the_selection_rules` checks it against
   `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`. XGBoost models use no `subsample`: row sampling depends on

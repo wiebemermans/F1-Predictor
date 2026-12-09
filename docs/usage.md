@@ -41,7 +41,7 @@ section is required.
 | `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
 | `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
 | `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
-| `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective`, `subsample` and `n_jobs`. Every family: `half_life` (finite number of races above 0) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same |
+| `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective`, `subsample` and `n_jobs`. Every family: `half_life` (finite number of races above 0) and `label` (only value `classified`) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same. `label: classified` trains only on classified finishers, with their rank within the race as the target; prediction and evaluation are unchanged ([model.md](model.md#hyperparameters)); without it models train on the official finish position |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 
 The feature groups are described in [features.md](features.md), the model families and the tuning in
@@ -71,7 +71,7 @@ error (exit code 0).
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
 | `f1 features` | builds `data/processed/features.parquet` | seconds |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
-| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | ~7 min with `--power high`, ~9 min with `low` (estimate); `--half-life-only` ~1 min |
+| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | grid of 320 configurations: about 14 min with `--power high`, about 18 min with `low` (estimates, about 2× the 7 and 9 min measured for the earlier grid of 160, not measured); `--half-life-only` ~1 min |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
@@ -118,6 +118,13 @@ so `model_tuning.csv` and `model_tuning_half_life.csv` are byte for byte the sam
 Several threads per worker hardly help, and more workers than the laptop has physical cores made
 the run slower; the timing run is in [model.md](model.md#reproducing). Above the number of logical
 CPUs (workers × threads) `f1 tune` logs a warning.
+
+The grid has 320 configurations: each of the 160 earlier ones is scored without and with
+`label: classified` ([model.md](model.md#tuning-and-evaluation-protocol)). The measured local
+durations (6 min 44 s in total at `high`, of which 5 min 29 s for the grid, and about 9 min at
+`low`) are for the earlier grid of 160 configurations. The grid is now twice as large, so the
+durations roughly double: about 14 min at `high` and about 18 min at `low`. These are estimates,
+not measured.
 
 The committed tuning results are meant to come from Linux, like the automatic backtests: the manual
 Tuning workflow (`tune.yml`) runs `f1 tune` there and commits the two CSVs to a branch
