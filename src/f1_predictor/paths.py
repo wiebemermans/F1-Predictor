@@ -8,6 +8,8 @@ CONFIG_PATH = ROOT / "config" / "config.yaml"
 README_PATH = ROOT / "README.md"
 RAW_DIR = ROOT / "data" / "raw"
 CACHE_DIR = ROOT / "data" / "cache"
+# Scores per configuration of an `f1 tune` run in progress, for `f1 tune --resume`.
+TUNING_CHECKPOINT_DIR = CACHE_DIR / "tuning"
 PROCESSED_DIR = ROOT / "data" / "processed"
 OUTPUT_DIR = ROOT / "output"
 BACKTESTS_DIR = OUTPUT_DIR / "backtests"
