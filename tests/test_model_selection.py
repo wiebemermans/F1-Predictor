@@ -34,6 +34,7 @@ from f1_predictor.features.build import (
     build_features,
     feature_columns,
 )
+from f1_predictor.models.boosting import DEFAULT_XGB_THREADS
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
@@ -241,6 +242,21 @@ def test_model_spec_passes_half_life_to_the_predictor():
     xgb_predictor = ModelSpec("xgb_ranker", "all", {**SMALL_XGB, "half_life": 24}).predictor()
     assert xgb_predictor.params["half_life"] == 24
     assert "half_life" not in ModelSpec("xgb_ranker", "all", SMALL_XGB).predictor().params
+
+
+def test_model_spec_passes_threads_as_runtime_setting_outside_the_name():
+    spec = ModelSpec("xgb_ranker", "all", SMALL_XGB)
+    config = FeatureConfig()
+
+    assert spec.predictor(config).threads == DEFAULT_XGB_THREADS
+    assert spec.predictor(config, threads=1).threads == 1
+    assert spec.factory(config, threads=2)().threads == 2
+    assert spec.factory(config, threads=2)().params == spec.predictor(config).params
+    assert spec.name == "xgb_ranker_d2_n5_all"
+    # Ridge accepts the same call.
+    assert ModelSpec("ridge", "all").factory(config, threads=2)().alpha == 1.0
+    with pytest.raises(ValueError, match="n_jobs.*runtime setting"):
+        ModelSpec("xgb_ranker", "all", {"n_jobs": 4})
 
 
 def test_model_spec_rejects_unknown_family_and_feature_set():
@@ -497,6 +513,8 @@ def test_train_final_model_saves_model_metadata_and_importance(tmp_path):
     assert metadata["model"] == spec.name
     assert metadata["feature_columns"] == expected_columns
     assert metadata["params"]["n_estimators"] == 5
+    # The thread count is a runtime setting: not in the recorded parameters.
+    assert {"threads", "n_jobs"}.isdisjoint(metadata["params"])
     assert metadata["training"]["races"] == 12
     assert metadata["training"]["last_race"] == {"season": 2023, "round": 3}
 

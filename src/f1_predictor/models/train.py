@@ -65,6 +65,7 @@ _NAME_ABBREVIATIONS = {"alpha": "a", "half_life": "h", "max_depth": "d", "n_esti
 _FORBIDDEN_XGB_PARAMS = {
     "objective": "the objective is fixed per model family",
     "subsample": "row sampling depends on the number of threads and is therefore not reproducible",
+    "n_jobs": "the thread count is a runtime setting (`f1 tune --threads`), not a hyperparameter",
 }
 
 
@@ -131,12 +132,21 @@ class ModelSpec:
     def feature_columns(self, config: FeatureConfig) -> list[str]:
         return config_feature_columns(replace(config, groups=FEATURE_SETS[self.feature_set]))
 
-    def predictor(self, config: FeatureConfig | None = None) -> RacePredictor:
-        columns = self.feature_columns(config or FeatureConfig())
-        return MODEL_FAMILIES[self.family](columns, **self.params)
+    def predictor(
+        self, config: FeatureConfig | None = None, threads: int | None = None
+    ) -> RacePredictor:
+        """A fresh predictor; `threads` (XGBoost threads) is a runtime setting outside `params`.
 
-    def factory(self, config: FeatureConfig | None = None) -> Callable[[], RacePredictor]:
-        return partial(self.predictor, config or FeatureConfig())
+        Without `threads` the family's default applies (`DEFAULT_XGB_THREADS` for XGBoost).
+        """
+        columns = self.feature_columns(config or FeatureConfig())
+        runtime = {} if threads is None else {"threads": threads}
+        return MODEL_FAMILIES[self.family](columns, **self.params, **runtime)
+
+    def factory(
+        self, config: FeatureConfig | None = None, threads: int | None = None
+    ) -> Callable[[], RacePredictor]:
+        return partial(self.predictor, config or FeatureConfig(), threads)
 
 
 def effective_params(spec: ModelSpec, predictor: RacePredictor) -> dict[str, Any]:

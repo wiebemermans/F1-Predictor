@@ -13,6 +13,7 @@ from f1_predictor.models.baselines import (
     RacePredictor,
 )
 from f1_predictor.models.boosting import (
+    DEFAULT_XGB_THREADS,
     XGBNDCGRankerPredictor,
     XGBRankerPredictor,
     XGBRegressorPredictor,
@@ -218,6 +219,57 @@ def test_xgboost_parameters_override_defaults():
     assert predictor.params["max_depth"] == 2
     assert predictor.params["learning_rate"] == 0.05
     assert "subsample" not in predictor.params
+
+
+# --- Thread count (runtime setting) ---
+
+
+@pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)
+def test_xgboost_uses_four_threads_by_default_and_threads_overrides_it(predictor_class):
+    train, race = _split(_table())
+
+    default = predictor_class(FEATURES, **FAST).fit(train)
+    single = predictor_class(FEATURES, threads=1, **FAST).fit(train)
+
+    assert DEFAULT_XGB_THREADS == 4
+    assert default._fitted_model().get_params()["n_jobs"] == 4
+    assert single._fitted_model().get_params()["n_jobs"] == 1
+    # A runtime setting: not part of the parameters that end up in metadata and prediction JSON,
+    # and without `subsample` the thread count does not change the prediction.
+    assert {"threads", "n_jobs"}.isdisjoint(default.params)
+    assert default.params == single.params
+    pd.testing.assert_series_equal(default.predict(race), single.predict(race))
+
+
+@pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)
+@pytest.mark.parametrize("threads", [0, -1, True, 1.5, "4"])
+def test_xgboost_rejects_invalid_thread_counts(predictor_class, threads):
+    with pytest.raises(ValueError, match="threads must be a whole number"):
+        predictor_class(FEATURES, threads=threads)
+
+
+@pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)
+def test_xgboost_rejects_n_jobs_as_parameter(predictor_class):
+    with pytest.raises(ValueError, match="threads="):
+        predictor_class(FEATURES, n_jobs=2)
+
+
+def test_ridge_accepts_and_checks_threads_without_using_them():
+    train, race = _split(_table())
+
+    with_threads = RidgeFeaturePredictor(FEATURES, threads=2).fit(train)
+    without = RidgeFeaturePredictor(FEATURES).fit(train)
+
+    pd.testing.assert_series_equal(with_threads.predict(race), without.predict(race))
+    with pytest.raises(ValueError, match="threads must be a whole number"):
+        RidgeFeaturePredictor(FEATURES, threads=0)
+
+
+def test_predictor_pickled_without_threads_attribute_falls_back_to_the_default():
+    predictor = XGBRegressorPredictor(FEATURES, **FAST)
+    del predictor.__dict__["threads"]
+
+    assert predictor._xgb_params["n_jobs"] == DEFAULT_XGB_THREADS
 
 
 # --- Interpretation ---

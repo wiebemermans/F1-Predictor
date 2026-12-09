@@ -198,6 +198,8 @@ def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
     assert payload["result_known"] is True
     assert payload["model"]["training"]["last_race"] == {"season": 2023, "round": 2}
     assert payload["model"]["training"]["races"] == 5
+    # The thread count is a runtime setting: the website JSON does not depend on it.
+    assert {"threads", "n_jobs"}.isdisjoint(payload["model"]["params"])
 
 
 def test_prediction_ignores_the_result_of_the_predicted_race(tmp_path):
