@@ -2,7 +2,7 @@
 # All fields, defaults and allowed values are described in docs/usage.md.
 
 data:
-  start_season: 2010 # first season for `f1 fetch`
+  start_season: 2014 # first season for `f1 fetch`
   end_season: null # null = the current calendar year
 
 features:
@@ -41,7 +41,4 @@ model:
       params: {max_depth: 3, n_estimators: 100, label: classified}
 
 backtest:
-  # First races that serve only as training history. The first 97 races (2010 R1 - 2015 R1) are
-  # training only, so the backtest scores the same races as with data from 2014: 140 validation
-  # races (2015 R2 - 2021) and the holdout (2022+). Recompute it if start_season changes.
-  min_train_races: 97
+  min_train_races: 20 # first races that serve only as training history
