@@ -30,6 +30,7 @@ from f1_predictor.evaluation.model_selection import (
     run_model_backtest,
     run_model_tuning,
     select_configured_models,
+    stage_one_winners,
     summarize_periods,
     write_comparison_json,
 )
@@ -216,6 +217,10 @@ def tune(
     try:
         if half_life_only:
             summary = pd.read_csv(grid_path)
+            try:
+                stage_one_winners(summary)
+            except ValueError as error:  # a grid recorded before the grid changed
+                _fail(f"{grid_path}: {error}")
         else:
             summary = run_model_tuning(
                 min_train_races=min_train_races, config=project.features, **settings

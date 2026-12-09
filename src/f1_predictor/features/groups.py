@@ -26,7 +26,8 @@ QUALI_GAP_CAP = 7.0
 # factory and entry raced on under a new id after a rename; takeovers (Lotus -> Renault,
 # Sauber -> Audi) are linked too. At a season start every team's form is last year's car
 # anyway. Ids not listed are their own lineage (brand-new teams start without history); a
-# future rename needs a new entry.
+# future rename needs a new entry. The map covers the renames from 2014 (`data.start_season`)
+# onward; earlier seasons need the renames of that era (e.g. `brawn` -> `mercedes`).
 TEAM_LINEAGE: dict[str, str] = {
     "renault": "lotus_f1",
     "alpine": "lotus_f1",
@@ -133,6 +134,15 @@ def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     without history. `constructor_id` itself is left untouched.
     """
     lineage = df["constructor_id"].map(TEAM_LINEAGE).fillna(df["constructor_id"])
+    # Two ids of one lineage in the same race would silently merge two teams: a wrong map entry.
+    ids_per_team_race = df.groupby([lineage, df["race_index"]])["constructor_id"].nunique()
+    merged = ids_per_team_race[ids_per_team_race > 1]
+    if not merged.empty:
+        lineage_id, race_index = merged.index[0]
+        raise ValueError(
+            f"TEAM_LINEAGE links teams that race in the same race: lineage {lineage_id!r} "
+            f"in race_index {race_index}"
+        )
     per_team_race = (
         df.assign(
             _lineage=lineage,

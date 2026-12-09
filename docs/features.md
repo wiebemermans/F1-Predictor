@@ -359,7 +359,10 @@ team form, so their `team_form` and later rows differ slightly from a new run of
 ## Limitations
 
 - The team lineage map (`TEAM_LINEAGE`) is maintained by hand: a future rename or takeover starts
-  without team history until an entry is added.
+  without team history until an entry is added. It covers the renames from 2014 (the first
+  season of the data) onward; earlier seasons need the renames of that era (e.g. `brawn` →
+  `mercedes`). A wrong entry that links two teams racing in the same race is rejected with an
+  error instead of merging them.
 - Point systems differ per period: double points in the last race of 2014, an extra point for the
   fastest lap in 2019–2024 and sprints from 2021. Points features are therefore not fully
   comparable across seasons.

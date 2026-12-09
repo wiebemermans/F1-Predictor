@@ -1061,6 +1061,23 @@ def test_power_presets_cover_every_power_level():
     assert cli.POWER_PRESETS[cli.Power.low] == (4, 1)
 
 
+def test_cli_tune_half_life_only_rejects_a_grid_recorded_before_the_grid_changed(
+    tmp_path, monkeypatch, caplog
+):
+    # A grid of only the official configurations, as before `label: classified` joined it.
+    grid = _grid_summary([])
+    grid = grid[~grid["model"].str.contains("_classified_")]
+    grid.to_csv(tmp_path / "model_tuning.csv", index=False)
+    monkeypatch.setattr(cli, "BACKTESTS_DIR", tmp_path)
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
+
+    assert result.exit_code == 1
+    assert "lacks 160 of 320 configurations" in caplog.text
+    assert "rerun `f1 tune`" in caplog.text
+
+
 def test_cli_tune_half_life_only_fails_without_a_recorded_grid(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(cli, "BACKTESTS_DIR", tmp_path)
     monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))

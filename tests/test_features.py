@@ -340,6 +340,22 @@ def test_team_form_of_a_team_without_lineage_starts_without_history():
     assert _value(features, 2024, 2, "haas_0", "team_points_mean_3") == 43.0
 
 
+def test_team_form_rejects_two_teams_of_one_lineage_in_the_same_race():
+    # `racing_point` and `aston_martin` share a lineage; in one race they would be merged.
+    data = _data(
+        _race(
+            2021,
+            1,
+            [1, 2, 3, 4],
+            drivers=["stroll", "vettel", "perez", "ocon"],
+            teams=["aston_martin", "aston_martin", "racing_point", "racing_point"],
+        )
+    )
+
+    with pytest.raises(ValueError, match="same race"):
+        build_features(data, FeatureConfig(groups=("team_form",)))
+
+
 def test_team_lineage_map_has_no_chains_or_self_references():
     assert all(root not in TEAM_LINEAGE for root in TEAM_LINEAGE.values())
     assert all(constructor != root for constructor, root in TEAM_LINEAGE.items())
