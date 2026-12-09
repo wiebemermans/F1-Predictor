@@ -51,6 +51,7 @@ This project was largely developed with the help of a large language model (LLM)
 - [Usage: configuration, CLI commands and JSON output](docs/usage.md)
 - [Tests, coverage, integration test and CI](docs/testing.md)
 - [Automation with GitHub Actions](docs/automation.md)
+- [Running the heavy commands on another machine (idea)](docs/remote_compute.md)
 - [Full roadmap](F1-prediction-model-roadmap.md)
 
 ## Quick start

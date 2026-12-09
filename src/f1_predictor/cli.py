@@ -5,6 +5,7 @@ configuration fields and output files are described in `docs/usage.md`.
 """
 
 import logging
+import shutil
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -40,7 +41,7 @@ from f1_predictor.models.predict import (
     write_prediction,
 )
 from f1_predictor.models.train import train_final_model
-from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
+from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH, TUNING_CHECKPOINT_DIR
 from f1_predictor.readme import ReadmeError, update_readme
 from f1_predictor.runinfo import run_metadata
 
@@ -54,6 +55,17 @@ class Suite(StrEnum):
     models = "models"
     features = "features"
     baselines = "baselines"
+
+
+class Power(StrEnum):
+    low = "low"
+    high = "high"
+
+
+# Worker processes and XGBoost threads per worker for `f1 tune --power` (docs/usage.md). Machine
+# settings, not project configuration: the tuning outcome does not depend on them. High comes from
+# a timing run (docs/model.md): one thread per worker beats several, 8 workers about as fast as 12.
+POWER_PRESETS: dict[Power, tuple[int, int]] = {Power.low: (4, 1), Power.high: (8, 1)}
 
 
 @app.callback()
@@ -155,31 +167,67 @@ def tune(
         bool,
         typer.Option(
             "--half-life-only",
-            help="Only the second stage (half-lives, about 15 minutes) on the winners in the "
+            help="Only the second stage (half-lives, about 1 minute) on the winners in the "
             "recorded output/backtests/model_tuning.csv",
         ),
     ] = False,
+    power: Annotated[
+        Power,
+        typer.Option(
+            help="low: 4 workers x 1 thread, the machine stays usable; high: "
+            f"{POWER_PRESETS[Power.high][0]} workers x {POWER_PRESETS[Power.high][1]} threads"
+        ),
+    ] = Power.low,
+    workers: Annotated[
+        int | None,
+        typer.Option(min=1, help="Configurations scored at the same time; overrides --power"),
+    ] = None,
+    threads: Annotated[
+        int | None,
+        typer.Option(min=1, help="XGBoost threads per worker; overrides --power"),
+    ] = None,
+    resume: Annotated[
+        bool,
+        typer.Option(
+            "--resume",
+            help="Continue an interrupted run: reuse the configurations it already scored "
+            "(data/cache/tuning; only for the same data, settings and git commit)",
+        ),
+    ] = False,
 ) -> None:
-    """Choose hyperparameters on the validation races (2015-2021); takes about 2 hours 15.
+    """Choose hyperparameters on the validation races (2015-2021), in parallel worker processes.
 
     The grid is followed by a second stage that scores the winner per family with and without
-    recency weights (half-life).
+    recency weights (half-life). The outcome does not depend on --power, --workers or --threads.
     """
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
+    preset_workers, preset_threads = POWER_PRESETS[power]
+    settings = {
+        "workers": preset_workers if workers is None else workers,
+        "threads": preset_threads if threads is None else threads,
+        "checkpoint_dir": TUNING_CHECKPOINT_DIR,
+    }
     grid_path = BACKTESTS_DIR / "model_tuning.csv"
     if half_life_only and not grid_path.exists():
         _fail(f"{grid_path} not found. Run `f1 tune` first to record the grid.")
+    if not resume and TUNING_CHECKPOINT_DIR.exists():
+        shutil.rmtree(TUNING_CHECKPOINT_DIR)
     try:
         if half_life_only:
             summary = pd.read_csv(grid_path)
         else:
-            summary = run_model_tuning(min_train_races=min_train_races, config=project.features)
+            summary = run_model_tuning(
+                min_train_races=min_train_races, config=project.features, **settings
+            )
         half_life_summary = run_half_life_tuning(
-            summary, min_train_races=min_train_races, config=project.features
+            summary, min_train_races=min_train_races, config=project.features, **settings
         )
     except FileNotFoundError as error:
         _fail(f"{error}. {MISSING_DATA_HINT}")
+    # Both stages are written: the stored scores are no longer needed.
+    if TUNING_CHECKPOINT_DIR.exists():
+        shutil.rmtree(TUNING_CHECKPOINT_DIR)
     chosen, final = select_configured_models(summary, half_life_summary)
     configured = {family: spec.name for family, spec in project.model.tuned.items()}
     if chosen != configured or final != project.model.final:

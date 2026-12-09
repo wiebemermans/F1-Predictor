@@ -13,6 +13,7 @@ from .baselines import _rank_by, _validate_drivers
 from .common import (
     check_feature_columns,
     check_half_life,
+    check_threads,
     feature_matrix,
     finish_target,
     race_ordinal,
@@ -31,6 +32,10 @@ DEFAULT_XGB_PARAMS: dict[str, Any] = {
     "random_state": 0,
 }
 
+# XGBoost threads per model. On training sets this small (at most about 5,000 rows) 4 threads are
+# faster than the default of all threads (docs/model.md); the count does not change predictions.
+DEFAULT_XGB_THREADS = 4
+
 
 class _XGBoostPredictor:
     """Common base: feature columns, parameters and interpretation.
@@ -40,22 +45,34 @@ class _XGBoostPredictor:
 
     The optional parameter `half_life` (in races) is not an XGBoost parameter: it stays in
     `params`, but is only used for the recency weights in `fit` (see `recency_weights`).
+
+    `threads` is the number of XGBoost threads for fit and predict. It is a runtime setting, not a
+    hyperparameter: it stays out of `params`, so model names, metadata and prediction JSON do not
+    depend on it.
     """
 
     objective: str
+    # Class default, so that a predictor pickled before `threads` existed still loads.
+    threads: int = DEFAULT_XGB_THREADS
 
-    def __init__(self, feature_columns: Sequence[str], **params: Any) -> None:
+    def __init__(
+        self, feature_columns: Sequence[str], *, threads: int = DEFAULT_XGB_THREADS, **params: Any
+    ) -> None:
         self.feature_columns = check_feature_columns(feature_columns)
         if "objective" in params:
             raise ValueError(f"The objective is fixed at {self.objective}")
+        if "n_jobs" in params:
+            raise ValueError("Set the number of XGBoost threads with threads=, not n_jobs")
         if "half_life" in params:
             check_half_life(params["half_life"])
+        self.threads = check_threads(threads)
         self.params: dict[str, Any] = {**DEFAULT_XGB_PARAMS, **params}
         self._model: xgb.XGBModel | None = None
 
     @property
     def _xgb_params(self) -> dict[str, Any]:
-        return {key: value for key, value in self.params.items() if key != "half_life"}
+        params = {key: value for key, value in self.params.items() if key != "half_life"}
+        return {**params, "n_jobs": self.threads}
 
     def _fitted_model(self) -> xgb.XGBModel:
         if self._model is None:

@@ -106,6 +106,7 @@ def test_invalid_config_is_rejected_with_the_offending_key(raw, message):
     [
         ("xgb_ranker", {"max_dept": 2}, "Unknown XGBoost parameter.*max_dept"),
         ("xgb_ranker", {"subsample": 0.8}, "subsample.*not reproducible"),
+        ("xgb_regressor", {"n_jobs": 4}, "n_jobs.*runtime setting"),
         ("xgb_regressor", {"objective": "reg:absoluteerror"}, "objective"),
         ("ridge", {"max_depth": 2}, "ridge: max_depth"),
         ("xgb_ranker", {"max_depth": [2, 3]}, "single number"),

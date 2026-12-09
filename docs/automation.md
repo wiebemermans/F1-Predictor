@@ -246,6 +246,9 @@ If the server must compute the output itself, the same CLI suffices in a cron jo
 `uv run f1 fetch && uv run f1 predict --next` during the race weekend, and after the race
 `uv run f1 backtest && uv run f1 evaluate && uv run f1 readme`.
 
+Running the heavy commands you start yourself (mainly `f1 tune`) on such a server, or in a manual
+workflow on GitHub Actions, is an idea on the backlog: [remote_compute.md](remote_compute.md).
+
 ## Troubleshooting
 
 | What you see | Cause and solution |

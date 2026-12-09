@@ -10,7 +10,9 @@ from typer.testing import CliRunner
 
 from f1_predictor import cli
 from f1_predictor.config import load_config
-from f1_predictor.evaluation.backtest import BASELINE_FACTORIES
+from f1_predictor.data.load import load_all_results
+from f1_predictor.evaluation import model_selection
+from f1_predictor.evaluation.backtest import BASELINE_FACTORIES, run_backtest
 from f1_predictor.evaluation.model_selection import (
     HALF_LIVES,
     SUMMARY_COLUMNS,
@@ -34,6 +36,7 @@ from f1_predictor.features.build import (
     build_features,
     feature_columns,
 )
+from f1_predictor.models.boosting import DEFAULT_XGB_THREADS
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
@@ -44,6 +47,14 @@ SMALL_SPECS = [
     ModelSpec("xgb_regressor", "all", SMALL_XGB),
     ModelSpec("xgb_ranker", "all", SMALL_XGB),
 ]
+
+
+@pytest.fixture(autouse=True)
+def checkpoint_dir(tmp_path, monkeypatch):
+    """`f1 tune` clears and removes its checkpoint folder: never the one under data/."""
+    path = tmp_path / "checkpoints"
+    monkeypatch.setattr(cli, "TUNING_CHECKPOINT_DIR", path)
+    return path
 
 
 def _raw_dir(tmp_path, seasons=range(2020, 2024), rounds: int = 3, n_drivers: int = 6):
@@ -243,6 +254,21 @@ def test_model_spec_passes_half_life_to_the_predictor():
     assert "half_life" not in ModelSpec("xgb_ranker", "all", SMALL_XGB).predictor().params
 
 
+def test_model_spec_passes_threads_as_runtime_setting_outside_the_name():
+    spec = ModelSpec("xgb_ranker", "all", SMALL_XGB)
+    config = FeatureConfig()
+
+    assert spec.predictor(config).threads == DEFAULT_XGB_THREADS
+    assert spec.predictor(config, threads=1).threads == 1
+    assert spec.factory(config, threads=2)().threads == 2
+    assert spec.factory(config, threads=2)().params == spec.predictor(config).params
+    assert spec.name == "xgb_ranker_d2_n5_all"
+    # Ridge accepts the same call.
+    assert ModelSpec("ridge", "all").factory(config, threads=2)().alpha == 1.0
+    with pytest.raises(ValueError, match="n_jobs.*runtime setting"):
+        ModelSpec("xgb_ranker", "all", {"n_jobs": 4})
+
+
 def test_model_spec_rejects_unknown_family_and_feature_set():
     with pytest.raises(ValueError, match="model family"):
         ModelSpec("random_forest")
@@ -424,6 +450,133 @@ def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
     assert families["xgb_ranker_d2_n5_all"] == "xgb_ranker"
 
 
+def test_run_model_tuning_equals_one_sequential_backtest_and_logs_progress(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    raw_dir = _raw_dir(tmp_path)
+    output_path = tmp_path / "model_tuning.csv"
+    data = build_features(load_all_results(raw_dir))
+    validation = data.loc[data["season"] <= 2021]
+    factories = {**BASELINE_FACTORIES, **{spec.name: spec.factory() for spec in SMALL_SPECS}}
+    expected = summarize_backtest(run_backtest(validation, factories, 2))
+
+    # The configurations run costliest first (not in candidate order), so this also checks that
+    # the scores are put back in the order of one sequential backtest.
+    summary = run_model_tuning(raw_dir, output_path, 2, candidates=SMALL_SPECS, last_season=2021)
+
+    pd.testing.assert_frame_equal(summary[SUMMARY_COLUMNS], expected)
+    assert "Scored 3/3 configurations" in caplog.text
+    assert "3 configurations with 1 worker(s) x default XGBoost thread(s)" in caplog.text
+
+
+def test_parallel_tuning_writes_the_same_file_as_sequential_tuning(tmp_path):
+    raw_dir = _raw_dir(tmp_path)
+    sequential_path = tmp_path / "sequential.csv"
+    parallel_path = tmp_path / "parallel.csv"
+
+    run_model_tuning(raw_dir, sequential_path, 2, candidates=SMALL_SPECS, last_season=2021)
+    run_model_tuning(
+        raw_dir,
+        parallel_path,
+        2,
+        candidates=SMALL_SPECS,
+        last_season=2021,
+        workers=2,
+        threads=1,
+    )
+
+    assert parallel_path.read_bytes() == sequential_path.read_bytes()
+
+
+REAL_SCORE_SPEC = model_selection._score_spec
+
+
+def _counting_score_spec(monkeypatch, fail_on: str | None = None) -> list[str]:
+    """Record which configurations are scored; optionally stop (like Ctrl+C) at `fail_on`."""
+    scored = []
+
+    def score_spec(data, spec, *args):
+        if spec.name == fail_on:
+            raise KeyboardInterrupt
+        scored.append(spec.name)
+        return REAL_SCORE_SPEC(data, spec, *args)
+
+    monkeypatch.setattr(model_selection, "_score_spec", score_spec)
+    return scored
+
+
+def test_interrupted_tuning_resumes_from_the_stored_configurations(tmp_path, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    raw_dir = _raw_dir(tmp_path)
+    checkpoints = tmp_path / "checkpoints"
+    reference_path, resumed_path = tmp_path / "reference.csv", tmp_path / "resumed.csv"
+    run_model_tuning(raw_dir, reference_path, 2, candidates=SMALL_SPECS, last_season=2021)
+    settings = {"candidates": SMALL_SPECS, "last_season": 2021, "checkpoint_dir": checkpoints}
+
+    # Costliest first: the two XGBoost models are scored, then the run stops at Ridge.
+    ridge = SMALL_SPECS[0].name
+    first = _counting_score_spec(monkeypatch, fail_on=ridge)
+    with pytest.raises(KeyboardInterrupt):
+        run_model_tuning(raw_dir, resumed_path, 2, **settings)
+    assert sorted(first) == sorted(spec.name for spec in SMALL_SPECS[1:])
+    assert sorted(path.stem for path in checkpoints.glob("*/*.parquet")) == sorted(first)
+
+    second = _counting_score_spec(monkeypatch)
+    run_model_tuning(raw_dir, resumed_path, 2, **settings)
+
+    assert second == [ridge]
+    assert "Reused 2 of 3 configurations" in caplog.text
+    assert resumed_path.read_bytes() == reference_path.read_bytes()
+
+
+def test_stored_configurations_are_only_reused_for_the_same_data_and_settings(
+    tmp_path, monkeypatch
+):
+    raw_dir = _raw_dir(tmp_path)
+    checkpoints = tmp_path / "checkpoints"
+    settings = {"candidates": SMALL_SPECS, "last_season": 2021, "checkpoint_dir": checkpoints}
+    run_model_tuning(raw_dir, tmp_path / "first.csv", 2, **settings)
+
+    scored = _counting_score_spec(monkeypatch)
+    run_model_tuning(raw_dir, tmp_path / "other_folds.csv", 3, **settings)
+    assert len(scored) == len(SMALL_SPECS)
+
+    scored.clear()
+    run_model_tuning(raw_dir, tmp_path / "other_config.csv", 2, config=FeatureConfig(), **settings)
+    assert scored == []
+    run_model_tuning(
+        raw_dir, tmp_path / "other_window.csv", 2, config=FeatureConfig(rate_window=5), **settings
+    )
+    assert len(scored) == len(SMALL_SPECS)
+    # One folder per combination of data and settings.
+    assert len(list(checkpoints.iterdir())) == 3
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"workers": 0}, "workers must be a whole number"),
+        ({"workers": True}, "workers must be a whole number"),
+        ({"threads": 0}, "threads must be a whole number"),
+        ({"candidates": [SMALL_SPECS[0], SMALL_SPECS[0]]}, "unique"),
+    ],
+)
+def test_run_model_tuning_rejects_invalid_settings_before_loading_data(tmp_path, settings, message):
+    with pytest.raises(ValueError, match=message):
+        run_model_tuning(tmp_path, tmp_path / "tuning.csv", 2, **settings)
+
+
+def test_run_model_tuning_warns_when_workers_times_threads_exceed_the_cpus(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+
+    # The warning comes before loading the data, so an empty data folder suffices.
+    with pytest.raises(FileNotFoundError):
+        run_model_tuning(tmp_path, tmp_path / "tuning.csv", 2, workers=3, threads=2)
+
+    assert "3 workers x 2 threads is more than the 4 logical CPUs" in caplog.text
+
+
 def test_run_half_life_tuning_scores_the_winners_on_validation_seasons(tmp_path):
     raw_dir = _raw_dir(tmp_path)
     output_path = tmp_path / "output" / "model_tuning_half_life.csv"
@@ -497,6 +650,8 @@ def test_train_final_model_saves_model_metadata_and_importance(tmp_path):
     assert metadata["model"] == spec.name
     assert metadata["feature_columns"] == expected_columns
     assert metadata["params"]["n_estimators"] == 5
+    # The thread count is a runtime setting: not in the recorded parameters.
+    assert {"threads", "n_jobs"}.isdisjoint(metadata["params"])
     assert metadata["training"]["races"] == 12
     assert metadata["training"]["last_race"] == {"season": 2023, "round": 3}
 
@@ -580,10 +735,10 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
 
 
 def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
-    tmp_path, monkeypatch, caplog
+    tmp_path, monkeypatch, caplog, checkpoint_dir
 ):
     caplog.set_level(logging.INFO)
-    # The recorded tuning run as outcome; the real grid takes about two hours.
+    # The recorded tuning run as outcome; the real grid takes minutes, not a unit test.
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     half_life_summary = _half_life_summary(summary, half_life_mae_gain=0.1)
     calls, half_life_calls = [], []
@@ -598,10 +753,18 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     following = runner.invoke(cli.app, ["tune"])
 
     assert following.exit_code == 0, following.output
-    assert calls == [{"min_train_races": 20, "config": load_config().features}]
+    # Without options the low preset: 4 workers x 1 thread, for both stages.
+    expected = {
+        "min_train_races": 20,
+        "config": load_config().features,
+        "workers": 4,
+        "threads": 1,
+        "checkpoint_dir": checkpoint_dir,
+    }
+    assert calls == [expected]
     assert len(half_life_calls) == 1
     assert half_life_calls[0][0] is summary
-    assert half_life_calls[0][1] == {"min_train_races": 20, "config": load_config().features}
+    assert half_life_calls[0][1] == expected
     assert "The configuration follows the selection rules" in caplog.text
 
     caplog.clear()
@@ -637,6 +800,84 @@ def test_cli_tune_half_life_only_reads_the_recorded_grid_and_skips_it(monkeypatc
     assert len(half_life_calls) == 1
     pd.testing.assert_frame_equal(half_life_calls[0][0], grid)
     assert "The configuration follows the selection rules" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ([], cli.POWER_PRESETS[cli.Power.low]),
+        (["--power", "high"], cli.POWER_PRESETS[cli.Power.high]),
+        (["--workers", "6"], (6, cli.POWER_PRESETS[cli.Power.low][1])),
+        (["--power", "high", "--threads", "2"], (cli.POWER_PRESETS[cli.Power.high][0], 2)),
+        (["--workers", "8", "--threads", "1"], (8, 1)),
+    ],
+)
+def test_cli_tune_takes_workers_and_threads_from_the_preset_or_the_options(
+    monkeypatch, options, expected
+):
+    settings = []
+    monkeypatch.setattr(
+        cli,
+        "run_half_life_tuning",
+        lambda summary, **kw: (
+            settings.append((kw["workers"], kw["threads"]))
+            or _half_life_summary(summary, half_life_mae_gain=0.1)
+        ),
+    )
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only", *options])
+
+    assert result.exit_code == 0, result.output
+    assert settings == [expected]
+
+
+@pytest.mark.parametrize("options", [["--workers", "0"], ["--threads", "0"], ["--power", "max"]])
+def test_cli_tune_rejects_invalid_parallel_settings(monkeypatch, options):
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only", *options])
+
+    assert result.exit_code == 2
+
+
+@pytest.mark.parametrize(("options", "kept"), [([], False), (["--resume"], True)])
+def test_cli_tune_starts_fresh_unless_resume_and_removes_checkpoints_after_success(
+    monkeypatch, checkpoint_dir, options, kept
+):
+    stored = checkpoint_dir / "0123456789abcdef" / "xgb_ranker_d2_n50_all.parquet"
+    stored.parent.mkdir(parents=True)
+    stored.write_bytes(b"scores of an interrupted run")
+    seen = []
+
+    def half_life_stage(summary, **kw):
+        seen.append((kw["checkpoint_dir"], stored.exists()))
+        return _half_life_summary(summary, half_life_mae_gain=0.1)
+
+    monkeypatch.setattr(cli, "run_half_life_tuning", half_life_stage)
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only", *options])
+
+    assert result.exit_code == 0, result.output
+    assert seen == [(checkpoint_dir, kept)]
+    assert not checkpoint_dir.exists()
+
+
+def test_cli_tune_keeps_checkpoints_when_a_stage_fails(monkeypatch, checkpoint_dir):
+    def interrupted(summary, **kw):
+        (checkpoint_dir / "run").mkdir(parents=True)
+        raise FileNotFoundError("data/raw is empty")
+
+    monkeypatch.setattr(cli, "run_half_life_tuning", interrupted)
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
+
+    assert result.exit_code == 1
+    assert (checkpoint_dir / "run").exists()
+
+
+def test_power_presets_cover_every_power_level():
+    assert set(cli.POWER_PRESETS) == set(cli.Power)
+    assert cli.POWER_PRESETS[cli.Power.low] == (4, 1)
 
 
 def test_cli_tune_half_life_only_fails_without_a_recorded_grid(tmp_path, monkeypatch, caplog):

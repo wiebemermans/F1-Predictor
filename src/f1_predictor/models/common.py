@@ -52,6 +52,17 @@ def check_half_life(half_life: Any) -> Any:
     return half_life
 
 
+def check_threads(value: Any, name: str = "threads") -> int:
+    """Return `value` unchanged if it is a whole number of at least 1 (a thread or worker count).
+
+    The thread count is a runtime setting, not a hyperparameter: without `subsample` it does not
+    change the predictions (see docs/model.md).
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} must be a whole number of at least 1, got {value!r}")
+    return value
+
+
 def race_ordinal(train: pd.DataFrame) -> pd.Series:
     """The chronological race number 0..G-1 per row, from `season` and `round`.
 

@@ -15,6 +15,7 @@ from .baselines import _rank_by, _validate_drivers
 from .common import (
     check_feature_columns,
     check_half_life,
+    check_threads,
     feature_matrix,
     finish_target,
     race_ordinal,
@@ -31,14 +32,24 @@ class RidgeFeaturePredictor:
 
     With `half_life` (in races) recent races weigh more in the Ridge fit (see `recency_weights`);
     the imputer and the scaler stay unweighted.
+
+    `threads` is accepted for the same call as with XGBoost, but not used: scikit-learn's Ridge
+    has no thread setting (`f1 tune` caps the math-library threads per worker process).
     """
 
     def __init__(
-        self, feature_columns: Sequence[str], alpha: float = 1.0, half_life: float | None = None
+        self,
+        feature_columns: Sequence[str],
+        alpha: float = 1.0,
+        half_life: float | None = None,
+        *,
+        threads: int | None = None,
     ) -> None:
         self.feature_columns = check_feature_columns(feature_columns)
         self.alpha = alpha
         self.half_life = None if half_life is None else check_half_life(half_life)
+        if threads is not None:
+            check_threads(threads)
         self._pipeline: Pipeline | None = None
 
     def fit(self, train: pd.DataFrame) -> Self:
