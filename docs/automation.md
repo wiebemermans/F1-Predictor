@@ -13,6 +13,7 @@ to the README. All computation happens in GitHub Actions; the result is JSON and
 |---|---|---|---|
 | [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` and the top 3 in `README.md` |
 | [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtests/backtest_*.csv` and `model_comparison.csv`, `output/model_comparison.json`, `output/prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
+| [`tune.yml`](../.github/workflows/tune.yml) ("Tuning") | only manually, on a branch you choose | `f1 fetch`, then `f1 tune` ([below](#tuning-on-linux-tuneyml)) | never; `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv` go to the branch it ran on |
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
 If nothing new arrives, no file changes and no commit follows. So there are many runs, but few
@@ -133,7 +134,8 @@ other's work, nothing is lost.
   reproducible. Therefore the first commit of `post-race.yml` replaces the model rows with the Linux
   figures. From then on the backtest and the predictions run on the same runner. The figures in
   [model.md](model.md) are the Linux figures; a local run on Windows, and the tuning run behind the
-  model choice (`model_tuning.csv`, Windows), may deviate slightly.
+  model choice (`model_tuning.csv`, Windows), may deviate slightly. The
+  [Tuning workflow](#tuning-on-linux-tuneyml) runs the tuning on Linux too.
 
 ## Permissions and secrets
 
@@ -142,7 +144,8 @@ automatic `GITHUB_TOKEN`, so they can push. The bot pushes directly to `main` an
 `output/` and the two automatic blocks in `README.md`. That is a deliberate choice. The rule "never
 push to `main`" from the LLM instructions applies to agents that change code, not to this bot. A
 push with `GITHUB_TOKEN` starts no new workflows, so no CI either. That is no loss here: the bot
-changes no code.
+changes no code. `tune.yml` has the same permission, but it refuses to run on `main` and only
+commits the two tuning CSVs to the branch it ran on.
 
 `main` has no branch protection. If it gets one, the bot must receive an exception, or the workflows
 must commit to a separate branch.
@@ -203,6 +206,48 @@ The same commands work locally ([usage.md](usage.md)). First do a `git pull`: th
 `output/` and `README.md`, and a local prediction of a race that the bot already predicted gives a
 conflict otherwise.
 
+## Tuning on Linux (`tune.yml`)
+
+`f1 tune` used to run on the Windows laptop, while the automation and all reported backtests run on
+Linux, and XGBoost scores differ slightly between the platforms
+([When a commit happens](#when-a-commit-happens)). The manual workflow `tune.yml` ("Tuning") runs
+the tuning on Linux, so tuning, backtests and automation share one platform. Background and
+alternatives are in [remote_compute.md](remote_compute.md).
+
+- **When.** After a change to the features or the tuning grid, the same moments you would run
+  `f1 tune` locally ([usage.md](usage.md#parallel-tuning-f1-tune)). There is no schedule and no PR
+  trigger.
+- **Starting it.** Actions tab → "Tuning" → "Run workflow", and choose the branch in "Use workflow
+  from"; or with the GitHub CLI. GitHub only offers a workflow that exists on the default branch, so
+  `tune.yml` must be on `main` before it can be started on a feature branch.
+
+  ```powershell
+  gh workflow run tune.yml --ref <branch>                       # grid, then the half-life stage
+  gh workflow run tune.yml --ref <branch> -f half_life_only=true   # only the half-life stage
+  ```
+
+  `half_life_only` runs `f1 tune --half-life-only` on the `model_tuning.csv` that is already on that
+  branch, like locally.
+- **What it does.** The usual start (checkout of the branch, `uv sync --locked`, data from the cache,
+  `f1 fetch`), then `f1 tune --workers "$(nproc)" --threads 1`: one worker per vCPU (4 on the runner
+  of a public repository). The `--power` presets were measured on the laptop. The outcome does not
+  depend on those settings. The data cache is only restored, never saved: a cache saved on a feature
+  branch is invisible to `main` and would only take up the cache quota. Expected duration: roughly
+  10–25 minutes, not measured yet; the job times out after 180 minutes. A failed or timed-out run
+  starts again from zero: the checkpoints of `--resume` are not kept between runs.
+- **What it commits.** Only `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`,
+  as `github-actions[bot]`, to the branch the run was started on (with a `git pull --rebase` before
+  the push). If the CSVs did not change, nothing is committed. The two files are also uploaded as the
+  artifact `tuning`, which is the fallback when the push fails (for example because the branch got its
+  own change to these CSVs during the run). Run `git pull` on that branch afterwards.
+- **Never `main`.** The first step of the run fails when it was started on `main` or on a tag, and the
+  commit step only runs on a feature branch. The workflow has its own concurrency group per branch
+  (`tune-<ref>`), not `output-commit`, so a long run does not block the predictions.
+- **After the run.** Copying the new choice into `config/config.yaml` stays a human step.
+  `test_configured_models_follow_from_the_selection_rules` checks the configuration against the
+  committed CSVs ([model.md](model.md#tuning-result)); record in [model.md](model.md) that Linux
+  made the tuning.
+
 ## Points of attention
 
 - **Delayed or skipped runs.** GitHub guarantees no exact start time for scheduled workflows; under
@@ -246,8 +291,9 @@ If the server must compute the output itself, the same CLI suffices in a cron jo
 `uv run f1 fetch && uv run f1 predict --next` during the race weekend, and after the race
 `uv run f1 backtest && uv run f1 evaluate && uv run f1 readme`.
 
-Running the heavy commands you start yourself (mainly `f1 tune`) on such a server, or in a manual
-workflow on GitHub Actions, is an idea on the backlog: [remote_compute.md](remote_compute.md).
+`f1 tune` already has its manual workflow on GitHub Actions
+([Tuning on Linux](#tuning-on-linux-tuneyml)); running it, or other heavy commands, on such a server
+is an idea on the backlog: [remote_compute.md](remote_compute.md).
 
 ## Troubleshooting
 

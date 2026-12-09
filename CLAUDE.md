@@ -21,7 +21,7 @@ the Jolpica-F1 API (Ergast-compatible). Personal hobby project, built phase by p
 - Test overview, coverage floor, the end-to-end CLI test, leakage checks and rules for new
   tests: `docs/testing.md`.
 - GitHub Actions automation (schedule, `predict --next` decisions, bot commits to `main`,
-  caching, troubleshooting): `docs/automation.md`.
+  caching, troubleshooting, the manual Linux tuning workflow (`tune.yml`)): `docs/automation.md`.
 
 ## Commands (run with `uv`, from the repo root; shell is PowerShell on Windows)
 

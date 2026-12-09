@@ -119,6 +119,10 @@ Several threads per worker hardly help, and more workers than the laptop has phy
 the run slower; the timing run is in [model.md](model.md#reproducing). Above the number of logical
 CPUs (workers × threads) `f1 tune` logs a warning.
 
+The committed tuning results are meant to come from Linux, like the automatic backtests: the manual
+Tuning workflow (`tune.yml`) runs `f1 tune` there and commits the two CSVs to a branch
+([automation.md](automation.md#tuning-on-linux-tuneyml)).
+
 The log shows `Scored k/n configurations (mm:ss elapsed)` for every finished configuration. Each
 finished configuration is also stored in `data/cache/tuning/` (one parquet file per configuration,
 in a folder per combination of validation data, feature configuration, `min_train_races`, library

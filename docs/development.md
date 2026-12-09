@@ -47,8 +47,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `tests/`: offline tests with synthetic data, one file per module area;
   `tests/fixtures/` contains the mini dataset in Jolpica format for the integration test. The
   overview and the rules for new tests are in [testing.md](testing.md).
-- `.github/workflows/`: CI (`ci.yml`, see [testing.md](testing.md#ci)) and the two scheduled
-  workflows `predict.yml` and `post-race.yml` ([automation.md](automation.md)).
+- `.github/workflows/`: CI (`ci.yml`, see [testing.md](testing.md#ci)), the two scheduled
+  workflows `predict.yml` and `post-race.yml` and the manual `tune.yml` (tuning on Linux)
+  ([automation.md](automation.md)).
 - `.github/agent-instructions.md` and `CLAUDE.md`: working rules for LLMs that work on the code.
 - `F1-prediction-model-roadmap.md`: the roadmap with the progress per phase.
 

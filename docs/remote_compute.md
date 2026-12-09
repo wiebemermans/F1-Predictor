@@ -1,8 +1,9 @@
 # Running the heavy commands on another machine
 
-**Status:** an idea on the
-[backlog](../F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order), not built yet
-(written 2026-12-09, after the parallel tuning).
+**Status:** option 2 is built as the manual workflow `.github/workflows/tune.yml`
+([automation.md](automation.md#tuning-on-linux-tuneyml)); options 1 and 3 are ideas on the
+[backlog](../F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order) (written 2026-12-09,
+after the parallel tuning).
 
 The goal is to keep the laptop free while `f1 tune` or a backtest runs, by running them on another
 machine. The automatic predictions and the post-race backtest already run on GitHub Actions
@@ -12,8 +13,8 @@ machine. The automatic predictions and the post-race backtest already run on Git
 
 | Command | Duration on the laptop | Where it runs now |
 |---|---|---|
-| `f1 tune` | about 7 min at `--power high`; about 9 min at `low` (estimate), which uses 4 of the 20 threads | laptop, by hand |
-| `f1 tune --half-life-only` | about 1 min | laptop, by hand |
+| `f1 tune` | about 7 min at `--power high`; about 9 min at `low` (estimate), which uses 4 of the 20 threads | laptop, by hand; or on Linux with the Tuning workflow (option 2) |
+| `f1 tune --half-life-only` | about 1 min | laptop, by hand; or the Tuning workflow with `half_life_only` |
 | `f1 backtest` | about 1–2 min | laptop, and GitHub Actions after every race (`post-race.yml`) |
 | `uv run pytest` | about 2 min | laptop, and CI on every push |
 
@@ -23,7 +24,7 @@ belong to the coding loop. Another machine therefore mainly matters for `f1 tune
 a change to the features or the grid, and for the backtests that follow it.
 
 Nothing in the code is tied to Windows. Paths go through `paths.py`, the worker pool (loky) also
-works on Linux, and CI runs the full test suite on Linux. Only option 2 needs a new file: a
+works on Linux, and CI runs the full test suite on Linux. Option 2 only needed a new file: a
 workflow.
 
 ## Option 1: low priority on the laptop
@@ -38,28 +39,17 @@ your own programs go first and tends to schedule low-priority work on the effici
 still does the work, so the laptop still gets warm, but you notice the run much less. It needs no
 setup.
 
-## Option 2: a manual tuning workflow on GitHub Actions
+## Option 2: a manual tuning workflow on GitHub Actions (built)
 
-This is possible today and free for a public repository. Add a new workflow, for example
-`.github/workflows/tune.yml`, with only `workflow_dispatch` as trigger (a button in the Actions
-tab):
-
-1. `runs-on: ubuntu-latest`. For public repositories this runner has 4 vCPUs and 16 GB of memory.
-   Set a generous `timeout-minutes`; GitHub's limit is 6 hours per job.
-2. Checkout, `setup-uv`, `uv sync --locked`, `uv run f1 fetch`. Reuse the `data/raw/` cache of the
-   other workflows ([automation.md](automation.md#caching)).
-3. Run `uv run f1 tune --workers 4 --threads 1`: one worker per vCPU. The `--power` presets were
-   measured on the laptop and do not fit a 4-core runner.
-4. Commit `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv` to a new branch and
-   open a pull request. That needs `contents: write`, `pull-requests: write` and the repository
-   setting that allows GitHub Actions to create pull requests. Uploading the CSVs as an artifact is
-   the simpler alternative. Never push to `main` directly: copying the choice into
-   `config/config.yaml` stays a human step.
-
-Expected duration: roughly 10–25 minutes on the slower runner cores (not measured). The laptop can
-be closed meanwhile. `tests/test_workflows.py` checks automatically that the workflow only calls
-existing commands and options. Because this runs on Linux, read
-[The platform question](#the-platform-question) first.
+`.github/workflows/tune.yml` ("Tuning") runs `f1 tune --workers "$(nproc)" --threads 1` on an
+`ubuntu-latest` runner (4 vCPUs and 16 GB of memory for public repositories, free for a public
+repository), one worker per vCPU, and commits the two tuning CSVs to the branch it was started on.
+It is started by hand, refuses `main` and tags, and copying the choice into `config/config.yaml` stays a
+human step. How to start it, what it commits and the expected duration are in
+[automation.md](automation.md#tuning-on-linux-tuneyml). The laptop can be closed meanwhile.
+`tests/test_workflows.py` checks that the workflow only calls existing commands and options and
+only commits to a feature branch. Because this runs on Linux, read
+[The platform question](#the-platform-question).
 
 ## Option 3: a home server
 
@@ -96,12 +86,12 @@ website ([automation.md](automation.md#later-a-server-of-your-own)).
 
 XGBoost gives slightly different scores on Windows and on Linux
 ([automation.md](automation.md#when-a-commit-happens)). The committed tuning CSVs were made on the
-Windows laptop, while the automation runs on Linux. Deciding which platform `f1 tune` runs on is a
-separate open item on the backlog.
+Windows laptop, while the automation runs on Linux. The decision is Linux: from now on `f1 tune`
+runs in the Tuning workflow (option 2; option 3 with a Linux server would give the same). The
+committed tuning CSVs come from Linux after the first run of that workflow; until then they are
+still the Windows ones.
 
-Options 2 and 3 (with a Linux server) answer that item with Linux:
-
-- **Advantage.** Tuning and the automatic backtests then run on the same platform, so the
+- **Advantage.** Tuning and the automatic backtests run on the same platform, so the
   validation scores in `model_tuning.csv` and in `backtest_models.csv` match.
 - **Cost.** One re-tune on Linux. Its XGBoost rows will differ slightly from the Windows run, and
   the selection rules may choose another configuration in a family. For the regression the two best
@@ -111,12 +101,12 @@ Options 2 and 3 (with a Linux server) answer that item with Linux:
   in [model.md](model.md) which platform made the tuning.
 
 A byte-for-byte check of a code change against the committed CSVs only works on the platform that
-made them. As long as they come from Windows, such a check runs on the laptop.
+made them. As long as the tuning CSVs come from Windows, such a check runs on the laptop.
 
 ## Suggested order
 
-1. **Now.** `--power low` (the default) or option 1 is enough to keep working on the laptop.
-2. **If the laptop should do nothing.** Option 2. It is small (one workflow file plus docs) and
-   settles the platform question at the same time.
+1. **Tuning for the committed results.** Option 2, the Tuning workflow.
+2. **Quick local experiments.** `--power low` (the default) or option 1 is enough to keep working on
+   the laptop; the result is not what gets committed.
 3. **With a home server.** Option 3, with the same commands. It is only needed for jobs longer than
    GitHub's 6 hours, or to run everything on your own hardware.
