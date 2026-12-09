@@ -22,6 +22,23 @@ if TYPE_CHECKING:
 # Upper limit of `quali_gap_pct`, in percent: the 107% rule of qualifying.
 QUALI_GAP_CAP = 7.0
 
+# `constructor_id` -> lineage root (the earliest id of that lineage in the data). The same
+# factory and entry raced on under a new id after a rename; takeovers (Lotus -> Renault,
+# Sauber -> Audi) are linked too. At a season start every team's form is last year's car
+# anyway. Ids not listed are their own lineage (brand-new teams start without history); a
+# future rename needs a new entry.
+TEAM_LINEAGE: dict[str, str] = {
+    "renault": "lotus_f1",
+    "alpine": "lotus_f1",
+    "manor": "marussia",
+    "racing_point": "force_india",
+    "aston_martin": "force_india",
+    "alphatauri": "toro_rosso",
+    "rb": "toro_rosso",
+    "alfa": "sauber",
+    "audi": "sauber",
+}
+
 
 def retirement_mask(status: pd.Series) -> pd.Series:
     """True for retirements (DNF) and non-starters (DNS).
@@ -110,15 +127,23 @@ def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
     First summarize per (team, race) and only then shift: a `shift(1)` on
     driver rows would let the result of the teammate in the same race count.
-    A new `constructor_id` (also after a name change) starts without history.
+    The team is its lineage (`TEAM_LINEAGE`): a renamed team continues its history under the new
+    `constructor_id`, and an id that returns after a gap continues from the team that raced
+    in between instead of from its own stale races. A team without an entry starts
+    without history. `constructor_id` itself is left untouched.
     """
+    lineage = df["constructor_id"].map(TEAM_LINEAGE).fillna(df["constructor_id"])
     per_team_race = (
-        df.assign(_finish=_as_float(df["finish_position"]), _points=_as_float(df["points"]))
-        .groupby(["constructor_id", "race_index"], sort=True)
+        df.assign(
+            _lineage=lineage,
+            _finish=_as_float(df["finish_position"]),
+            _points=_as_float(df["points"]),
+        )
+        .groupby(["_lineage", "race_index"], sort=True)
         .agg(_finish=("_finish", "mean"), _points=("_points", "sum"))
         .reset_index()
     )
-    teams = per_team_race["constructor_id"]
+    teams = per_team_race["_lineage"]
     columns: dict[str, pd.Series] = {}
     for window in config.form_windows:
         columns[f"team_finish_mean_{window}"] = _prior_rolling_mean(
@@ -129,12 +154,14 @@ def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
             per_team_race["_points"], teams, window
         )
     team_features = pd.DataFrame(columns).set_index(
-        pd.MultiIndex.from_frame(per_team_race[["constructor_id", "race_index"]])
+        pd.MultiIndex.from_frame(per_team_race[["_lineage", "race_index"]])
     )
-    joined = df[["constructor_id", "race_index"]].join(
-        team_features, on=["constructor_id", "race_index"]
+    joined = (
+        df[["race_index"]]
+        .assign(_lineage=lineage)
+        .join(team_features, on=["_lineage", "race_index"])
     )
-    return joined.drop(columns=["constructor_id", "race_index"])
+    return joined.drop(columns=["_lineage", "race_index"])
 
 
 def championship(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
