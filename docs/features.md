@@ -400,8 +400,9 @@ the best ones ([model.md](model.md#more-history-20102013)). The data keeps start
 - The team lineage map (`TEAM_LINEAGE`) is maintained by hand: a future rename or takeover starts
   without team history until an entry is added. It covers the renames from 2010 onward (the data
   starts in 2014; 2010–2013 was tested as extra history); seasons before 2010 need the renames of
-  that era (e.g. `honda` → `brawn` → `mercedes`, `bmw_sauber` → `sauber`). A wrong entry that
-  links two teams racing in the same race is rejected with an error instead of merging them.
+  that era, each pointing straight at the root (e.g. `honda` and `brawn` → `mercedes`,
+  `bmw_sauber` → `sauber`). A wrong entry that links two teams racing in the same race is
+  rejected with an error instead of merging them.
 - `retirement_mask` (driver form) and `classified_mask` (the classified label and the position
   score) disagree on rows with a status `+N Laps` but a `position_text` of `R`: the first counts
   them as finished, the second as not classified. In the current data that is one row (2014

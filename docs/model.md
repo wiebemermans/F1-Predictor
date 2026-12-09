@@ -593,11 +593,13 @@ All four have a slightly lower MAE with the 2010 history, within the noise excep
   entries, and the qualifying of those years had Q3 on race fuel.
 
 **Repeating it.** Set `data.start_season: 2010` and `backtest.min_train_races: 97` (recompute it
-from the race counts if the start changes), then run `f1 fetch` and the Tuning workflow
-([automation.md](automation.md#tuning-on-linux-tuneyml)) on a branch. The two tuning CSVs of the 2010
-re-tune are in commit `be25482`, part of the history of this change. The validation rows of the
-same models in the tune run and in the post-race run are identical, also on the 2010 data, so runs
-on a branch can be compared with the committed outputs of `main`.
+from the race counts if the start changes) and update the expected values of the committed
+config in `tests/test_config.py`, then run `f1 fetch` and the Tuning workflow
+([automation.md](automation.md#tuning-on-linux-tuneyml)) on a branch. The two tuning CSVs of the
+2010 re-tune are in commit `be25482` (kept in the history of `main` by the merge commit of this
+change) and in the `tuning` artifact of run 48418056178, for as long as GitHub keeps it. The
+validation rows of the same models in the tune run and in the post-race run are identical, also
+on the 2010 data, so runs on a branch can be compared with the committed outputs of `main`.
 
 **Data notes for 2010–2013** (all handled by the existing code):
 

@@ -27,8 +27,8 @@ QUALI_GAP_CAP = 7.0
 # Sauber -> Audi) are linked too. At a season start every team's form is last year's car
 # anyway. Ids not listed are their own lineage (brand-new teams start without history); a
 # future rename needs a new entry. The map covers the renames from 2010 onward; seasons before
-# 2010 need the renames of that era (e.g. `honda` -> `brawn` -> `mercedes`,
-# `bmw_sauber` -> `sauber`).
+# 2010 need the renames of that era, each pointing straight at the root (no chains), e.g.
+# `honda` and `brawn` -> `mercedes`, `bmw_sauber` -> `sauber`.
 TEAM_LINEAGE: dict[str, str] = {
     "renault": "lotus_f1",
     "alpine": "lotus_f1",
