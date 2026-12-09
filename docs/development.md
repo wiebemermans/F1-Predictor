@@ -33,7 +33,7 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   fields and defaults are in [usage.md](usage.md). Only the CLI reads this file.
 - `data/`: local data, not in Git (only `.gitkeep`). `raw/` contains the season files from
   `f1 fetch`, `processed/` the feature table from `f1 features` and `cache/` the HTTP cache of the
-  Jolpica client.
+  Jolpica client and, during an `f1 tune` run, its checkpoints (`cache/tuning/`).
 - `output/`: reproducible reports, backtest results, predictions and the history. These CSV and
   JSON files are deliberately kept in Git and are updated by the automation
   ([usage.md](usage.md#output-files)); `output/models/` (trained models) is not in Git.
@@ -56,12 +56,13 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 - `cli.py`: the Typer commands `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
   `evaluate` and `readme`. Only the CLI reads the configuration; library functions receive
-  explicit arguments.
+  explicit arguments. `POWER_PRESETS` holds the workers × threads of `f1 tune --power`; it also
+  clears and removes the checkpoint folder of `f1 tune` (`--resume`).
 - `config.py`: `load_config` reads and validates `config/config.yaml` into a `ProjectConfig`
   (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest).
   Unknown keys are rejected.
-- `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`, `PROCESSED_DIR`,
-  `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these
+- `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`,
+  `TUNING_CHECKPOINT_DIR`, `PROCESSED_DIR`, `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these
   constants instead of relative paths. Default values such as `data_dir=RAW_DIR` are fixed at import
   time, so tests pass explicit paths.
 - `runinfo.py`: the provenance of a run (git commit and `dirty` flag, package versions and
@@ -107,14 +108,16 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   `race_df`. Every model follows this protocol; the contract test in `tests/test_models.py` runs
   for both baselines and every family in `MODEL_FAMILIES`.
 - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument for feature groups and a linear
-  model.
+  model. It accepts `threads` for the same call as XGBoost, without using it.
 - `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` (`rank:pairwise`, one group per
-  race), `XGBNDCGRankerPredictor` (`rank:ndcg`) and `DEFAULT_XGB_PARAMS`.
-- `common.py`: shared input checks for predictors that train on feature columns, and the recency
-  weights (`check_half_life`, `race_ordinal`, `recency_weights`) behind the optional `half_life`
-  hyperparameter.
-- `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters and
-  `subsample`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
+  race), `XGBNDCGRankerPredictor` (`rank:ndcg`), `DEFAULT_XGB_PARAMS` and `DEFAULT_XGB_THREADS`
+  (4). The thread count is the runtime argument `threads`, passed to XGBoost as `n_jobs` and kept
+  out of `params`.
+- `common.py`: shared input checks for predictors that train on feature columns (also
+  `check_threads` for thread and worker counts), and the recency weights (`check_half_life`,
+  `race_ordinal`, `recency_weights`) behind the optional `half_life` hyperparameter.
+- `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters,
+  `subsample` and `n_jobs`; `predictor`/`factory` take an optional `threads`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
   runs, a new group gets its own feature set in the grid) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
 - `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
@@ -130,7 +133,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` and
   `run_feature_backtest` (cumulative feature groups).
 - `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid,
-  `run_model_tuning` (validation seasons only), the second tuning stage with recency weights
+  `run_model_tuning` (validation seasons only; `workers` configurations at the same time in a loky
+  process pool, merged back into the order of one sequential backtest, with optional checkpoints
+  per configuration for resuming), the second tuning stage with recency weights
   (`HALF_LIVES`, `stage_one_winners`, `half_life_candidates`, `run_half_life_tuning`),
   `select_configured_models` (the selection rules for the CLI), `run_model_backtest` and
   `write_comparison_json`.

@@ -63,8 +63,9 @@ class Power(StrEnum):
 
 
 # Worker processes and XGBoost threads per worker for `f1 tune --power` (docs/usage.md). Machine
-# settings, not project configuration: the tuning outcome does not depend on them.
-POWER_PRESETS: dict[Power, tuple[int, int]] = {Power.low: (4, 1), Power.high: (4, 3)}
+# settings, not project configuration: the tuning outcome does not depend on them. High comes from
+# a timing run (docs/model.md): one thread per worker beats several, 8 workers about as fast as 12.
+POWER_PRESETS: dict[Power, tuple[int, int]] = {Power.low: (4, 1), Power.high: (8, 1)}
 
 
 @app.callback()
@@ -166,7 +167,7 @@ def tune(
         bool,
         typer.Option(
             "--half-life-only",
-            help="Only the second stage (half-lives, about 15 minutes) on the winners in the "
+            help="Only the second stage (half-lives, about 1 minute) on the winners in the "
             "recorded output/backtests/model_tuning.csv",
         ),
     ] = False,

@@ -41,12 +41,15 @@ section is required.
 | `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
 | `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
 | `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
-| `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective` and `subsample`. Every family: `half_life` (finite number of races above 0) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same |
+| `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective`, `subsample` and `n_jobs`. Every family: `half_life` (finite number of races above 0) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 
 The feature groups are described in [features.md](features.md), the model families and the tuning in
 [model.md](model.md). `subsample` is forbidden because row sampling in XGBoost depends on the number
-of threads: the same configuration would give a different model on each machine.
+of threads: the same configuration would give a different model on each machine. `n_jobs` is
+forbidden because the thread count is a machine setting, not a hyperparameter: every command trains
+XGBoost with 4 threads, and `f1 tune` sets the threads per worker with `--power`/`--threads`
+([Parallel tuning](#parallel-tuning-f1-tune)).
 
 The fixed choice in `model` follows from the selection rules in [model.md](model.md), applied to
 `output/backtests/model_tuning.csv` and the half-life stage in
@@ -68,7 +71,7 @@ error (exit code 0).
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
 | `f1 features` | builds `data/processed/features.parquet` | seconds |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
-| `f1 tune [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | ~2 h 15; `--half-life-only` ~15 min (estimate) |
+| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | ~5–10 min (estimate); `--half-life-only` ~1 min |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
@@ -86,12 +89,43 @@ uv run f1 fetch --start 2020 --end 2021   # only 2020 and 2021
 uv run f1 fetch --force                    # also re-fetch closed seasons
 uv run f1 backtest --suite baselines       # baselines only: output/backtests/backtest_baselines.csv
 uv run f1 backtest --suite features        # feature groups: output/backtests/backtest_features.csv
+uv run f1 tune                             # low: 4 workers x 1 thread, the machine stays usable
+uv run f1 tune --power high                # high: 8 workers x 1 thread
+uv run f1 tune --workers 6 --threads 2     # your own setting; overrides the preset
+uv run f1 tune --resume                    # continue an interrupted run
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # the next race, if qualifying has been processed
 uv run f1 evaluate                         # pre-race predictions against the result
 uv run f1 readme                           # top 3 and position score in README.md
 uv run python -m f1_predictor.evaluation.explore   # data exploration: CSVs and report
 ```
+
+### Parallel tuning (`f1 tune`)
+
+`f1 tune` scores every configuration of the grid (and of the second stage) as a separate task in a
+pool of worker processes. Each worker trains XGBoost with a fixed number of threads. Two presets set
+both numbers; `--workers` and `--threads` override the value of the preset:
+
+| `--power` | Workers × threads | Use |
+|---|---|---|
+| `low` (default) | 4 × 1 | the machine stays usable for other work |
+| `high` | 8 × 1 | fastest on the reference laptop ([model.md](model.md#reproducing)) |
+
+These are machine settings, not project configuration, so they are options and not fields in
+`config/config.yaml`. The outcome does not depend on them: the thread count does not change an
+XGBoost model without `subsample`, and the scores are put back in the order of one sequential run,
+so `model_tuning.csv` and `model_tuning_half_life.csv` are byte for byte the same at every setting.
+Several threads per worker hardly help, and more workers than the laptop has physical cores made
+the run slower; the timing run is in [model.md](model.md#reproducing). Above the number of logical
+CPUs (workers × threads) `f1 tune` logs a warning.
+
+The log shows `Scored k/n configurations (mm:ss elapsed)` for every finished configuration. Each
+finished configuration is also stored in `data/cache/tuning/` (one parquet file per configuration,
+in a folder per combination of validation data, feature configuration, `min_train_races`, library
+versions and git commit). After an interruption (Ctrl+C, a crash) `f1 tune --resume` reuses the
+stored configurations and only scores the rest. Without `--resume` a run starts fresh and first
+clears that folder; after both stages are written it is removed. Do not change the code between the
+interruption and `--resume`: uncommitted changes are not part of the folder name.
 
 ### How `f1 predict` works
 

@@ -738,7 +738,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     tmp_path, monkeypatch, caplog, checkpoint_dir
 ):
     caplog.set_level(logging.INFO)
-    # The recorded tuning run as outcome; the real grid takes about two hours.
+    # The recorded tuning run as outcome; the real grid takes minutes, not a unit test.
     summary = pd.read_csv(BACKTESTS_DIR / "model_tuning.csv")
     half_life_summary = _half_life_summary(summary, half_life_mae_gain=0.1)
     calls, half_life_calls = [], []

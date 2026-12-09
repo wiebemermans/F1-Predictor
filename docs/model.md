@@ -91,6 +91,11 @@ different predictions on another machine (or in GitHub Actions). Column sampling
 give exactly the same outcome at every thread count; this was re-measured for all three
 XGBoost targets.
 
+The thread count is therefore a machine setting, not a hyperparameter. The predictors take it as
+the runtime argument `threads` (4 by default, `DEFAULT_XGB_THREADS`); it is not part of `params`,
+so model names, model metadata and the prediction JSON do not depend on it, and `n_jobs` is
+rejected as a model parameter. `f1 tune` sets the threads per worker ([Reproducing](#reproducing)).
+
 **Recency weights (`half_life`).** Every family accepts an optional hyperparameter `half_life`,
 in races. The training races then get the weight `0.5 ** (age / half_life)`, where the age is the
 number of races before the latest training race, so a race `half_life` races earlier counts half
@@ -546,14 +551,16 @@ that race in the backtest, also for a race that has already been run. See [usage
 
 ```powershell
 uv run f1 fetch      # refreshes the current season
-uv run f1 tune       # ~2 h 15 (160 configurations, then the half-life stage)
-uv run f1 tune --half-life-only   # ~15 min (estimate): only the half-life stage, on the recorded grid
+uv run f1 tune       # ~5-10 min (estimate; 160 configurations, then the half-life stage)
+uv run f1 tune --half-life-only   # ~1 min: only the half-life stage, on the recorded grid
 uv run f1 backtest   # ~1 min
 uv run f1 train      # seconds
 ```
 
 `f1 tune --half-life-only` reads `output/backtests/model_tuning.csv` and fails if that file is
-missing. Which command writes which file is in [usage.md](usage.md#output-files).
+missing. `f1 tune` runs 4 configurations at the same time by default (`--power high`: 8); the
+outcome is the same at every setting ([usage.md](usage.md#parallel-tuning-f1-tune)). Which command
+writes which file is in [usage.md](usage.md#output-files).
 
 The outcomes are deterministic on one machine: two runs of `run_model_backtest` gave
 byte-identical CSVs. After the switch to `config.yaml` (instead of constants in the code),
@@ -574,13 +581,52 @@ most about 5,000 rows) the overhead of many threads outweighs the gain. A measur
 | `xgb_ranker_d4_n300_all` | 1048 ms | 584 ms | 1132 ms | 1065 ms |
 
 - The thread count does not change the predictions: 1, 4 and 20 threads gave the same ranks, as
-  expected without `subsample`. About 4 threads is faster here and leaves the rest of the
-  machine free during `f1 tune`; that is on the
-  [backlog](../F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order).
+  expected without `subsample`.
 - The GPU is not faster for data this small, and for three of the four configurations it gives
   a different order than the CPU. GitHub Actions has no GPU either, so the automation could not
   reproduce a GPU run. The project therefore does not use the GPU. Ridge (scikit-learn) and the
   feature building run on the CPU anyway.
+
+**Thread cap and parallel tuning (2026-12-09).** Since then every command trains XGBoost with
+4 threads, and `f1 tune` scores several configurations at the same time in worker processes.
+Measurements on the same laptop:
+
+- Timings are only comparable on an otherwise idle machine. With a game running the same backtest
+  took 89-115 s instead of about 60 s, and 4 threads looked 15-30% slower than 20.
+- The full walk-forward backtest of the three chosen XGBoost models (all seasons) took 57.8 and
+  67.1 s at 20 threads against 64.4 and 57.4 s at 4 threads: no difference beyond the noise
+  between runs, with identical results. The single-fold gain above did not repeat over a whole
+  backtest. The cap of 4 threads therefore costs no time and leaves the rest of the machine free;
+  on the GitHub runner (4 cores) it changes nothing.
+- Before and after the cap, `run_model_backtest`, `train_final_model` and a retrospective
+  prediction gave byte-identical CSVs, metadata and prediction JSON on the real data.
+- Parallel tuning, timed on 28 configurations (per XGBoost family depth 1-4 with 50 or 300 trees on
+  feature set `all`, plus 4 Ridge alphas) on the 60 late validation folds (`min_train_races=100`),
+  each setting as a separate run:
+
+| Workers × threads | Time | Compared with sequential |
+|---|---:|---:|
+| 1 × 20 (sequential, as before) | 173.0 s | 1.0× |
+| 4 × 1 (`--power low`) | 52.6 s | 3.3× |
+| 4 × 3 | 54.7 s | 3.2× |
+| 6 × 2 | 80.7 s, 44.5 s | 2.1-3.9× |
+| 8 × 1 (`--power high`) | 38.4 s, 38.2 s, 38.9 s | 4.5× |
+| 12 × 1 | 35.6 s, 45.6 s, 36.5 s | 4.7× (median) |
+| 16 × 1 | 53.6 s | 3.2× |
+
+- All settings wrote byte-identical summaries. More threads per worker hardly help (4 × 3 is no
+  faster than 4 × 1), and beyond the 14 physical cores (6 performance and 8 efficiency cores)
+  extra workers slow the run down. 8 × 1 is within 5% of 12 × 1 and much more stable, so with
+  fewer threads it is the `high` preset; `low` (4 × 1) leaves most of the machine free.
+- `f1 tune --half-life-only` at `low` took 61 s (20 configurations, including about 20 s to start
+  the workers) and reproduced `output/backtests/model_tuning_half_life.csv` byte for byte. A run
+  killed after 8 configurations and continued with `--resume` reused those 8 and gave the same
+  file again.
+- The earlier durations (about 1 h 56 for the grid and 15 min for the half-life stage) come from
+  sequential runs. With the speed-up of `low` in the table (3.3×), the 61 s above means about
+  3-4 min sequentially instead of the 15 min measured then, so part of that time was probably
+  other load on the laptop. The duration of a full parallel `f1 tune` is still an estimate
+  (5-10 min).
 
 Checks performed at the time, on the 2026-11-24 run (Windows). This is a historical record: the
 checks were not repeated for every later run, and since the model rows come from the Linux runner
