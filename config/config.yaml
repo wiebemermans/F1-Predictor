@@ -23,21 +23,22 @@ model:
   # rule from docs/model.md: highest podium overlap on the validation races 2015-2021, on
   # a tie the highest share of correct winners, then the lowest MAE.
   final: xgb_ranker
-  # Per family the configuration with the lowest validation MAE from `f1 tune`
-  # (output/backtests/model_tuning.csv); `f1 backtest` compares these models with the baselines.
+  # Per family the configuration with the lowest validation MAE from `f1 tune` on Linux
+  # (output/backtests/model_tuning.csv and model_tuning_half_life.csv); `f1 backtest` compares
+  # these models with the baselines. `label: classified` trains on classified finishers only.
   tuned:
     ridge:
-      feature_set: upto_championship_quali_pace
-      params: {alpha: 100.0}
+      feature_set: upto_championship
+      params: {alpha: 10.0, label: classified, half_life: 48}
     xgb_regressor:
-      feature_set: all_quali_pace
-      params: {max_depth: 2, n_estimators: 100}
+      feature_set: upto_championship
+      params: {max_depth: 2, n_estimators: 100, label: classified}
     xgb_ranker:
       feature_set: all
-      params: {max_depth: 2, n_estimators: 50}
+      params: {max_depth: 2, n_estimators: 50, label: classified}
     xgb_ranker_ndcg:
       feature_set: all
-      params: {max_depth: 1, n_estimators: 300}
+      params: {max_depth: 3, n_estimators: 100, label: classified}
 
 backtest:
   min_train_races: 20 # first races that serve only as training history

@@ -15,11 +15,12 @@ from .baselines import _rank_by, _validate_drivers
 from .common import (
     check_feature_columns,
     check_half_life,
+    check_label,
     check_threads,
     feature_matrix,
-    finish_target,
     race_ordinal,
     recency_weights,
+    training_rows,
 )
 
 
@@ -33,6 +34,9 @@ class RidgeFeaturePredictor:
     With `half_life` (in races) recent races weigh more in the Ridge fit (see `recency_weights`);
     the imputer and the scaler stay unweighted.
 
+    With `label="classified"` the model trains on the classified finishers only, with their rank
+    among the classified drivers as target (see `training_rows`); prediction is unchanged.
+
     `threads` is accepted for the same call as with XGBoost, but not used: scikit-learn's Ridge
     has no thread setting (`f1 tune` caps the math-library threads per worker process).
     """
@@ -42,28 +46,28 @@ class RidgeFeaturePredictor:
         feature_columns: Sequence[str],
         alpha: float = 1.0,
         half_life: float | None = None,
+        label: str | None = None,
         *,
         threads: int | None = None,
     ) -> None:
         self.feature_columns = check_feature_columns(feature_columns)
         self.alpha = alpha
         self.half_life = None if half_life is None else check_half_life(half_life)
+        self.label = None if label is None else check_label(label)
         if threads is not None:
             check_threads(threads)
         self._pipeline: Pipeline | None = None
 
     def fit(self, train: pd.DataFrame) -> Self:
-        target = finish_target(train)
+        rows, target = training_rows(train, self.label)
         fit_params = {}
         if self.half_life is not None:
-            fit_params["ridge__sample_weight"] = recency_weights(
-                race_ordinal(train), self.half_life
-            )
+            fit_params["ridge__sample_weight"] = recency_weights(race_ordinal(rows), self.half_life)
         self._pipeline = make_pipeline(
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
             Ridge(alpha=self.alpha),
-        ).fit(feature_matrix(train, self.feature_columns, "Training data"), target, **fit_params)
+        ).fit(feature_matrix(rows, self.feature_columns, "Training data"), target, **fit_params)
         return self
 
     def _fitted_pipeline(self) -> Pipeline:

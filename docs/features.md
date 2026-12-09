@@ -87,8 +87,19 @@ disqualified. The finishing position is the official classification, so also for
 
 | Column | Meaning | Source | Available | Missing |
 |---|---|---|---|---|
-| `team_finish_mean_{w}` | average of the average team finish per race, over the previous w team races | `finish_position`, `constructor_id` | before race N | empty at the first race of a `constructor_id` |
+| `team_finish_mean_{w}` | average of the average team finish per race, over the previous w team races | `finish_position`, `constructor_id` | before race N | empty at the first race of a team lineage (a new team or the first race of 2014) |
 | `team_points_mean_{w}` | average race points of the team (all drivers together) per race, over the previous w team races | `points`, `constructor_id` | before race N | same |
+
+The team is a lineage, not a `constructor_id`. `TEAM_LINEAGE` in
+[`groups.py`](../src/f1_predictor/features/groups.py) maps each later id to the id that started
+the lineage (`renault`, `alpine` → `lotus_f1`; `manor` → `marussia`; `racing_point`,
+`aston_martin` → `force_india`; `alphatauri`, `rb` → `toro_rosso`; `alfa`, `audi` → `sauber`), and
+`team_form` groups by that name. A renamed team therefore keeps its history. A returning id
+continues from the team that raced in between instead of from its own stale races: `sauber` in
+2024 starts from the last races of `alfa` (2019–2023), not from its own races of 2018. Takeovers
+(Lotus → Renault, Sauber → Audi) are linked too, because it is the same factory and entry.
+A brand-new team starts without history. A future rename needs a new entry in `TEAM_LINEAGE`;
+see the [experiment log](#team-lineage-team_form-2026-12-09) for the effect of this fix.
 
 ### `championship`
 
@@ -140,8 +151,9 @@ driver with `quali_position` 1 (not `grid`). Some choices:
 - **Negative values** are kept: 10 rows were faster than the pole sitter in an earlier session.
 
 The feature sets `all_quali_pace` and `upto_championship_quali_pace` contain this group
-([model.md](model.md#model-variants)). Since the tune of 2026-12-08 Ridge and the XGBoost
-regression use it; the final model does not ([model.md](model.md#tuning-result)).
+([model.md](model.md#model-variants)). Between the tune of 2026-12-08 and the Linux tune of
+2026-12-09 Ridge and the XGBoost regression used it; since the Linux tune no configured model
+does ([model.md](model.md#tuning-result)).
 
 ## Special cases
 
@@ -156,9 +168,9 @@ regression use it; the final model does not ([model.md](model.md#tuning-result))
 - Non-starters (DNS) count as retirements; disqualifications do not.
 - Empty historical features (NaN) are not filled in the table; each model decides for itself how
   to handle them. The Ridge measuring instrument fills them with the median of the training fold.
-  In the current data, 65 rows have no driver form (the first race of 2014 and debutants) and 44
-  rows have no team form (the first race of 2014 and the first race of each new or renamed
-  `constructor_id`).
+  In the current data, 65 rows have no driver form (the first race of 2014 and debutants) and 26
+  rows have no team form (the first race of 2014 and the first race of `haas` in 2016 and
+  `cadillac` in 2026); before the team lineage it was 44.
 
 ## Leakage tests
 
@@ -308,11 +320,49 @@ The differences are small, and these are historical backtest scores, not a guara
 races. All groups stay enabled by default in the feature table. The feature choice per model was
 made as part of the model choice, on the validation races (2015–2021); see [model.md](model.md).
 
+### Team lineage (`team_form`), 2026-12-09
+
+The `team_form` group now groups by team lineage instead of `constructor_id`, so renamed teams keep
+their history ([`team_form`](#team_form)).
+
+Method: the same Ridge measuring instrument and feature backtest, run before and after the change
+on 2014 through round 23 of 2026: 255 test races, 140 of them in the validation seasons 2015–2021.
+ΔMAE = after − before, paired per race, with the standard error in parentheses.
+
+| Experiment | MAE before | MAE after | ΔMAE (SE), all 255 races | ΔMAE (SE), validation 2015–2021 |
+|---|---:|---:|---:|---:|
+| + `team_form` | 3.4457 | 3.4450 | −0.0007 (0.0027) | −0.0014 (0.0037) |
+| + `championship` | 3.4280 | 3.4261 | −0.0019 (0.0026) | −0.0014 (0.0037) |
+| + `circuit_history` | 3.4321 | 3.4276 | −0.0045 (0.0022) | −0.0026 (0.0031) |
+| + `teammate` | 3.4377 | 3.4399 | +0.0022 (0.0022) | +0.0025 (0.0031) |
+| + `quali_pace` | 3.4408 | 3.4415 | +0.0007 (0.0025) | −0.0023 (0.0032) |
+
+The baselines and the rows before `team_form` are identical. 100 of the 5,611 rows change: 10 each
+in renault 2016, manor 2015, racing_point 2019, alfa 2019, alphatauri 2020, alpine 2021,
+aston_martin 2021, rb 2024, sauber 2024 and audi 2026, the first races of a season. Spot checks:
+
+- sauber 2024 round 1 `team_points_mean_5`: 4.2 → 0.0, which is alfa's last five races of 2023.
+- aston_martin 2021 round 1: empty → 13.8.
+- alpine 2021 rounds 1–3: empty / 0.0 / 1.5 → 12.2 / 9.2 / 9.6.
+- audi 2026 round 1: empty → 2.2.
+- rb 2024 round 1: empty → 3.4.
+
+Winners and podium places are unchanged, except +3 winners for the row up to `circuit_history`
+and +1 podium place for the row up to `quali_pace`.
+
+**Conclusion.** The inputs are now correct, but the effect on the linear measuring instrument is
+within the noise, as expected with 100 changed rows. The effect on the tuned models follows from
+the re-tune ([model.md](model.md)). The tables above this subsection were measured with the old
+team form, so their `team_form` and later rows differ slightly from a new run of
+`f1 backtest --suite features`.
+
 ## Limitations
 
-- Team IDs are not linked on name changes (for example `force_india` → `racing_point` →
-  `aston_martin`, `toro_rosso` → `alphatauri` → `rb`, `renault` → `alpine`). A new
-  `constructor_id` starts without team history.
+- The team lineage map (`TEAM_LINEAGE`) is maintained by hand: a future rename or takeover starts
+  without team history until an entry is added. It covers the renames from 2014 (the first
+  season of the data) onward; earlier seasons need the renames of that era (e.g. `brawn` →
+  `mercedes`). A wrong entry that links two teams racing in the same race is rejected with an
+  error instead of merging them.
 - Point systems differ per period: double points in the last race of 2014, an extra point for the
   fastest lap in 2019–2024 and sprints from 2021. Points features are therefore not fully
   comparable across seasons.

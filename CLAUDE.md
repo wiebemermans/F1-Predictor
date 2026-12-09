@@ -35,8 +35,8 @@ uv run f1 fetch                           # data -> data/raw/results_{season}.pa
 uv run f1 features                        # feature table -> data/processed/features.parquet
 uv run f1 backtest --suite baselines      # baselines -> output/backtests/backtest_baselines.csv
 uv run f1 backtest --suite features       # feature groups -> output/backtests/backtest_features.csv
-uv run f1 tune                            # grid, then half-life stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv (low: 4 workers x 1 thread, ~9 min estimate)
-uv run f1 tune --power high               # 8 workers x 1 thread, ~7 min; --workers N / --threads M override, --resume continues an interrupted run
+uv run f1 tune                            # grid, then half-life stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv (320 configurations; low: 4 workers x 1 thread, ~18 min estimate; the Tuning workflow on GitHub took ~30 min)
+uv run f1 tune --power high               # 8 workers x 1 thread, ~14 min estimate; --workers N / --threads M override, --resume continues an interrupted run
 uv run f1 tune --half-life-only           # only the half-life stage on the recorded grid -> model_tuning_half_life.csv (~1 min)
 uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json
 uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
@@ -96,6 +96,8 @@ Rules for agents that are easy to miss in it:
   lowest validation MAE; final model by highest validation podium overlap (tie: winner hit
   rate, then MAE), see `select_final_model`. A second stage (`half_life`, recency weights) scores
   each family's grid winner with and without weights, same rules (`select_configured_models`).
+  The grid scores every configuration also with `label: classified` (training on classified
+  finishers only), and the committed tuning CSVs come from the manual Linux workflow `tune.yml`.
   The choice lives in `config/config.yaml`;
   `test_configured_models_follow_from_the_selection_rules` checks it against
   `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`. XGBoost models use no `subsample`: row sampling depends on

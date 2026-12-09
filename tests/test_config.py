@@ -41,7 +41,7 @@ def _write(tmp_path, raw) -> str:
 def test_committed_config_loads_with_tuned_choices():
     config = load_config()
 
-    assert config.final_spec.name == "xgb_ranker_d2_n50_all"
+    assert config.final_spec.name == "xgb_ranker_d2_n50_classified_all"
     assert list(config.model.tuned) == ["ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"]
     assert config.features == FeatureConfig()
     assert config.backtest.min_train_races == 20
@@ -137,6 +137,36 @@ def test_half_life_is_allowed_for_every_family(family, params):
 
     assert spec.params["half_life"] == 24
     assert spec.name.endswith("_h24_all")
+
+
+def test_a_config_file_with_the_classified_label_loads_into_a_spec_with_that_name(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "model:\n"
+        "  final: xgb_ranker\n"
+        "  tuned:\n"
+        "    xgb_ranker:\n"
+        "      feature_set: all\n"
+        "      params: {max_depth: 2, n_estimators: 50, label: classified}\n"
+        "    ridge:\n"
+        "      params: {alpha: 10.0, label: classified, half_life: 24}\n",
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert config.final_spec.params == {"max_depth": 2, "n_estimators": 50, "label": "classified"}
+    assert config.final_spec.name == "xgb_ranker_d2_n50_classified_all"
+    assert config.model.tuned["ridge"].name == "ridge_a10_classified_h24_all"
+
+
+@pytest.mark.parametrize("family", ["ridge", "xgb_ranker"])
+@pytest.mark.parametrize("label", ["official", True, 1])
+def test_invalid_label_is_rejected(family, label):
+    raw = {"model": {"final": family, "tuned": {family: {"params": {"label": label}}}}}
+
+    with pytest.raises(ConfigError, match="label"):
+        parse_config(raw)
 
 
 def test_load_config_reports_missing_file_and_invalid_yaml(tmp_path):

@@ -26,7 +26,7 @@ from f1_predictor.evaluation.history import (
     average_position_score,
     format_position_score,
 )
-from f1_predictor.evaluation.metrics import NOT_CLASSIFIED_STATUSES
+from f1_predictor.models.common import NOT_CLASSIFIED_STATUSES
 from f1_predictor.models.predict import saved_predictions
 from f1_predictor.output import read_json, write_atomic
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, README_PATH

@@ -471,7 +471,7 @@ def test_cli_predict_writes_json_and_prints_table(tmp_path, monkeypatch):
     result = CliRunner().invoke(cli.app, ["predict", "--season", "2023", "--round", "3"])
 
     assert result.exit_code == 0, result.output
-    assert calls == [(2023, 3, "xgb_ranker_d2_n50_all")]
+    assert calls == [(2023, 3, "xgb_ranker_d2_n50_classified_all")]
     assert result.stdout.splitlines()[0].startswith("Race 2023-3")
     assert (tmp_path / "out" / "2023-03.json").exists()
 

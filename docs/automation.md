@@ -125,17 +125,17 @@ other's work, nothing is lost.
   fields, even without a new race) and fills the score block. In `model_comparison.csv` the new
   column comes before `delta_mae`. `model_tuning.csv` gets the column only at the next `f1 tune`;
   the selection rules do not use it.
-- **Linux and Windows differ for XGBoost.** The committed CSVs were made on Windows, the workflows
-  run on Linux. A test on the PR (November 2026, same data and library versions) gave byte-identical
+- **Linux and Windows differ for XGBoost.** The committed CSVs were made on Windows then, the
+  workflows run on Linux. A test on the PR (November 2026, same data and library versions) gave byte-identical
   CSVs for the baselines, Ridge and the feature backtest. The three XGBoost models rank differently
   in part of the races: the MAE differed in 446 of the 1518 rows and the predicted winner in 20
   races. On the holdout the averages shift little: the final model reached a MAE of 3.306 on Windows
   and 3.291 on Linux, and a podium overlap of 2.018 and 2.053. On the same machine the results stay
   reproducible. Therefore the first commit of `post-race.yml` replaces the model rows with the Linux
   figures. From then on the backtest and the predictions run on the same runner. The figures in
-  [model.md](model.md) are the Linux figures; a local run on Windows, and the tuning run behind the
-  model choice (`model_tuning.csv`, Windows), may deviate slightly. The
-  [Tuning workflow](#tuning-on-linux-tuneyml) runs the tuning on Linux too.
+  [model.md](model.md) are the Linux figures; a local run on Windows may deviate slightly. Since
+  2026-12-09 the tuning (`model_tuning.csv`) comes from the [Tuning workflow](#tuning-on-linux-tuneyml)
+  on Linux too.
 
 ## Permissions and secrets
 
@@ -232,8 +232,11 @@ alternatives are in [remote_compute.md](remote_compute.md).
   `f1 fetch`), then `f1 tune --workers "$(nproc)" --threads 1`: one worker per vCPU (4 on the runner
   of a public repository). The `--power` presets were measured on the laptop. The outcome does not
   depend on those settings. The data cache is only restored, never saved: a cache saved on a feature
-  branch is invisible to `main` and would only take up the cache quota. Expected duration: roughly
-  10–25 minutes, not measured yet; the job times out after 180 minutes. A failed or timed-out run
+  branch is invisible to `main` and would only take up the cache quota. Measured on the runner
+  (4 workers × 1 thread): the grid of 160 configurations plus the half-life stage took 14 min 43 s
+  in the tune step (15 min 16 s for the whole run), and the grid of 320 configurations plus the
+  half-life stage 29 min 9 s (29 min 47 s in total, [model.md](model.md#reproducing)); the job
+  times out after 180 minutes. A failed or timed-out run
   starts again from zero: the checkpoints of `--resume` are not kept between runs.
 - **What it commits.** Only `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`,
   as `github-actions[bot]`, to the branch the run was started on (with a `git pull --rebase` before
