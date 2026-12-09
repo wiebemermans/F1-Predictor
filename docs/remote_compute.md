@@ -12,7 +12,7 @@ machine. The automatic predictions and the post-race backtest already run on Git
 
 | Command | Duration on the laptop | Where it runs now |
 |---|---|---|
-| `f1 tune` | about 5–10 min at `--power high` (estimate); `low` uses 4 of the 20 threads | laptop, by hand |
+| `f1 tune` | about 7 min at `--power high`; about 9 min at `low` (estimate), which uses 4 of the 20 threads | laptop, by hand |
 | `f1 tune --half-life-only` | about 1 min | laptop, by hand |
 | `f1 backtest` | about 1–2 min | laptop, and GitHub Actions after every race (`post-race.yml`) |
 | `uv run pytest` | about 2 min | laptop, and CI on every push |

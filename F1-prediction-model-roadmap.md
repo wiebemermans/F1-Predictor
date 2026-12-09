@@ -496,7 +496,7 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 - [ ] Docker for a reproducible environment
 - [x] Cap XGBoost at about 4 threads (runtime argument `threads`, default 4, outside the model parameters, 2026-12-09): on an idle machine a whole backtest is not faster than with all 20 threads, but also not slower (the single-fold gain did not repeat), and the machine stays usable. Predictions, metadata and the prediction JSON are byte-identical. A GPU does not help ([model.md](docs/model.md#reproducing))
 - [x] Run the tuning in parallel (`f1 tune --power low|high`, `--workers`/`--threads`, a progress line and `--resume` after an interruption, 2026-12-09): one thread per worker works best; `low` (4 × 1) is 3.3× and `high` (8 × 1) 4.5× faster than sequential in the timing run, with byte-identical results at every setting. The half-life stage now takes about 1 min ([model.md](docs/model.md#reproducing), [usage.md](docs/usage.md#parallel-tuning-f1-tune))
-  - [ ] Before the PR: run the full `uv run f1 tune --power high`, check that `git diff --exit-code output/backtests/model_tuning.csv output/backtests/model_tuning_half_life.csv` shows no difference, and replace the estimated duration (5–10 min) with the measured one in usage.md, model.md and CLAUDE.md
+  - [x] Full run before the PR (2026-12-09): `f1 tune --power high` took 6 min 44 s instead of about 2 h, reproduced `model_tuning.csv` and `model_tuning_half_life.csv` byte for byte, and the configuration still follows the selection rules
 - [ ] **Update documentation (with each extension picked up):** data sources, configuration, usage, validation and new limitations; update README and relevant docs.
 
 ---

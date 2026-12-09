@@ -551,7 +551,7 @@ that race in the backtest, also for a race that has already been run. See [usage
 
 ```powershell
 uv run f1 fetch      # refreshes the current season
-uv run f1 tune       # ~5-10 min (estimate; 160 configurations, then the half-life stage)
+uv run f1 tune       # ~9 min, ~7 min with --power high (160 configurations, then the half-life stage)
 uv run f1 tune --half-life-only   # ~1 min: only the half-life stage, on the recorded grid
 uv run f1 backtest   # ~1 min
 uv run f1 train      # seconds
@@ -625,8 +625,13 @@ Measurements on the same laptop:
 - The earlier durations (about 1 h 56 for the grid and 15 min for the half-life stage) come from
   sequential runs. With the speed-up of `low` in the table (3.3×), the 61 s above means about
   3-4 min sequentially instead of the 15 min measured then, so part of that time was probably
-  other load on the laptop. The duration of a full parallel `f1 tune` is still an estimate
-  (5-10 min).
+  other load on the laptop.
+- A full `f1 tune --power high` took 6 min 44 s: 5 min 29 s for the 160 configurations of the
+  grid, about 1 min for the half-life stage (its 4 unweighted winners were reused from the grid's
+  checkpoints) and the rest for loading the data and starting the workers. It reproduced
+  `model_tuning.csv` and `model_tuning_half_life.csv` byte for byte, and the configuration still
+  follows the selection rules. With the ratio of `low` to `high` in the table (about 1.4×), `low`
+  would take about 9 min (not measured).
 
 Checks performed at the time, on the 2026-11-24 run (Windows). This is a historical record: the
 checks were not repeated for every later run, and since the model rows come from the Linux runner

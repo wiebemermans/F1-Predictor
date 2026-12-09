@@ -35,8 +35,8 @@ uv run f1 fetch                           # data -> data/raw/results_{season}.pa
 uv run f1 features                        # feature table -> data/processed/features.parquet
 uv run f1 backtest --suite baselines      # baselines -> output/backtests/backtest_baselines.csv
 uv run f1 backtest --suite features       # feature groups -> output/backtests/backtest_features.csv
-uv run f1 tune                            # grid, then half-life stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv (low: 4 workers x 1 thread, ~5-10 min estimate)
-uv run f1 tune --power high               # 8 workers x 1 thread; --workers N / --threads M override, --resume continues an interrupted run
+uv run f1 tune                            # grid, then half-life stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv (low: 4 workers x 1 thread, ~9 min estimate)
+uv run f1 tune --power high               # 8 workers x 1 thread, ~7 min; --workers N / --threads M override, --resume continues an interrupted run
 uv run f1 tune --half-life-only           # only the half-life stage on the recorded grid -> model_tuning_half_life.csv (~1 min)
 uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json
 uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
