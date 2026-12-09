@@ -229,15 +229,19 @@ alternatives are in [remote_compute.md](remote_compute.md).
   `half_life_only` runs `f1 tune --half-life-only` on the `model_tuning.csv` that is already on that
   branch, like locally.
 - **What it does.** The usual start (checkout of the branch, `uv sync --locked`, data from the cache,
-  `f1 fetch`), then `f1 tune --workers 4 --threads 1`: one worker per vCPU of the 4-vCPU runner. The
-  `--power` presets were measured on the laptop. The outcome does not depend on those settings.
-  Expected duration: roughly 10–25 minutes, not measured yet; the job times out after 180 minutes.
+  `f1 fetch`), then `f1 tune --workers "$(nproc)" --threads 1`: one worker per vCPU (4 on the runner
+  of a public repository). The `--power` presets were measured on the laptop. The outcome does not
+  depend on those settings. The data cache is only restored, never saved: a cache saved on a feature
+  branch is invisible to `main` and would only take up the cache quota. Expected duration: roughly
+  10–25 minutes, not measured yet; the job times out after 180 minutes. A failed or timed-out run
+  starts again from zero: the checkpoints of `--resume` are not kept between runs.
 - **What it commits.** Only `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`,
   as `github-actions[bot]`, to the branch the run was started on (with a `git pull --rebase` before
   the push). If the CSVs did not change, nothing is committed. The two files are also uploaded as the
-  artifact `tuning`. Run `git pull` on that branch afterwards.
-- **Never `main`.** The first step of the run fails when it was started on `main`, and the commit step
-  only runs on another branch. The workflow has its own concurrency group per branch
+  artifact `tuning`, which is the fallback when the push fails (for example because the branch got its
+  own change to these CSVs during the run). Run `git pull` on that branch afterwards.
+- **Never `main`.** The first step of the run fails when it was started on `main` or on a tag, and the
+  commit step only runs on a feature branch. The workflow has its own concurrency group per branch
   (`tune-<ref>`), not `output-commit`, so a long run does not block the predictions.
 - **After the run.** Copying the new choice into `config/config.yaml` stays a human step.
   `test_configured_models_follow_from_the_selection_rules` checks the configuration against the

@@ -41,14 +41,14 @@ setup.
 
 ## Option 2: a manual tuning workflow on GitHub Actions (built)
 
-`.github/workflows/tune.yml` ("Tuning") runs `f1 tune --workers 4 --threads 1` on an
+`.github/workflows/tune.yml` ("Tuning") runs `f1 tune --workers "$(nproc)" --threads 1` on an
 `ubuntu-latest` runner (4 vCPUs and 16 GB of memory for public repositories, free for a public
 repository), one worker per vCPU, and commits the two tuning CSVs to the branch it was started on.
-It is started by hand, refuses `main`, and copying the choice into `config/config.yaml` stays a
+It is started by hand, refuses `main` and tags, and copying the choice into `config/config.yaml` stays a
 human step. How to start it, what it commits and the expected duration are in
 [automation.md](automation.md#tuning-on-linux-tuneyml). The laptop can be closed meanwhile.
 `tests/test_workflows.py` checks that the workflow only calls existing commands and options and
-never commits to `main`. Because this runs on Linux, read
+only commits to a feature branch. Because this runs on Linux, read
 [The platform question](#the-platform-question).
 
 ## Option 3: a home server

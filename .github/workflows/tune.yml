@@ -17,8 +17,8 @@ permissions:
   contents: write
 
 concurrency:
-  # One tuning run per branch. Not the group `output-commit` of the automation: a run of
-  # 20+ minutes must not block the predictions, and it only commits to a feature branch.
+  # One tuning run per branch. Not the group `output-commit` of the automation: a long tuning
+  # run must not block the predictions, and it only commits to a feature branch.
   group: tune-${{ github.ref }}
   cancel-in-progress: false
 
@@ -29,10 +29,11 @@ jobs:
     env:
       UV_NO_DEV: "1" # also for `uv run`: no pytest or ruff needed
     steps:
-      - name: Refuse to run on main
-        if: github.ref == 'refs/heads/main'
+      # Only a feature branch: never main, and not a tag (the run commits to the ref it ran on).
+      - name: Refuse to run outside a feature branch
+        if: github.ref == 'refs/heads/main' || !startsWith(github.ref, 'refs/heads/')
         run: |
-          echo "::error::Tuning never commits to main. Start this run on a feature branch."
+          echo "::error::Tuning only commits to a feature branch, never to main or a tag. Start this run on a feature branch."
           exit 1
 
       - uses: actions/checkout@v7
@@ -54,7 +55,8 @@ jobs:
         id: year
         run: echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
 
-      # Same data cache as predict.yml; explanation there.
+      # Same data cache as predict.yml; explanation there. Only restored here, never saved: a cache
+      # saved on a feature branch is invisible to main and would only take up the cache quota.
       - name: Restore data from the cache
         id: restore
         uses: actions/cache/restore@v6
@@ -66,21 +68,15 @@ jobs:
       - name: Fetch data
         run: uv run f1 fetch
 
-      - name: Save data in the cache
-        if: steps.restore.outputs.cache-matched-key != format('jolpica-raw-{0}-{1}', steps.year.outputs.year, hashFiles('data/raw/*.parquet'))
-        uses: actions/cache/save@v6
-        with:
-          path: data/raw
-          key: jolpica-raw-${{ steps.year.outputs.year }}-${{ hashFiles('data/raw/*.parquet') }}
-
-      # One worker per vCPU of the 4-vCPU runner; the `--power` presets were measured on the laptop.
+      # One worker per vCPU of the runner (4 for a public repository); the `--power` presets were
+      # measured on the laptop. The outcome does not depend on the number of workers.
       - name: Tune (grid and half-life stage)
         if: ${{ !inputs.half_life_only }}
-        run: uv run f1 tune --workers 4 --threads 1
+        run: uv run f1 tune --workers "$(nproc)" --threads 1
 
       - name: Tune (half-life stage only)
         if: ${{ inputs.half_life_only }}
-        run: uv run f1 tune --half-life-only --workers 4 --threads 1
+        run: uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1
 
       - name: Tuning CSVs as artifact
         uses: actions/upload-artifact@v7
@@ -90,8 +86,10 @@ jobs:
             output/backtests/model_tuning.csv
             output/backtests/model_tuning_half_life.csv
 
+      # If the push fails (e.g. the branch got its own change to these CSVs during the run), the
+      # CSVs are still in the artifact above.
       - name: Commit to the branch
-        if: github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')
         run: |
           git add output/backtests/model_tuning.csv output/backtests/model_tuning_half_life.csv
           if git diff --cached --quiet; then

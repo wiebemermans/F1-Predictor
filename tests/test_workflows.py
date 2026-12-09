@@ -68,25 +68,38 @@ def test_automation_workflows_are_scheduled_and_commit_only_from_main(name):
     assert checkout["with"]["ref"] == "${{ github.ref }}"
 
 
-def test_tune_workflow_is_manual_and_never_commits_to_main():
+def test_tune_workflow_is_manual_and_only_commits_to_a_feature_branch():
     workflow = _workflow("tune.yml")
     steps = _steps(workflow)
+    runs = [step.get("run", "") for step in steps]
 
     assert set(_triggers(workflow)) == {"workflow_dispatch"}
     assert workflow["permissions"] == {"contents": "write"}
-    # A run of 20+ minutes must not block the automation, so not its concurrency group.
+    # A long tuning run must not block the automation, so not its concurrency group.
     assert "output-commit" not in workflow["concurrency"]["group"]
-    guard = next(step for step in steps if step.get("if") == "github.ref == 'refs/heads/main'")
-    assert "exit 1" in guard["run"]
+    # The run commits to the ref it ran on, so it must refuse main and tags before tuning.
+    feature_branch = "github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')"
+    guard = next((i for i, step in enumerate(steps) if "exit 1" in step.get("run", "")), None)
+    assert guard is not None, "tune.yml lacks a guard step that fails outside a feature branch"
+    assert steps[guard]["if"] == (
+        "github.ref == 'refs/heads/main' || !startsWith(github.ref, 'refs/heads/')"
+    )
+    first_tune = next(i for i, run in enumerate(runs) if "f1 tune" in run)
+    assert guard < first_tune
     pushes = [step for step in steps if "git push" in step.get("run", "")]
     assert len(pushes) == 1
-    assert pushes[0]["if"] == "github.ref != 'refs/heads/main'"
+    assert pushes[0]["if"] == feature_branch
     added = re.search(r"git add ([^\n]+)", pushes[0]["run"])[1].split()
     assert added == [
         "output/backtests/model_tuning.csv",
         "output/backtests/model_tuning_half_life.csv",
     ]
-    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout"))
+    # Only restored: a cache saved on a feature branch is invisible to main.
+    assert not any(step.get("uses", "").startswith("actions/cache/save") for step in steps)
+    checkout = next(
+        (step for step in steps if step.get("uses", "").startswith("actions/checkout")), None
+    )
+    assert checkout is not None, "tune.yml lacks a checkout step"
     assert checkout["with"]["ref"] == "${{ github.ref }}"
 
 

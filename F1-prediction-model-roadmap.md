@@ -397,7 +397,7 @@ the README leads a new reader to the right docs without detours.
 
 **Tuning on Linux**
 
-- [ ] Manual workflow `.github/workflows/tune.yml` (`workflow_dispatch` only): `f1 fetch` and `f1 tune` on the Linux runner, commits `model_tuning.csv` and `model_tuning_half_life.csv` to the branch it runs on and refuses to run on `main`; copying the choice into `config/config.yaml` stays a human step
+- [x] Manual workflow `.github/workflows/tune.yml` (`workflow_dispatch` only): `f1 fetch` and `f1 tune` on the Linux runner, commits `model_tuning.csv` and `model_tuning_half_life.csv` to the branch it runs on and refuses to run on `main` or a tag; copying the choice into `config/config.yaml` stays a human step (built 2026-12-09; its first run is the Linux baseline below; [automation.md](docs/automation.md#tuning-on-linux-tuneyml))
 - [ ] Linux baseline tune of the unchanged code: record the platform effect (Windows → Linux) per family before the changes below
 
 **Input and labels**
