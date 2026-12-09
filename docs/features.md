@@ -151,8 +151,9 @@ driver with `quali_position` 1 (not `grid`). Some choices:
 - **Negative values** are kept: 10 rows were faster than the pole sitter in an earlier session.
 
 The feature sets `all_quali_pace` and `upto_championship_quali_pace` contain this group
-([model.md](model.md#model-variants)). Since the tune of 2026-12-08 Ridge and the XGBoost
-regression use it; the final model does not ([model.md](model.md#tuning-result)).
+([model.md](model.md#model-variants)). Between the tune of 2026-12-08 and the Linux tune of
+2026-12-09 Ridge and the XGBoost regression used it; since the Linux tune no configured model
+does ([model.md](model.md#tuning-result)).
 
 ## Special cases
 

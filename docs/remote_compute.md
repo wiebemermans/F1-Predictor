@@ -13,7 +13,7 @@ machine. The automatic predictions and the post-race backtest already run on Git
 
 | Command | Duration on the laptop | Where it runs now |
 |---|---|---|
-| `f1 tune` | about 7 min at `--power high`; about 9 min at `low` (estimate), which uses 4 of the 20 threads | laptop, by hand; or on Linux with the Tuning workflow (option 2) |
+| `f1 tune` | the grid of 160 configurations took about 7 min at `--power high` on the laptop (about 9 min at `low`, an estimate, which uses 4 of the 20 threads); the grid of 320 configurations is expected to take about twice as long (not measured on the laptop); in the Tuning workflow on GitHub (4 vCPUs) the 160-configuration run took 14 min 43 s and the 320-configuration run 29 min 9 s | laptop, by hand; or on Linux with the Tuning workflow (option 2) |
 | `f1 tune --half-life-only` | about 1 min | laptop, by hand; or the Tuning workflow with `half_life_only` |
 | `f1 backtest` | about 1–2 min | laptop, and GitHub Actions after every race (`post-race.yml`) |
 | `uv run pytest` | about 2 min | laptop, and CI on every push |
@@ -46,7 +46,9 @@ setup.
 repository), one worker per vCPU, and commits the two tuning CSVs to the branch it was started on.
 It is started by hand, refuses `main` and tags, and copying the choice into `config/config.yaml` stays a
 human step. How to start it, what it commits and the expected duration are in
-[automation.md](automation.md#tuning-on-linux-tuneyml). The laptop can be closed meanwhile.
+[automation.md](automation.md#tuning-on-linux-tuneyml). The laptop can be closed meanwhile. The
+measured durations of the two first runs are in the table above and in
+[model.md](model.md#reproducing).
 `tests/test_workflows.py` checks that the workflow only calls existing commands and options and
 only commits to a feature branch. Because this runs on Linux, read
 [The platform question](#the-platform-question).
@@ -88,20 +90,20 @@ XGBoost gives slightly different scores on Windows and on Linux
 ([automation.md](automation.md#when-a-commit-happens)). The committed tuning CSVs were made on the
 Windows laptop, while the automation runs on Linux. The decision is Linux: from now on `f1 tune`
 runs in the Tuning workflow (option 2; option 3 with a Linux server would give the same). The
-committed tuning CSVs come from Linux after the first run of that workflow; until then they are
-still the Windows ones.
+committed tuning CSVs have come from Linux since 2026-12-09.
 
 - **Advantage.** Tuning and the automatic backtests run on the same platform, so the
   validation scores in `model_tuning.csv` and in `backtest_models.csv` match.
-- **Cost.** One re-tune on Linux. Its XGBoost rows will differ slightly from the Windows run, and
-  the selection rules may choose another configuration in a family. For the regression the two best
-  configurations already swap places between the platforms
-  ([model.md](model.md#tuning-result)). Copy the new choice into `config/config.yaml`; the test
-  `test_configured_models_follow_from_the_selection_rules` checks it against the new CSVs. Record
-  in [model.md](model.md) which platform made the tuning.
+- **Cost.** One re-tune on Linux. Its XGBoost rows differ slightly from the Windows run (all 144
+  XGBoost rows of the grid differ, by at most 0.072 MAE) and the selection rules chose another
+  configuration in two families ([model.md](model.md#the-platform-windows--linux)). Copy the new
+  choice into `config/config.yaml`; the test
+  `test_configured_models_follow_from_the_selection_rules` checks it against the new CSVs. The
+  platform that made the tuning is recorded in [model.md](model.md).
 
 A byte-for-byte check of a code change against the committed CSVs only works on the platform that
-made them. As long as the tuning CSVs come from Windows, such a check runs on the laptop.
+made them. The tuning CSVs now come from Linux, so for the XGBoost rows such a check has to run on
+Linux (the Tuning workflow or CI); on the laptop Ridge and the baselines still match.
 
 ## Suggested order
 

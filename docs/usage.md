@@ -124,7 +124,8 @@ The grid has 320 configurations: each of the 160 earlier ones is scored without 
 durations (6 min 44 s in total at `high`, of which 5 min 29 s for the grid, and about 9 min at
 `low`) are for the earlier grid of 160 configurations. The grid is now twice as large, so the
 durations roughly double: about 14 min at `high` and about 18 min at `low`. These are estimates,
-not measured.
+not measured. The Tuning workflow on GitHub took 29 min for the full grid of 320 configurations
+and the second stage ([automation.md](automation.md#tuning-on-linux-tuneyml)).
 
 The committed tuning results are meant to come from Linux, like the automatic backtests: the manual
 Tuning workflow (`tune.yml`) runs `f1 tune` there and commits the two CSVs to a branch
