@@ -19,12 +19,13 @@ import pandas as pd
 
 from f1_predictor.data.load import load_all_results
 from f1_predictor.models.baselines import QualifyingPositionBaseline
+from f1_predictor.models.common import classified_mask
 from f1_predictor.models.predict import saved_predictions
 from f1_predictor.output import json_ready, read_json, write_json_if_changed
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, RAW_DIR
 from f1_predictor.runinfo import utc_now
 
-from .metrics import classified_mask, classified_ranks, score_race
+from .metrics import classified_ranks, score_race
 from .model_selection import summarize_backtest
 
 log = logging.getLogger(__name__)

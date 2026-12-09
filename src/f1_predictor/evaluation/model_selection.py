@@ -26,7 +26,7 @@ from joblib import Parallel, delayed, parallel_config
 from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.models.baselines import RacePredictor
-from f1_predictor.models.common import check_threads
+from f1_predictor.models.common import CLASSIFIED, check_threads
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec
 from f1_predictor.output import write_atomic, write_json_if_changed
 from f1_predictor.paths import BACKTESTS_DIR, OUTPUT_DIR, RAW_DIR
@@ -101,7 +101,11 @@ def summarize_backtest(
 
 
 def tuning_candidates() -> list[ModelSpec]:
-    """The tuning grid: every family with every feature set and conservative parameters."""
+    """The tuning grid: every family with every feature set and conservative parameters.
+
+    Every configuration appears twice, one after the other: first trained on the official finish
+    position, then with `label="classified"` (classified finishers only, see `training_rows`).
+    """
     candidates: list[ModelSpec] = []
     for family in ("ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"):
         for feature_set in FEATURE_SETS:
@@ -113,7 +117,9 @@ def tuning_candidates() -> list[ModelSpec]:
                     for depth in XGB_MAX_DEPTHS
                     for trees in XGB_N_ESTIMATORS
                 ]
-            candidates.extend(ModelSpec(family, feature_set, params) for params in grid)
+            for params in grid:
+                candidates.append(ModelSpec(family, feature_set, params))
+                candidates.append(ModelSpec(family, feature_set, {**params, "label": CLASSIFIED}))
     return candidates
 
 
@@ -274,10 +280,20 @@ def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> di
     """Selection rule: per family the lowest mean MAE; on a tie the simplest.
 
     "Simpler" means: fewer features, then shallower trees, fewer trees, stronger
-    Ridge regularization, and no recency weights before a longer half-life. Returns the name of
-    the chosen configuration per family.
+    Ridge regularization, the official finish position before training on the classified
+    finishers only, and no recency weights before a longer half-life. Returns the name of the
+    chosen configuration per family.
+
+    Every configuration in `specs` must be in `summary`; a summary from an older grid is rejected.
     """
+    specs = list(specs)
     mae = summary.set_index("model")["mae_positions"]
+    absent = [spec.name for spec in specs if spec.name not in mae.index]
+    if absent:
+        raise ValueError(
+            f"The summary lacks {len(absent)} of {len(specs)} configurations (for example "
+            f"{absent[0]}); it is from an older grid, rerun `f1 tune`"
+        )
     chosen: dict[str, tuple[tuple[float, ...], str]] = {}
     for spec in specs:
         params = spec.params
@@ -287,6 +303,7 @@ def select_tuned_models(summary: pd.DataFrame, specs: Iterable[ModelSpec]) -> di
             float(params.get("max_depth", 0)),
             float(params.get("n_estimators", 0)),
             -float(params.get("alpha", 0)),
+            1.0 if params.get("label") == CLASSIFIED else 0.0,
             1 / float(params["half_life"]) if "half_life" in params else 0.0,
         )
         if spec.family not in chosen or key < chosen[spec.family][0]:

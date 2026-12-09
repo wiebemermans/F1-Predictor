@@ -18,7 +18,13 @@ from f1_predictor.models.boosting import (
     XGBRankerPredictor,
     XGBRegressorPredictor,
 )
-from f1_predictor.models.common import race_ordinal, recency_weights
+from f1_predictor.models.common import (
+    CLASSIFIED,
+    check_label,
+    race_ordinal,
+    recency_weights,
+    training_rows,
+)
 from f1_predictor.models.linear import RidgeFeaturePredictor
 from f1_predictor.models.train import MODEL_FAMILIES
 
@@ -81,6 +87,14 @@ ALL_PREDICTORS: dict[str, Callable[[], RacePredictor]] = {
     "championship_points": ChampionshipPointsBaseline,
     **{family: _model_factory(family) for family in MODEL_FAMILIES},
     **{f"{family}_half_life": _model_factory(family, half_life=3) for family in MODEL_FAMILIES},
+    **{
+        f"{family}_classified": _model_factory(family, label=CLASSIFIED)
+        for family in MODEL_FAMILIES
+    },
+    **{
+        f"{family}_classified_half_life": _model_factory(family, label=CLASSIFIED, half_life=3)
+        for family in MODEL_FAMILIES
+    },
 }
 
 
@@ -211,6 +225,10 @@ def test_ranker_requires_race_keys_and_valid_finish_positions():
         XGBRankerPredictor(FEATURES).fit(train.drop(columns="season"))
     with pytest.raises(ValueError, match="number of participants"):
         XGBRankerPredictor(FEATURES).fit(train.assign(finish_position=train["finish_position"] + 1))
+    with pytest.raises(ValueError, match="must be complete"):
+        XGBRankerPredictor(FEATURES).fit(
+            train.assign(driver_id=train["driver_id"].mask(train.index == 3))
+        )
 
 
 def test_xgboost_parameters_override_defaults():
@@ -476,3 +494,354 @@ def test_unweighted_models_pass_no_sample_weight(monkeypatch):
     assert "sample_weight" not in captured["regressor"]
     assert "sample_weight" not in captured["ranker"]
     assert captured["ridge"] == {}
+
+
+# --- Training on the classified finishers only (label="classified") ---
+
+LABELLED_FAMILIES = list(MODEL_FAMILIES)
+RANKER_FAMILIES = ("xgb_ranker", "xgb_ranker_ndcg")
+
+
+def _retirement_table(n_races: int = 8, n_drivers: int = 6) -> pd.DataFrame:
+    """Like `_table`, but the driver on pole retires in every race and is last (not classified).
+
+    The five others finish in start order: finish rank among the classified = start - 1.
+    """
+    data = _table(n_races=n_races, n_drivers=n_drivers)
+    retired = data["start_position"] == 1
+    data["finish_position"] = np.where(retired, n_drivers, data["start_position"] - 1).astype(int)
+    data["position_text"] = np.where(retired, "R", data["finish_position"].astype(str))
+    data["status"] = np.where(retired, "Retired", "Finished")
+    return data
+
+
+def _retire_race(data: pd.DataFrame, race_name: str) -> pd.DataFrame:
+    """Everybody in one race retires, so that none of its rows is classified."""
+    mask = data["race_name"] == race_name
+    return data.assign(
+        position_text=data["position_text"].mask(mask, "R"),
+        status=data["status"].mask(mask, "Retired"),
+    )
+
+
+class _Spy:
+    """What `fit` of the underlying model receives: features, target and the keyword arguments."""
+
+    def __init__(self, monkeypatch, family: str):
+        self.calls: list[dict] = []
+        self.family = family
+
+        def fit(model, features, target, *args, **kwargs):
+            self.calls.append({"features": features, "target": np.asarray(target), **kwargs})
+            return model
+
+        owner = {
+            "ridge": Pipeline,
+            "xgb_regressor": xgb.XGBRegressor,
+            "xgb_ranker": xgb.XGBRanker,
+            "xgb_ranker_ndcg": xgb.XGBRanker,
+        }[family]
+        monkeypatch.setattr(owner, "fit", fit)
+
+    @property
+    def call(self) -> dict:
+        assert len(self.calls) == 1
+        return self.calls[0]
+
+    @property
+    def ranks(self) -> np.ndarray:
+        """The target as finish rank, whatever the family's own label looks like."""
+        target = self.call["target"]
+        if self.family in RANKER_FAMILIES:
+            group_size = pd.Series(self.call["qid"]).map(pd.Series(self.call["qid"]).value_counts())
+            return group_size.to_numpy() - target
+        return target
+
+    @property
+    def weights(self) -> np.ndarray:
+        key = "ridge__sample_weight" if self.family == "ridge" else "sample_weight"
+        return np.asarray(self.call[key])
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_classified_label_trains_only_on_the_classified_rows_with_a_renumbered_target(
+    monkeypatch, family
+):
+    spy = _Spy(monkeypatch, family)
+    train, _ = _split(_retirement_table())  # seven races, five classified drivers each
+
+    _model_factory(family, label=CLASSIFIED)().fit(train)
+
+    assert len(spy.call["features"]) == 7 * 5
+    assert (spy.call["features"]["start_position"] > 1).all()
+    # The target is the rank among the classified drivers, not the official position 6 of the
+    # retired driver; with the signal start - 1 it is the start position minus one.
+    assert sorted(spy.ranks.tolist()) == sorted([1, 2, 3, 4, 5] * 7)
+    assert (spy.ranks == spy.call["features"]["start_position"].to_numpy() - 1).all()
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_official_label_still_trains_on_every_row(monkeypatch, family):
+    spy = _Spy(monkeypatch, family)
+    train, _ = _split(_retirement_table())
+
+    _model_factory(family)().fit(train)
+
+    assert len(spy.call["features"]) == 7 * 6
+    assert sorted(spy.ranks.tolist()) == sorted([1, 2, 3, 4, 5, 6] * 7)
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_classified_label_still_ranks_every_driver_including_the_one_who_retires(family):
+    train, race = _split(_retirement_table())
+    race = race.set_index(pd.Index([30, 10, 20, 50, 40, 60]))
+
+    predictor = _model_factory(family, label=CLASSIFIED)().fit(train)
+    predicted = predictor.predict(race.drop(columns=LABEL_COLUMNS))
+
+    assert predicted.index.equals(race.index)
+    assert sorted(predicted.tolist()) == [1, 2, 3, 4, 5, 6]
+    # The driver on pole retires in this race, but the race frame has no labels: also that driver
+    # gets a place.
+    assert predicted[race["start_position"].eq(1).to_numpy()].notna().all()
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_classified_label_requires_position_text_and_status(family):
+    train, _ = _split(_retirement_table())
+
+    for column in ("position_text", "status"):
+        with pytest.raises(ValueError, match=column):
+            _model_factory(family, label=CLASSIFIED)().fit(train.drop(columns=column))
+    # Without the label these columns are not needed.
+    _model_factory(family)().fit(train.drop(columns=["position_text", "status"]))
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_classified_label_fails_without_any_classified_finisher(family):
+    train, _ = _split(_retirement_table())
+    train = train.assign(position_text="R", status="Retired")
+
+    with pytest.raises(ValueError, match="No classified finishers"):
+        _model_factory(family, label=CLASSIFIED)().fit(train)
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+@pytest.mark.parametrize("label", ["official", "", True, 1])
+def test_predictors_reject_an_unknown_label(family, label):
+    with pytest.raises(ValueError, match="label must be 'classified'"):
+        _model_factory(family, label=label)()
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_recency_weights_with_a_label_are_computed_on_the_kept_rows(monkeypatch, family):
+    spy = _Spy(monkeypatch, family)
+    # Race 3 and the last training race (6) have no classified driver: they leave the data,
+    # so the remaining five races are numbered 0..4 for the weights.
+    train, _ = _split(_retirement_table())
+    train = _retire_race(_retire_race(train, "Race 3"), "Race 6")
+    kept, _ = training_rows(train, CLASSIFIED)
+
+    _model_factory(family, label=CLASSIFIED, half_life=2)().fit(train)
+
+    ordinal = race_ordinal(kept)
+    assert ordinal.max() == 4
+    if family in RANKER_FAMILIES:
+        # One weight per query group.
+        np.testing.assert_allclose(spy.weights, recency_weights(np.arange(5), 2))
+    else:
+        assert len(spy.weights) == len(kept) == 5 * 5
+        np.testing.assert_allclose(spy.weights, recency_weights(ordinal, 2))
+
+
+def test_ranker_label_with_classified_rows_runs_from_k_minus_one_down_to_zero(monkeypatch):
+    spy = _Spy(monkeypatch, "xgb_ranker")
+    train = pd.DataFrame(
+        {
+            "season": [2020] * 4 + [2021] * 3,
+            "round": 1,
+            "driver_id": ["a", "b", "c", "d", "a", "b", "c"],
+            "x": np.arange(7.0),
+            "finish_position": [1, 2, 3, 4, 1, 2, 3],
+            "position_text": ["1", "R", "3", "4", "1", "2", "D"],
+            "status": ["Finished", "Retired", "+1 Lap", "Finished"]
+            + ["Finished", "Finished", "Disqualified"],
+        }
+    )
+
+    XGBRankerPredictor(["x"], label=CLASSIFIED).fit(train)
+
+    # 2020: a, c, d are classified (k=3); 2021: a, b (k=2).
+    assert spy.call["qid"].tolist() == [0, 0, 0, 1, 1]
+    assert spy.call["target"].tolist() == [2, 1, 0, 1, 0]
+
+
+def test_label_stays_in_params_but_is_not_an_xgboost_parameter():
+    train, _ = _split(_retirement_table())
+
+    labelled = XGBRegressorPredictor(FEATURES, label=CLASSIFIED, **FAST).fit(train)
+    official = XGBRegressorPredictor(FEATURES, **FAST).fit(train)
+
+    assert labelled.params["label"] == CLASSIFIED
+    assert "label" not in labelled._fitted_model().get_params()
+    assert "label" not in official.params
+
+
+@pytest.mark.parametrize("predictor_class", XGB_PREDICTORS)
+def test_classified_label_changes_the_model_when_there_are_retirements(predictor_class):
+    train, race = _split(_retirement_table())
+
+    official = predictor_class(FEATURES, **FAST).fit(train)._race_scores(race)
+    classified = predictor_class(FEATURES, label=CLASSIFIED, **FAST).fit(train)._race_scores(race)
+
+    assert not np.array_equal(official, classified)
+
+
+@pytest.mark.parametrize("family", LABELLED_FAMILIES)
+def test_classified_label_without_retirements_equals_the_official_label(family):
+    train, race = _split(_table())  # everybody is classified
+
+    official = _model_factory(family)().fit(train).predict(race)
+    classified = _model_factory(family, label=CLASSIFIED)().fit(train).predict(race)
+
+    pd.testing.assert_series_equal(official, classified)
+
+
+def test_classified_ridge_is_independent_of_the_order_of_the_training_rows():
+    train, race = _split(_retirement_table())
+    shuffled = train.sample(frac=1.0, random_state=1)
+
+    original = RidgeFeaturePredictor(FEATURES, label=CLASSIFIED).fit(train).predict(race)
+    reordered = RidgeFeaturePredictor(FEATURES, label=CLASSIFIED).fit(shuffled).predict(race)
+
+    pd.testing.assert_series_equal(original, reordered)
+
+
+# --- training_rows ---
+
+
+def _labelled(
+    positions: list[int], texts: list[str], statuses: list[str], race: int = 1
+) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "season": 2023,
+            "round": race,
+            "driver_id": [f"d{index}" for index in range(len(positions))],
+            "finish_position": positions,
+            "position_text": texts,
+            "status": statuses,
+        }
+    )
+
+
+def test_training_rows_without_a_label_is_the_official_order_of_all_rows():
+    train = _labelled([1, 2, 3], ["1", "R", "3"], ["Finished", "Retired", "Lapped"])
+
+    rows, target = training_rows(train, None)
+
+    assert rows is train
+    assert target.tolist() == [1, 2, 3]
+
+
+def test_training_rows_drops_a_disqualification_with_a_numeric_position_text():
+    # 2023 round 18 style: the disqualified drivers still have a number in the source.
+    train = _labelled(
+        [1, 2, 3, 4], ["1", "2", "3", "4"], ["Finished", "Disqualified", "Excluded", "Lapped"]
+    )
+
+    rows, target = training_rows(train, CLASSIFIED)
+
+    assert rows["driver_id"].tolist() == ["d0", "d3"]
+    assert target.tolist() == [1, 2]
+
+
+def test_training_rows_keeps_a_late_retirement_that_was_classified():
+    # d2 retired late but has a number as position_text: classified. d3 has "R": not.
+    train = _labelled(
+        [1, 2, 3, 4],
+        ["1", "2", "3", "R"],
+        ["Finished", "Finished", "Retired", "Retired"],
+    )
+
+    rows, target = training_rows(train, CLASSIFIED)
+
+    assert rows["driver_id"].tolist() == ["d0", "d1", "d2"]
+    assert target.tolist() == [1, 2, 3]
+
+
+def test_training_rows_renumbers_a_gap_in_the_finish_positions():
+    # Positions 3, 4 and 6 are not classified (a retirement and two non-starters): 1, 2, 5, 7.
+    train = _labelled(
+        [7, 1, 5, 2, 3, 4, 6],
+        ["7", "1", "5", "2", "R", "W", "R"],
+        ["Finished", "Finished", "Finished", "Finished", "Retired", "Did not start", "Engine"],
+    )
+
+    rows, target = training_rows(train, CLASSIFIED)
+
+    # The index is that of the kept rows, in the order of the input.
+    assert rows.index.tolist() == [0, 1, 2, 3]
+    assert target.index.tolist() == [0, 1, 2, 3]
+    assert target.tolist() == [4, 1, 3, 2]
+    assert target.dtype == "int64"
+
+
+@pytest.mark.parametrize(
+    "statuses",
+    [
+        # Old vocabulary (until 2023) ...
+        ["Finished", "+1 Lap", "Engine", "Disqualified", "Did not qualify"],
+        # ... and new vocabulary (from 2024).
+        ["Finished", "Lapped", "Retired", "Disqualified", "Did not start"],
+    ],
+    ids=["old_statuses", "new_statuses"],
+)
+def test_training_rows_handles_both_status_vocabularies(statuses):
+    train = _labelled([1, 2, 3, 4, 5], ["1", "2", "R", "D", "W"], statuses)
+
+    rows, target = training_rows(train, CLASSIFIED)
+
+    assert rows["driver_id"].tolist() == ["d0", "d1"]
+    assert target.tolist() == [1, 2]
+
+
+def test_training_rows_renumbers_per_race_and_breaks_ties_on_driver_id():
+    first = _labelled([1, 2, 3], ["1", "R", "3"], ["Finished", "Retired", "Finished"], race=1)
+    second = _labelled([2, 2, 1], ["2", "2", "1"], ["Finished"] * 3, race=2)
+    second["driver_id"] = ["z", "a", "m"]
+    train = pd.concat([second, first], ignore_index=True)  # not chronological
+
+    rows, target = training_rows(train, CLASSIFIED)
+
+    by_driver = dict(zip(rows["round"].astype(str) + rows["driver_id"], target, strict=True))
+    assert by_driver == {"1d0": 1, "1d2": 2, "2m": 1, "2a": 2, "2z": 3}
+
+
+def test_training_rows_validates_its_input():
+    train = _labelled([1, 2], ["1", "2"], ["Finished", "Finished"])
+
+    for column in ("position_text", "status", "season", "round", "driver_id", "finish_position"):
+        with pytest.raises(ValueError, match=f"lacks required columns.*{column}"):
+            training_rows(train.drop(columns=column), CLASSIFIED)
+    with pytest.raises(ValueError, match="empty"):
+        training_rows(train.iloc[:0], CLASSIFIED)
+    with pytest.raises(ValueError, match="finish_position must be complete"):
+        training_rows(train.assign(finish_position=[1.0, np.nan]), CLASSIFIED)
+    with pytest.raises(ValueError, match="No classified finishers"):
+        training_rows(train.assign(position_text=["R", "R"]), CLASSIFIED)
+    with pytest.raises(ValueError, match="complete"):
+        training_rows(train.assign(driver_id=["a", None]), CLASSIFIED)
+    with pytest.raises(ValueError, match="label must be"):
+        training_rows(train, "official")
+    with pytest.raises(ValueError, match="finish_position"):
+        training_rows(train.drop(columns="finish_position"), None)
+    with pytest.raises(ValueError, match="empty"):
+        training_rows(train.iloc[:0], None)
+
+
+def test_check_label_only_accepts_classified():
+    assert check_label("classified") == "classified"
+    for value in (None, "official", "", True, 1):
+        with pytest.raises(ValueError, match="label must be 'classified'"):
+            check_label(value)

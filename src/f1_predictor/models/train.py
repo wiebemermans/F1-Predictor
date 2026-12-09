@@ -26,7 +26,7 @@ from f1_predictor.runinfo import git_revision, library_versions, utc_now
 
 from .baselines import RacePredictor
 from .boosting import XGBNDCGRankerPredictor, XGBRankerPredictor, XGBRegressorPredictor
-from .common import check_half_life
+from .common import check_half_life, check_label
 from .linear import RidgeFeaturePredictor
 
 log = logging.getLogger(__name__)
@@ -60,6 +60,8 @@ FEATURE_SETS: dict[str, tuple[str, ...]] = {
 }
 
 _NAME_ABBREVIATIONS = {"alpha": "a", "half_life": "h", "max_depth": "d", "n_estimators": "n"}
+# Parameters at the end of a model name, in this order (the others keep their insertion order).
+_NAME_LAST = {"label": 1, "half_life": 2}
 
 # Parameters that are deliberately not configurable, with the reason for the error message.
 _FORBIDDEN_XGB_PARAMS = {
@@ -81,10 +83,14 @@ def _check_params(family: str, params: Mapping[str, Any]) -> None:
         if name == "half_life":
             check_half_life(value)
             continue
+        if name == "label":
+            check_label(value)
+            continue
         if family == "ridge":
             if name != "alpha":
                 raise ValueError(
-                    f"Unknown parameter for ridge: {name}; only alpha and half_life are allowed"
+                    f"Unknown parameter for ridge: {name}; "
+                    "only alpha, half_life and label are allowed"
                 )
         elif name in _FORBIDDEN_XGB_PARAMS:
             raise ValueError(f"Parameter {name} is not allowed: {_FORBIDDEN_XGB_PARAMS[name]}")
@@ -116,13 +122,16 @@ class ModelSpec:
 
     @property
     def name(self) -> str:
-        """Readable, unique name, e.g. `xgb_ranker_d3_n300_all` or `xgb_ranker_d3_n300_h24_all`.
+        """Readable, unique name, e.g. `xgb_ranker_d3_n300_all` or `ridge_a10_classified_h24_all`.
 
-        `half_life` (`h`) always comes last among the parameters.
+        `label` (written as its value, e.g. `classified`) and then `half_life` (`h`) always come
+        last among the parameters.
         """
-        params = sorted(self.params.items(), key=lambda item: item[0] == "half_life")
+        params = sorted(self.params.items(), key=lambda item: _NAME_LAST.get(item[0], 0))
         settings = [
-            f"{_NAME_ABBREVIATIONS.get(key, key)}{value:g}"
+            value
+            if key == "label"
+            else f"{_NAME_ABBREVIATIONS.get(key, key)}{value:g}"
             if isinstance(value, int | float)
             else f"{key}{value}"
             for key, value in params

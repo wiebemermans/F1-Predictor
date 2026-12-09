@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from f1_predictor.models.common import classified_mask
+
 METRIC_COLUMNS = [
     "mae_positions",
     "spearman",
@@ -13,22 +15,6 @@ METRIC_COLUMNS = [
     "top10_overlap",
     "position_score",
 ]
-# A disqualification can still have a number as `position_text` in the source (e.g. 2023
-# round 18: hamilton "19", leclerc "20"); such a driver is not classified.
-NOT_CLASSIFIED_STATUSES = frozenset({"Disqualified", "Excluded"})
-
-
-def classified_mask(race: pd.DataFrame) -> pd.Series:
-    """True for classified drivers: `position_text` is a number and not a disqualification.
-
-    Not classified are retirements ("R"), non-starters ("W"), disqualifications ("D", or
-    status "Disqualified"/"Excluded") and other non-numeric codes. A driver who retired late
-    but was still classified has a number and counts. Works for both status vocabularies,
-    because only the disqualification statuses are used and those exist in both.
-    """
-    numeric = race["position_text"].astype("string").str.fullmatch(r"\d+", na=False)
-    disqualified = race["status"].isin(NOT_CLASSIFIED_STATUSES)
-    return (numeric & ~disqualified).astype(bool)
 
 
 def classified_ranks(race: pd.DataFrame, predicted_rank: pd.Series) -> pd.DataFrame:
