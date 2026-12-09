@@ -560,7 +560,9 @@ uv run f1 train      # seconds
 `f1 tune --half-life-only` reads `output/backtests/model_tuning.csv` and fails if that file is
 missing. `f1 tune` runs 4 configurations at the same time by default (`--power high`: 8); the
 outcome is the same at every setting ([usage.md](usage.md#parallel-tuning-f1-tune)). Which command
-writes which file is in [usage.md](usage.md#output-files).
+writes which file is in [usage.md](usage.md#output-files). The committed tuning results are meant
+to come from the manual Tuning workflow on Linux
+([automation.md](automation.md#tuning-on-linux-tuneyml)).
 
 The outcomes are deterministic on one machine: two runs of `run_model_backtest` gave
 byte-identical CSVs. After the switch to `config.yaml` (instead of constants in the code),

@@ -1,0 +1,105 @@
+name: Tuning
+
+# Runs `f1 tune` on Linux, the platform of the automation and of the reported backtests, and
+# commits the two tuning CSVs (output/backtests/model_tuning.csv and model_tuning_half_life.csv)
+# to the branch it was started on. Started by hand only, never on a schedule or a PR, and it never
+# commits to main: copying the choice into config/config.yaml stays a human step.
+# See docs/automation.md.
+on:
+  workflow_dispatch:
+    inputs:
+      half_life_only:
+        description: Only the half-life stage, on the recorded model_tuning.csv
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  # One tuning run per branch. Not the group `output-commit` of the automation: a run of
+  # 20+ minutes must not block the predictions, and it only commits to a feature branch.
+  group: tune-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      UV_NO_DEV: "1" # also for `uv run`: no pytest or ruff needed
+    steps:
+      - name: Refuse to run on main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::Tuning never commits to main. Start this run on a feature branch."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          # The latest state of the branch at the start of the job, not the commit of the
+          # moment the run was created.
+          ref: ${{ github.ref }}
+          fetch-depth: 0 # full history, so that `git pull --rebase` works
+
+      - uses: astral-sh/setup-uv@v10.4.0 # this action has no floating v10 tag
+        with:
+          enable-cache: true
+          cache-suffix: automation # different packages than ci.yml, so its own cache
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Determine year (UTC)
+        id: year
+        run: echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
+
+      # Same data cache as predict.yml; explanation there.
+      - name: Restore data from the cache
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: data/raw
+          key: jolpica-raw-${{ steps.year.outputs.year }}-
+          restore-keys: jolpica-raw-${{ steps.year.outputs.year }}-
+
+      - name: Fetch data
+        run: uv run f1 fetch
+
+      - name: Save data in the cache
+        if: steps.restore.outputs.cache-matched-key != format('jolpica-raw-{0}-{1}', steps.year.outputs.year, hashFiles('data/raw/*.parquet'))
+        uses: actions/cache/save@v6
+        with:
+          path: data/raw
+          key: jolpica-raw-${{ steps.year.outputs.year }}-${{ hashFiles('data/raw/*.parquet') }}
+
+      # One worker per vCPU of the 4-vCPU runner; the `--power` presets were measured on the laptop.
+      - name: Tune (grid and half-life stage)
+        if: ${{ !inputs.half_life_only }}
+        run: uv run f1 tune --workers 4 --threads 1
+
+      - name: Tune (half-life stage only)
+        if: ${{ inputs.half_life_only }}
+        run: uv run f1 tune --half-life-only --workers 4 --threads 1
+
+      - name: Tuning CSVs as artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tuning
+          path: |
+            output/backtests/model_tuning.csv
+            output/backtests/model_tuning_half_life.csv
+
+      - name: Commit to the branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          git add output/backtests/model_tuning.csv output/backtests/model_tuning_half_life.csv
+          if git diff --cached --quiet; then
+            echo "The tuning run changed nothing; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "record the tuning run on Linux"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin HEAD:"$GITHUB_REF_NAME"

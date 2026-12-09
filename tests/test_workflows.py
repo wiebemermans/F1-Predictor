@@ -45,7 +45,7 @@ def test_workflows_only_call_existing_cli_commands_and_options():
                 for flag in re.findall(r"(?<!\S)(--?[\w-]+)", match["args"]):
                     assert flag in options, f"{path.name}: unknown option {flag} in {match[0]}"
 
-    assert {"fetch", "predict", "backtest", "evaluate", "readme"} <= set(calls)
+    assert {"fetch", "predict", "backtest", "evaluate", "readme", "tune"} <= set(calls)
 
 
 @pytest.mark.parametrize("name", AUTOMATION)
@@ -65,6 +65,28 @@ def test_automation_workflows_are_scheduled_and_commit_only_from_main(name):
     checkout = next(
         step for step in _steps(workflow) if step.get("uses", "").startswith("actions/checkout")
     )
+    assert checkout["with"]["ref"] == "${{ github.ref }}"
+
+
+def test_tune_workflow_is_manual_and_never_commits_to_main():
+    workflow = _workflow("tune.yml")
+    steps = _steps(workflow)
+
+    assert set(_triggers(workflow)) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "write"}
+    # A run of 20+ minutes must not block the automation, so not its concurrency group.
+    assert "output-commit" not in workflow["concurrency"]["group"]
+    guard = next(step for step in steps if step.get("if") == "github.ref == 'refs/heads/main'")
+    assert "exit 1" in guard["run"]
+    pushes = [step for step in steps if "git push" in step.get("run", "")]
+    assert len(pushes) == 1
+    assert pushes[0]["if"] == "github.ref != 'refs/heads/main'"
+    added = re.search(r"git add ([^\n]+)", pushes[0]["run"])[1].split()
+    assert added == [
+        "output/backtests/model_tuning.csv",
+        "output/backtests/model_tuning_half_life.csv",
+    ]
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout"))
     assert checkout["with"]["ref"] == "${{ github.ref }}"
 
 
