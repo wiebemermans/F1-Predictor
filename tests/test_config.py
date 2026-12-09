@@ -44,8 +44,8 @@ def test_committed_config_loads_with_tuned_choices():
     assert config.final_spec.name == "xgb_ranker_d2_n50_classified_all"
     assert list(config.model.tuned) == ["ridge", "xgb_regressor", "xgb_ranker", "xgb_ranker_ndcg"]
     assert config.features == FeatureConfig()
-    assert config.backtest.min_train_races == 20
-    assert config.data == DataConfig(start_season=2014, end_season=None)
+    assert config.backtest.min_train_races == 97
+    assert config.data == DataConfig(start_season=2010, end_season=None)
 
 
 def test_missing_sections_get_defaults_and_lists_become_tuples():

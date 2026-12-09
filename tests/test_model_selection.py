@@ -907,11 +907,12 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
         assert result.exit_code == 0, result.output
 
     config = load_config()
-    assert calls["baselines"] == {"min_train_races": 20}
-    assert calls["features"] == {"min_train_races": 20, "config": config.features}
+    min_train_races = config.backtest.min_train_races
+    assert calls["baselines"] == {"min_train_races": min_train_races}
+    assert calls["features"] == {"min_train_races": min_train_races, "config": config.features}
     assert calls["models"]["models"] == config.model.tuned
     # Two models in two periods (holdout and all).
-    assert calls["json"] == (4, "xgb_ranker_d2_n50_classified_all")
+    assert calls["json"] == (4, config.final_spec.name)
 
 
 def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
@@ -935,7 +936,7 @@ def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
     assert following.exit_code == 0, following.output
     # Without options the low preset: 4 workers x 1 thread, for both stages.
     expected = {
-        "min_train_races": 20,
+        "min_train_races": load_config().backtest.min_train_races,
         "config": load_config().features,
         "workers": 4,
         "threads": 1,

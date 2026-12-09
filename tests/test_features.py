@@ -120,6 +120,7 @@ def test_retirement_mask_handles_old_and_new_status_vocabularies():
             "Engine",
             "Retired",
             "Did not start",
+            "Withdrew",
         ]
     )
 
@@ -129,6 +130,7 @@ def test_retirement_mask_handles_old_and_new_status_vocabularies():
         False,
         False,
         False,
+        True,
         True,
         True,
         True,
@@ -308,6 +310,44 @@ def test_team_form_continues_across_a_rename():
     assert _value(features, 2021, 1, "other_0", "team_points_mean_3") == 35.0
     # The raw `constructor_id` stays as it was.
     assert data["constructor_id"].tolist().count("racing_point") == 4
+
+
+@pytest.mark.parametrize(
+    ("old_id", "new_id"), [("virgin", "marussia"), ("lotus_racing", "caterham")]
+)
+def test_team_form_continues_across_a_2011_2012_rename(old_id, new_id):
+    data = _data(
+        _team_race(2011, 1, old_id, [1, 2]),
+        _team_race(2011, 2, old_id, [3, 4]),
+        _team_race(2012, 1, new_id, [1, 3]),
+    )
+
+    features = build_features(data, FeatureConfig(groups=("team_form",)))
+
+    assert _value(features, 2012, 1, f"{new_id}_0", "team_finish_mean_3") == 2.5
+    assert _value(features, 2012, 1, f"{new_id}_1", "team_points_mean_3") == 35.0
+    assert TEAM_LINEAGE[old_id] == new_id
+
+
+def test_lotus_racing_and_renault_stay_separate_lineages_in_one_race():
+    # In 2011 `renault` (the Enstone team, lineage `lotus_f1`) and `lotus_racing` (lineage
+    # `caterham`) race together: no collision, each team's form comes from its own races.
+    def race(round_: int, finishes: list[int]) -> pd.DataFrame:
+        return _race(
+            2011,
+            round_,
+            finishes,
+            drivers=["renault_0", "renault_1", "lotus_racing_0", "lotus_racing_1"],
+            teams=["renault", "renault", "lotus_racing", "lotus_racing"],
+        )
+
+    data = _data(race(1, [1, 2, 3, 4]), race(2, [3, 4, 1, 2]))
+
+    features = build_features(data, FeatureConfig(groups=("team_form",)))
+
+    assert TEAM_LINEAGE["renault"] != TEAM_LINEAGE["lotus_racing"]
+    assert _value(features, 2011, 2, "renault_0", "team_points_mean_3") == 43.0
+    assert _value(features, 2011, 2, "lotus_racing_0", "team_points_mean_3") == 27.0
 
 
 def test_team_form_of_a_returning_id_uses_the_team_that_raced_in_between():
