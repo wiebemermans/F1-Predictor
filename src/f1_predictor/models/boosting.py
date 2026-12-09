@@ -13,11 +13,12 @@ from .baselines import _rank_by, _validate_drivers
 from .common import (
     check_feature_columns,
     check_half_life,
+    check_label,
     check_threads,
     feature_matrix,
-    finish_target,
     race_ordinal,
     recency_weights,
+    training_rows,
 )
 
 # Conservative defaults. Deliberately no `subsample`: row sampling in XGBoost depends on the
@@ -45,6 +46,9 @@ class _XGBoostPredictor:
 
     The optional parameter `half_life` (in races) is not an XGBoost parameter: it stays in
     `params`, but is only used for the recency weights in `fit` (see `recency_weights`).
+    The optional parameter `label="classified"` is not an XGBoost parameter either: it trains on the
+    classified finishers only, with their rank among the classified drivers as target (see
+    `training_rows`); prediction is unchanged.
 
     `threads` is the number of XGBoost threads for fit and predict. It is a runtime setting, not a
     hyperparameter: it stays out of `params`, so model names, metadata and prediction JSON do not
@@ -65,13 +69,17 @@ class _XGBoostPredictor:
             raise ValueError("Set the number of XGBoost threads with threads=, not n_jobs")
         if "half_life" in params:
             check_half_life(params["half_life"])
+        if "label" in params:
+            check_label(params["label"])
         self.threads = check_threads(threads)
         self.params: dict[str, Any] = {**DEFAULT_XGB_PARAMS, **params}
         self._model: xgb.XGBModel | None = None
 
     @property
     def _xgb_params(self) -> dict[str, Any]:
-        params = {key: value for key, value in self.params.items() if key != "half_life"}
+        params = {
+            key: value for key, value in self.params.items() if key not in ("half_life", "label")
+        }
         return {**params, "n_jobs": self.threads}
 
     def _fitted_model(self) -> xgb.XGBModel:
@@ -116,12 +124,12 @@ class XGBRegressorPredictor(_XGBoostPredictor):
     objective = "reg:squarederror"
 
     def fit(self, train: pd.DataFrame) -> Self:
-        target = finish_target(train)
-        features = feature_matrix(train, self.feature_columns, "Training data")
+        rows, target = training_rows(train, self.params.get("label"))
+        features = feature_matrix(rows, self.feature_columns, "Training data")
         fit_params = {}
         if "half_life" in self.params:
             fit_params["sample_weight"] = recency_weights(
-                race_ordinal(train), self.params["half_life"]
+                race_ordinal(rows), self.params["half_life"]
             )
         self._model = xgb.XGBRegressor(objective=self.objective, **self._xgb_params).fit(
             features, target, **fit_params
@@ -140,27 +148,28 @@ class XGBRankerPredictor(_XGBoostPredictor):
 
     Label per race: number of participants minus `finish_position` (the winner gets the highest
     label, the last 0). A higher score gives a better rank; equal scores are sorted
-    alphabetically on `driver_id`.
+    alphabetically on `driver_id`. With `label="classified"` the label is the number of classified
+    finishers minus their rank among them.
     """
 
     objective = "rank:pairwise"
 
     def fit(self, train: pd.DataFrame) -> Self:
-        target = finish_target(train)
-        missing = {"season", "round", "driver_id"}.difference(train.columns)
+        rows, target = training_rows(train, self.params.get("label"))
+        missing = {"season", "round", "driver_id"}.difference(rows.columns)
         if missing:
             raise ValueError(f"Training data lacks required columns: {sorted(missing)}")
-        if train[["season", "round", "driver_id"]].isna().any().any():
+        if rows[["season", "round", "driver_id"]].isna().any().any():
             raise ValueError("season, round and driver_id must be complete in training data")
 
-        race_id = train.groupby(["season", "round"], sort=True).ngroup()
+        race_id = rows.groupby(["season", "round"], sort=True).ngroup()
         label = race_id.map(race_id.value_counts()) - target
         if (label < 0).any():
             raise ValueError("finish_position must not exceed the number of participants")
         # XGBoost requires rows sorted per group; within a race on driver_id, so that the
         # order of the input rows does not influence the model.
-        order = np.lexsort((train["driver_id"].astype(str).to_numpy(), race_id.to_numpy()))
-        features = feature_matrix(train.iloc[order], self.feature_columns, "Training data")
+        order = np.lexsort((rows["driver_id"].astype(str).to_numpy(), race_id.to_numpy()))
+        features = feature_matrix(rows.iloc[order], self.feature_columns, "Training data")
         fit_params = {}
         if "half_life" in self.params:
             # One weight per query group; after the sort above the groups run 0..G-1.

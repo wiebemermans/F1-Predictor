@@ -9,6 +9,27 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+# A disqualification can still have a number as `position_text` in the source (e.g. 2023
+# round 18: hamilton "19", leclerc "20"); such a driver is not classified.
+NOT_CLASSIFIED_STATUSES = frozenset({"Disqualified", "Excluded"})
+
+# The only value of the optional `label` hyperparameter; without it models train on the official
+# finish position (see `training_rows`).
+CLASSIFIED = "classified"
+
+
+def classified_mask(race: pd.DataFrame) -> pd.Series:
+    """True for classified drivers: `position_text` is a number and not a disqualification.
+
+    Not classified are retirements ("R"), non-starters ("W"), disqualifications ("D", or
+    status "Disqualified"/"Excluded") and other non-numeric codes. A driver who retired late
+    but was still classified has a number and counts. Works for both status vocabularies,
+    because only the disqualification statuses are used and those exist in both.
+    """
+    numeric = race["position_text"].astype("string").str.fullmatch(r"\d+", na=False)
+    disqualified = race["status"].isin(NOT_CLASSIFIED_STATUSES)
+    return (numeric & ~disqualified).astype(bool)
+
 
 def check_feature_columns(feature_columns: Sequence[str]) -> list[str]:
     """Return the feature columns as a list; an empty or duplicate list is invalid."""
@@ -38,6 +59,49 @@ def finish_target(train: pd.DataFrame) -> pd.Series:
     if target.isna().any():
         raise ValueError("finish_position must be complete in training data")
     return target
+
+
+def check_label(value: Any) -> str:
+    """Return `value` unchanged if it is a known training label; only "classified" is."""
+    if value != CLASSIFIED:
+        raise ValueError(f"label must be {CLASSIFIED!r} (or absent), got {value!r}")
+    return value
+
+
+def training_rows(train: pd.DataFrame, label: str | None) -> tuple[pd.DataFrame, pd.Series]:
+    """The rows to train on and their target (a finish rank, lower is better).
+
+    Without `label` these are all rows with the official `finish_position`, retirements included
+    (`finish_target`). With `label="classified"` only the classified finishers are kept
+    (`classified_mask`) and the target is their rank within the race, by `finish_position` and
+    then `driver_id`, renumbered to 1..k. Retirements, non-starters and disqualifications
+    otherwise teach the model a back-of-field position (a front-row starter who retired gets label
+    ~18) that says nothing about pace; this keeps only the drivers that the position score also
+    counts.
+
+    Only the labels of the training rows are used, and those are earlier races, so nothing leaks
+    from the predicted race. The target has the index of the kept rows.
+    """
+    if label is None:
+        return train, finish_target(train)
+    check_label(label)
+    required = ["position_text", "status", "season", "round", "driver_id", "finish_position"]
+    missing = [column for column in required if column not in train]
+    if missing:
+        raise ValueError(f"Training data lacks required columns: {missing}")
+    if train.empty:
+        raise ValueError("Cannot train on empty data")
+    finish_target(train)  # finish_position must be known for every row
+    rows = train.loc[classified_mask(train)]
+    if rows.empty:
+        raise ValueError("No classified finishers in the training data")
+    if rows[["season", "round", "driver_id"]].isna().any().any():
+        raise ValueError("season, round and driver_id must be complete in training data")
+    ordered = rows.assign(_finish=pd.to_numeric(rows["finish_position"])).sort_values(
+        ["season", "round", "_finish", "driver_id"], kind="stable"
+    )
+    target = ordered.groupby(["season", "round"], sort=False).cumcount() + 1
+    return rows, target.reindex(rows.index).astype("int64")
 
 
 def check_half_life(half_life: Any) -> Any:
