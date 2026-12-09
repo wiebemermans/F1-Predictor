@@ -27,3 +27,6 @@ output/models/
 
 # CodeGraph index
 .codegraph/
+
+# VSCode settings
+.vscode/
