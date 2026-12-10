@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Self
 
+import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
@@ -82,6 +83,17 @@ class RidgeFeaturePredictor:
         return _rank_by(
             race.assign(_predicted_finish=predicted_finish), ["_predicted_finish", "driver_id"]
         )
+
+    def score(self, race: pd.DataFrame) -> pd.Series:
+        """Minus the predicted finish per driver: higher is better.
+
+        Only the order and the differences between drivers mean something; the odds simulation
+        (`models/odds.py`) divides them by a temperature. Same input checks as `predict`.
+        """
+        _validate_drivers(race)
+        pipeline = self._fitted_pipeline()
+        predicted_finish = pipeline.predict(feature_matrix(race, self.feature_columns, "Race"))
+        return pd.Series(-np.asarray(predicted_finish, dtype=float), index=race.index)
 
     def feature_importance(self, data: pd.DataFrame | None = None) -> pd.DataFrame:
         """Standardized coefficients (predicted finish per standard deviation).

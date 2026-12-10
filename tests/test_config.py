@@ -15,6 +15,7 @@ from f1_predictor.config import (
     parse_config,
 )
 from f1_predictor.features.build import FeatureConfig
+from f1_predictor.models.odds import OddsConfig
 
 MODEL = {
     "final": "xgb_ranker",
@@ -64,6 +65,62 @@ def test_to_dict_is_json_and_reads_back_to_the_same_config():
     text = json.dumps(config.to_dict())
 
     assert parse_config(json.loads(text)) == config
+
+
+def test_an_odds_section_loads_into_odds_config(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "model:\n"
+        "  final: xgb_ranker\n"
+        "  tuned:\n"
+        "    xgb_ranker: {params: {max_depth: 2}}\n"
+        "odds:\n"
+        "  temperature: 0.1384\n"
+        "  retirement: none\n",
+        encoding="utf-8",
+    )
+
+    assert load_config(path).odds == OddsConfig(temperature=0.1384, retirement="none")
+    assert parse_config(_raw(odds={"temperature": 0.2})).odds == OddsConfig(0.2, "recent")
+
+
+def test_a_missing_or_null_odds_section_gives_no_odds_not_defaults():
+    assert parse_config(_raw()).odds is None
+    assert parse_config(_raw(odds=None)).odds is None
+
+
+def test_an_empty_odds_section_is_rejected_because_the_temperature_has_no_default():
+    with pytest.raises(ConfigError, match="odds:.*temperature"):
+        parse_config(_raw(odds={}))
+
+
+@pytest.mark.parametrize(
+    ("odds", "message"),
+    [
+        ({"temperature": 0.1, "seed": 1}, "Unknown key.*odds"),
+        ({"temp": 0.1}, "Unknown key.*odds"),
+        ({"temperature": 0}, "odds:.*temperature"),
+        ({"temperature": -0.1}, "odds:.*temperature"),
+        ({"temperature": True}, "odds:.*temperature"),
+        ({"temperature": "0.1"}, "odds:.*temperature"),
+        ({"temperature": float("inf")}, "odds:.*temperature"),
+        ({"temperature": 0.1, "retirement": "all"}, "odds:.*retirement"),
+        ([0.1], "odds must be a section"),
+    ],
+)
+def test_invalid_odds_section_is_rejected(odds, message):
+    with pytest.raises(ConfigError, match=message):
+        parse_config(_raw(odds=odds))
+
+
+def test_odds_survive_the_round_trip_and_are_absent_without_odds():
+    with_odds = parse_config(_raw(odds={"temperature": 0.1384, "retirement": "none"}))
+    without_odds = parse_config(_raw())
+
+    assert with_odds.to_dict()["odds"] == {"temperature": 0.1384, "retirement": "none"}
+    assert parse_config(json.loads(json.dumps(with_odds.to_dict()))) == with_odds
+    assert "odds" not in without_odds.to_dict()
+    assert parse_config(without_odds.to_dict()) == without_odds
 
 
 def test_end_season_defaults_to_current_year():
