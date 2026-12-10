@@ -24,17 +24,16 @@ One row per driver per race. Key: (`season`, `round`, `driver_id`).
 | laps | int | results | Laps completed |
 | sprint_points | float | sprint | Sprint points (0.0 if there was no sprint) |
 
-## Known before the race (may be used as features)
-`grid`, `quali_position`, `q1_seconds`, `q2_seconds`, `q3_seconds`, `circuit_id`, `date`,
-`constructor_id`
+## Pre-race columns versus outcomes
 
-## Outcomes (never a feature for the same race)
-`finish_position`, `position_text`, `status`, `points`, `laps`, `sprint_points`
+Known before the race (may be used as features): `grid`, `quali_position`, `q1_seconds`,
+`q2_seconds`, `q3_seconds`, `circuit_id`, `date`, `constructor_id`. Outcomes (labels only):
+`finish_position`, `position_text`, `status`, `points`, `laps`, `sprint_points`. The rule behind
+this is in [features.md](features.md#golden-rule).
 
-## Deliberately not resolved in the raw data
-Pit-lane starts (grid = 0), disqualifications, non-starters: we keep them unchanged.
-They are handled in feature engineering; see [features.md](./features.md). The derived feature table
-is in `data/processed/features.parquet` (`uv run f1 features`).
+Raw data is kept unchanged, including pit-lane starts (grid = 0), disqualifications and
+non-starters; feature engineering handles them ([features.md](features.md)). The derived table is
+`data/processed/features.parquet` (`uv run f1 features`).
 
 ## From API response to table
 
@@ -56,4 +55,32 @@ and `Q3`.
     field).
   - Two races have no times for anyone: 2025 round 6 and 2026 round 22.
   - In 2015 round 16 Q3 was not run, so nobody has a Q3 time there.
-- **Pagination.** `limit` counts rows, not races; see [data_pipeline.md](./data_pipeline.md).
+- **Pagination.** `limit` counts rows, not races (see Fetching).
+
+## Fetching
+
+Race data comes from the Ergast-compatible Jolpica-F1 API (`data/jolpica.py`, `data/fetch.py`):
+results, qualifying and sprint results per season, merged on (`season`, `round`, `driver_id`). With
+no qualifying data `quali_position` stays empty; missing sprint points become `0.0`. A season
+table is written to a temporary file and atomically renamed to `data/raw/results_{season}.parquet`.
+
+- **Client.** Requests are paginated (at most 100 rows per page), cached in `data/cache/` (expires
+  after one hour), with a timeout of 30 seconds and a pause of 0.3 s after live requests. HTTP 429
+  and 5xx get at most five attempts. A full fetch takes about 140 requests and can take minutes
+  because of the rate limit.
+- **Pagination counts rows.** `limit=100` is 100 result rows, so 5 races of 20 drivers, and a race
+  can be split across two pages. The client returns the race blocks per page and the parsing reads
+  per block, so no rows are lost.
+- **Range.** `uv run f1 fetch [--start Y] [--end Y] [--force]`; without options the range is
+  `data.start_season` (2014) to `data.end_season` (`null` = the current calendar year). A file of
+  a closed season is skipped, the running season is fetched again, `--force` also refetches
+  closed seasons.
+- **Missing qualifying times.** A file of a closed season without `q1_seconds`/`q2_seconds`/
+  `q3_seconds` (stored since 2026-12-08) is fetched again, so older data (also in the automation
+  cache) repairs itself with a plain `f1 fetch`.
+- **Errors.** An error in one season is logged and the other seasons still run; if any season
+  fails, the CLI exits with code 1. A running year without a race result yet is skipped with a
+  warning (not an error); a closed season without results is an error.
+- **Upcoming race.** `f1 predict` fetches the qualifying of that one race (and `--next` the
+  calendar) without cache, so an empty response from before qualifying does not stay for an hour
+  ([usage.md](usage.md#how-f1-predict-works), [automation.md](automation.md#how-f1-predict---next-decides)).

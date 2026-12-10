@@ -1,13 +1,14 @@
-import json
 import logging
 import math
 import subprocess
 from datetime import date
+from functools import partial
 
 import numpy as np
 import pandas as pd
 import pytest
 import requests
+from helpers import strict_json, write_raw_dir
 from typer.testing import CliRunner
 
 from f1_predictor import cli, runinfo
@@ -29,7 +30,6 @@ from f1_predictor.models.predict import (
 from f1_predictor.models.train import ModelSpec
 from f1_predictor.output import json_ready, read_json, write_json_if_changed
 
-POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 SMALL_PARAMS = {
     "ridge": {"alpha": 1.0},
     "xgb_regressor": {"max_depth": 2, "n_estimators": 5},
@@ -51,47 +51,7 @@ def _project(
     )
 
 
-def _raw_dir(tmp_path, seasons=(2022, 2023), rounds: int = 3, n_drivers: int = 6):
-    """Raw season files as `f1 fetch` writes them, with synthetic results."""
-    rng = np.random.default_rng(0)
-    raw_dir = tmp_path / "raw"
-    raw_dir.mkdir()
-    for season in seasons:
-        frames = []
-        for round_ in range(1, rounds + 1):
-            quali = rng.permutation(n_drivers) + 1
-            finish = quali.copy()
-            first, second = rng.choice(n_drivers, 2, replace=False)
-            finish[[first, second]] = finish[[second, first]]
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "season": season,
-                        "round": round_,
-                        "race_name": f"Race {season}-{round_}",
-                        "circuit_id": f"circuit_{round_}",
-                        "date": pd.Timestamp(f"{season}-0{round_}-15"),
-                        "driver_id": [f"d{index}" for index in range(n_drivers)],
-                        "driver_code": [f"D{index}" for index in range(n_drivers)],
-                        "constructor_id": [f"team_{index // 2}" for index in range(n_drivers)],
-                        "grid": quali,
-                        "finish_position": finish,
-                        "position_text": [str(position) for position in finish],
-                        "status": "Finished",
-                        "points": [POINTS.get(position, 0.0) for position in finish],
-                        "laps": 50,
-                        "quali_position": pd.array(quali, dtype="Int64"),
-                        "q1_seconds": 81.0 + 0.3 * quali,
-                        "q2_seconds": 80.5 + 0.2 * quali,
-                        "q3_seconds": 80.0 + 0.1 * quali,
-                        "sprint_points": 0.0,
-                    }
-                )
-            )
-        pd.concat(frames, ignore_index=True).to_parquet(
-            raw_dir / f"results_{season}.parquet", index=False
-        )
-    return raw_dir
+_raw_dir = partial(write_raw_dir, seasons=(2022, 2023), rounds=3)
 
 
 def _qualifying_race(season: int, round_: int, drivers: list[str]) -> dict:
@@ -378,13 +338,6 @@ def test_upcoming_race_without_qualifying_cannot_be_predicted(tmp_path):
 # --- JSON output ---
 
 
-def _strict_json(text: str) -> dict:
-    def reject(constant: str) -> None:
-        raise AssertionError(f"Invalid JSON constant: {constant}")
-
-    return json.loads(text, parse_constant=reject)
-
-
 def test_written_prediction_is_strict_json_with_the_contract_keys(tmp_path):
     raw_dir = _raw_dir(tmp_path)
     payload = predict_race(2023, 3, _project(), raw_dir)
@@ -392,7 +345,7 @@ def test_written_prediction_is_strict_json_with_the_contract_keys(tmp_path):
     path = write_prediction(payload, tmp_path / "predictions")
 
     assert path.name == "2023-03.json"
-    saved = _strict_json(path.read_text(encoding="utf-8"))
+    saved = strict_json(path)
     assert saved == payload
     assert saved["schema_version"] == 1
     assert set(saved) == {
@@ -418,7 +371,7 @@ def test_latest_json_follows_the_chronologically_latest_race(tmp_path):
     write_prediction(later, output_dir)
     write_prediction(earlier, output_dir)
 
-    latest = _strict_json((output_dir / "latest.json").read_text(encoding="utf-8"))
+    latest = strict_json(output_dir / "latest.json")
     assert latest["race"]["round"] == 3
     assert sorted(path.name for path in output_dir.iterdir()) == [
         "2023-02.json",
@@ -440,7 +393,7 @@ def test_unchanged_prediction_is_not_rewritten(tmp_path, caplog):
     write_prediction(later, output_dir)
 
     assert [file.stat().st_mtime_ns for file in files] == before
-    assert _strict_json(path.read_text(encoding="utf-8"))["generated_at"] == payload["generated_at"]
+    assert strict_json(path)["generated_at"] == payload["generated_at"]
     assert "Prediction unchanged" in caplog.text
 
 
@@ -461,10 +414,10 @@ def test_prediction_overwrite_rules(tmp_path, caplog, existing_known, new_known,
 
     path = write_prediction(changed, output_dir)
 
-    saved = _strict_json(path.read_text(encoding="utf-8"))
+    saved = strict_json(path)
     assert (saved["predictions"] == changed["predictions"]) is rewritten
     assert saved["result_known"] is (new_known if rewritten else existing_known)
-    assert _strict_json((output_dir / "latest.json").read_text(encoding="utf-8")) == saved
+    assert strict_json(output_dir / "latest.json") == saved
     assert ("it stays" in caplog.text) is not rewritten
 
 

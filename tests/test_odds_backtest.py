@@ -1,10 +1,11 @@
 """Walk-forward odds: the folds, the temperature tuning, the odds backtest and the JSON block."""
 
 import json
+from functools import partial
 
-import numpy as np
 import pandas as pd
 import pytest
+from helpers import write_raw_dir
 
 from f1_predictor.data.load import load_all_results
 from f1_predictor.evaluation.backtest import run_backtest, walk_forward_folds
@@ -36,52 +37,12 @@ from f1_predictor.models.odds import SEED, SIMULATIONS, OddsConfig, race_odds
 from f1_predictor.models.train import ModelSpec
 from f1_predictor.output import write_json
 
-POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 MIN_TRAIN_RACES = 5
 N_DRIVERS = 6
 FINAL = ModelSpec("ridge", "all", {"alpha": 100.0})
 
 
-def _raw_dir(tmp_path, seasons=range(2019, 2023), rounds: int = 5, name: str = "raw"):
-    """Raw season files with a swap in every finish and a retirement in about every other race."""
-    rng = np.random.default_rng(0)
-    raw_dir = tmp_path / name
-    raw_dir.mkdir()
-    for season in seasons:
-        frames = []
-        for round_ in range(1, rounds + 1):
-            quali = rng.permutation(N_DRIVERS) + 1
-            finish = quali.copy()
-            first, second = rng.choice(N_DRIVERS, 2, replace=False)
-            finish[[first, second]] = finish[[second, first]]
-            retired = finish == N_DRIVERS if rng.random() < 0.5 else np.zeros(N_DRIVERS, bool)
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "season": season,
-                        "round": round_,
-                        "race_name": f"Race {season}-{round_}",
-                        "circuit_id": f"circuit_{round_}",
-                        "driver_id": [f"d{index}" for index in range(N_DRIVERS)],
-                        "constructor_id": [f"team_{index // 2}" for index in range(N_DRIVERS)],
-                        "grid": quali,
-                        "quali_position": pd.array(quali, dtype="Int64"),
-                        "q1_seconds": 81.0 + 0.3 * quali,
-                        "q2_seconds": 80.5 + 0.2 * quali,
-                        "q3_seconds": 80.0 + 0.1 * quali,
-                        "finish_position": finish,
-                        "position_text": np.where(retired, "R", finish.astype(str)),
-                        "status": np.where(retired, "Retired", "Finished"),
-                        "points": [POINTS.get(position, 0.0) for position in finish],
-                        "laps": 50,
-                        "sprint_points": 0.0,
-                    }
-                )
-            )
-        pd.concat(frames, ignore_index=True).to_parquet(
-            raw_dir / f"results_{season}.parquet", index=False
-        )
-    return raw_dir
+_raw_dir = partial(write_raw_dir, seasons=range(2019, 2023), rounds=5, retirements=True)
 
 
 def _tuning_summaries() -> tuple[pd.DataFrame, pd.DataFrame]:
