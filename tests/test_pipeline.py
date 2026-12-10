@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
+from helpers import strict_json
 from typer.testing import CliRunner
 
 from f1_predictor import cli
@@ -129,13 +130,6 @@ def _snapshot(*locations: Path) -> dict[str, tuple[int, int]]:
                 stat = path.stat()
                 files[str(path)] = (stat.st_size, stat.st_mtime_ns)
     return files
-
-
-def _strict_json(path: Path) -> dict:
-    def reject(constant: str) -> None:
-        raise AssertionError(f"Invalid JSON constant in {path.name}: {constant}")
-
-    return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject)
 
 
 def _write_readme(path: Path) -> None:
@@ -339,7 +333,7 @@ def test_backtests_score_every_model_on_the_same_races(pipeline):
     models = pd.read_csv(backtests_dir / "backtest_models.csv")
     assert set(models["model"]) == expected_models
 
-    comparison = _strict_json(pipeline.output_dir / "model_comparison.json")
+    comparison = strict_json(pipeline.output_dir / "model_comparison.json")
     assert comparison["final_model"] == pipeline.project.final_spec.name
     # All test races are after 2021: no validation period, but holdout and all.
     assert set(comparison["periods"]) == {"holdout", "all"}
@@ -360,7 +354,7 @@ def test_backtest_scores_the_odds_on_the_same_races_and_adds_them_to_the_json(pi
     reliability = pd.read_csv(backtests_dir / "odds_reliability.csv")
     assert set(reliability["forecast"]) == {model, REFERENCE}
 
-    odds = _strict_json(pipeline.output_dir / "model_comparison.json")["odds"]
+    odds = strict_json(pipeline.output_dir / "model_comparison.json")["odds"]
     assert odds["model"] == model
     assert odds["reference"] == REFERENCE
     assert (odds["temperature"], odds["retirement"]) == (1.0, "recent")
@@ -379,7 +373,7 @@ def test_train_writes_model_metadata_and_feature_importance(pipeline):
         f"{spec.name}.joblib",
         f"{spec.name}.json",
     ]
-    metadata = _strict_json(model_dir / f"{spec.name}.json")
+    metadata = strict_json(model_dir / f"{spec.name}.json")
     assert metadata["training"]["races"] == 3
     assert metadata["training"]["rows"] == 18
     importance = pd.read_csv(pipeline.output_dir / "backtests" / "model_feature_importance.csv")
@@ -394,8 +388,8 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
         "2024-02.json",
         "latest.json",
     ]
-    past = _strict_json(predictions_dir / "2024-01.json")
-    upcoming = _strict_json(predictions_dir / "2024-02.json")
+    past = strict_json(predictions_dir / "2024-01.json")
+    upcoming = strict_json(predictions_dir / "2024-02.json")
 
     for payload in (past, upcoming):
         assert set(payload) == CONTRACT_KEYS
@@ -433,7 +427,7 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
     assert drivers == {"ada", "ben", "cora", "dex", "eli", "gus"}
     assert upcoming["model"]["training"]["races"] == 3
 
-    assert _strict_json(predictions_dir / "latest.json") == upcoming
+    assert strict_json(predictions_dir / "latest.json") == upcoming
     table = pipeline.stdout["predict --season 2024 --round 2"]
     assert table.splitlines()[0].startswith("Bravo Grand Prix 2024 (round 2)")
     assert "GUS" in table
@@ -441,7 +435,7 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
 
 
 def test_evaluate_skips_retrospective_and_unraced_predictions(pipeline):
-    history = _strict_json(pipeline.output_dir / "prediction_history.json")
+    history = strict_json(pipeline.output_dir / "prediction_history.json")
 
     # 2024-1 was predicted retrospectively and 2024-2 has not been run yet: nothing to score, but
     # the file exists, so a website can always read something.
@@ -565,7 +559,7 @@ def test_predict_next_waits_for_qualifying_and_writes_once(weekend):
 
     after_qualifying = weekend.predictions["after qualifying"]
     assert sorted(Path(path).name for path in after_qualifying) == ["2024-02.json", "latest.json"]
-    saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
+    saved = strict_json(weekend.output_dir / "predictions" / "2024-02.json")
     assert saved["result_known"] is False
     assert saved["model"]["training"]["last_race"] == {"season": 2024, "round": 1}
     # A later run with the same qualifying rewrites nothing (no empty commit).
@@ -578,7 +572,7 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
     assert weekend.readme["during qualifying: readme"] == weekend.readme["Friday"]
 
     shown = weekend.readme["after qualifying: readme"]
-    saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
+    saved = strict_json(weekend.output_dir / "predictions" / "2024-02.json")
     assert README_PLACEHOLDER not in shown
     assert "**Bravo Grand Prix 2024** (round 2, race on 2024-03-17)" in shown
     assert "[Full prediction](output/predictions/2024-02.json)" in shown
@@ -619,8 +613,8 @@ def test_after_the_race_the_pre_race_prediction_is_kept(weekend):
 
 
 def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
-    history = _strict_json(weekend.output_dir / "prediction_history.json")
-    saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
+    history = strict_json(weekend.output_dir / "prediction_history.json")
+    saved = strict_json(weekend.output_dir / "predictions" / "2024-02.json")
 
     assert [entry["race"]["round"] for entry in history["races"]] == [2]
     entry = history["races"][0]
@@ -657,7 +651,7 @@ def _without_last_column(line: str) -> str:
 
 
 def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
-    history = _strict_json(weekend.output_dir / "prediction_history.json")
+    history = strict_json(weekend.output_dir / "prediction_history.json")
     model_score = history["races"][0]["scores"]["prediction"]["position_score"]
     before = weekend.readme["evaluate"]
     after = weekend.readme["evaluate: readme"]
@@ -681,8 +675,8 @@ def test_after_evaluate_the_readme_shows_the_score_of_the_race(weekend):
 
 
 def test_after_evaluate_the_readme_shows_the_result_of_the_predicted_top_three(weekend):
-    history = _strict_json(weekend.output_dir / "prediction_history.json")
-    saved = _strict_json(weekend.output_dir / "predictions" / "2024-02.json")
+    history = strict_json(weekend.output_dir / "prediction_history.json")
+    saved = strict_json(weekend.output_dir / "predictions" / "2024-02.json")
     after = weekend.readme["evaluate: readme"]
 
     # The official result of the drivers in both lists. gus, ada, cora and ben finished 1st to

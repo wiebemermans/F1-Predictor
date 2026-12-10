@@ -7,6 +7,7 @@ score.
 import logging
 
 import pytest
+from helpers import save_prediction
 from typer.testing import CliRunner
 
 from f1_predictor import cli
@@ -80,11 +81,6 @@ def _prediction(season=2026, round_=22, known=False, drivers=DRIVERS, name="Qata
         ],
         "run": {"git_commit": "abc"},
     }
-
-
-def _save(predictions_dir, payload):
-    race = payload["race"]
-    write_json(predictions_dir / f"{race['season']}-{race['round']:02d}.json", payload)
 
 
 def _scored_race(round_, name, model_score, reference_score):
@@ -170,7 +166,7 @@ def test_readme_shows_the_top_three_with_a_link_to_the_json(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
 
     assert update_readme(readme, predictions_dir, history_path) is True
 
@@ -193,7 +189,7 @@ def test_readme_shows_the_top_three_with_a_link_to_the_json(
 def test_readme_is_not_rewritten_without_news(tmp_path, predictions_dir, history_path, caplog):
     caplog.set_level(logging.INFO)
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR])
     update_readme(readme, predictions_dir, history_path)
     before = readme.stat().st_mtime_ns
@@ -202,7 +198,7 @@ def test_readme_is_not_rewritten_without_news(tmp_path, predictions_dir, history
     # positions outside the top 3 differ. The history is unchanged.
     later = _prediction(drivers=[*DRIVERS[:3], ("HAM", "ferrari", 4)])
     later["generated_at"] = "2026-11-28T21:17:00+00:00"
-    _save(predictions_dir, later)
+    save_prediction(predictions_dir, later)
 
     assert update_readme(readme, predictions_dir, history_path) is False
     assert readme.stat().st_mtime_ns == before
@@ -211,9 +207,9 @@ def test_readme_is_not_rewritten_without_news(tmp_path, predictions_dir, history
 
 def test_a_new_grand_prix_replaces_the_top_three(tmp_path, predictions_dir, history_path):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     update_readme(readme, predictions_dir, history_path)
-    _save(predictions_dir, _prediction(round_=23, name="Abu Dhabi Grand Prix"))
+    save_prediction(predictions_dir, _prediction(round_=23, name="Abu Dhabi Grand Prix"))
 
     assert update_readme(readme, predictions_dir, history_path) is True
 
@@ -227,18 +223,18 @@ def test_a_corrected_pre_race_prediction_with_another_top_three_is_shown(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     update_readme(readme, predictions_dir, history_path)
     # E.g. a disqualification in qualifying, before the race.
-    _save(predictions_dir, _prediction(drivers=[DRIVERS[1], DRIVERS[0], DRIVERS[3]]))
+    save_prediction(predictions_dir, _prediction(drivers=[DRIVERS[1], DRIVERS[0], DRIVERS[3]]))
 
     assert update_readme(readme, predictions_dir, history_path) is True
     assert "| 1 | VER | red_bull | P1 |" in readme.read_text(encoding="utf-8")
 
 
 def test_retrospective_predictions_are_skipped(tmp_path, predictions_dir):
-    _save(predictions_dir, _prediction(round_=21, name="Las Vegas Grand Prix"))
-    _save(predictions_dir, _prediction(known=True))
+    save_prediction(predictions_dir, _prediction(round_=21, name="Las Vegas Grand Prix"))
+    save_prediction(predictions_dir, _prediction(known=True))
 
     path, payload = latest_pre_race_prediction(predictions_dir)
 
@@ -251,7 +247,7 @@ def test_without_a_pre_race_prediction_or_history_the_readme_is_untouched(
 ):
     readme = _readme(tmp_path)
     before = readme.read_bytes()
-    _save(predictions_dir, _prediction(known=True))
+    save_prediction(predictions_dir, _prediction(known=True))
 
     assert update_readme(readme, predictions_dir, history_path) is False
     assert update_readme(readme, tmp_path / "does_not_exist", history_path) is False
@@ -260,7 +256,7 @@ def test_without_a_pre_race_prediction_or_history_the_readme_is_untouched(
 
 def test_readme_keeps_windows_line_endings(tmp_path, predictions_dir, history_path):
     readme = _readme(tmp_path, newline="\r\n")
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR])
 
     update_readme(readme, predictions_dir, history_path)
@@ -299,7 +295,7 @@ def test_readme_shows_the_result_of_the_predicted_drivers_once_the_race_is_score
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [LAS_VEGAS_RESULT])  # only the previous race is scored
     update_readme(readme, predictions_dir, history_path)
     assert _table(readme) == TABLE
@@ -331,7 +327,7 @@ def test_result_column_shows_retirements_disqualifications_and_absent_drivers(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     # nor retired, ver was disqualified (the source keeps his 19th place as the text) and pia
     # qualified but is not in the result at all.
     entry = _with_drivers(QATAR, ("nor", "R", "Retired"), ("ver", "19", "Disqualified"))
@@ -362,7 +358,7 @@ def test_table_has_no_result_column_without_a_result_for_that_race(
     tmp_path, predictions_dir, history_path, history
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     if isinstance(history, str):
         history_path.parent.mkdir(parents=True, exist_ok=True)
         history_path.write_text(history, encoding="utf-8")
@@ -379,7 +375,7 @@ def test_readme_is_written_once_when_the_result_arrives(
 ):
     caplog.set_level(logging.INFO)
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR_RESULT])
     assert update_readme(readme, predictions_dir, history_path) is True
     content, modified = readme.read_bytes(), readme.stat().st_mtime_ns
@@ -392,13 +388,13 @@ def test_readme_is_written_once_when_the_result_arrives(
 
 def test_prediction_of_the_next_race_has_no_result_column(tmp_path, predictions_dir, history_path):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR_RESULT])
     update_readme(readme, predictions_dir, history_path)
     assert _table(readme) == RESULT_TABLE
 
     # The history only has the previous race until the result of round 23 comes in.
-    _save(predictions_dir, _prediction(round_=23, name="Abu Dhabi Grand Prix"))
+    save_prediction(predictions_dir, _prediction(round_=23, name="Abu Dhabi Grand Prix"))
 
     assert update_readme(readme, predictions_dir, history_path) is True
 
@@ -410,7 +406,7 @@ def test_readme_keeps_windows_line_endings_with_the_result_column(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path, newline="\r\n")
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR_RESULT])
 
     update_readme(readme, predictions_dir, history_path)
@@ -429,7 +425,7 @@ def test_readme_shows_the_score_of_the_previous_race_and_the_average(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR, ABU_DHABI])
 
     assert update_readme(readme, predictions_dir, history_path) is True
@@ -535,7 +531,7 @@ def test_readme_without_exactly_one_of_each_block_is_an_error(
 ):
     readme = tmp_path / "README.md"
     readme.write_text("\n".join(lines), encoding="utf-8")
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
 
     with pytest.raises(ReadmeError, match="exactly one block"):
         update_readme(readme, predictions_dir, history_path)
@@ -609,7 +605,7 @@ def test_readme_shows_the_win_chance_after_qualifying_when_the_prediction_has_od
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _with_odds(_prediction()))
+    save_prediction(predictions_dir, _with_odds(_prediction()))
 
     assert update_readme(readme, predictions_dir, history_path) is True
 
@@ -621,7 +617,7 @@ def test_win_chance_column_comes_before_the_result_once_the_race_is_scored(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _with_odds(_prediction()))
+    save_prediction(predictions_dir, _with_odds(_prediction()))
     update_readme(readme, predictions_dir, history_path)
     assert _table(readme) == ODDS_TABLE
 
@@ -637,7 +633,7 @@ def test_table_without_odds_has_no_win_chance_column_also_with_a_result(
     tmp_path, predictions_dir, history_path
 ):
     readme = _readme(tmp_path)
-    _save(predictions_dir, _prediction())
+    save_prediction(predictions_dir, _prediction())
     _save_history(history_path, [QATAR_RESULT])
 
     update_readme(readme, predictions_dir, history_path)

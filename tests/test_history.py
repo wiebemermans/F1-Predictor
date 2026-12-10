@@ -6,6 +6,7 @@ from functools import partial
 
 import pandas as pd
 import pytest
+from helpers import save_prediction
 from typer.testing import CliRunner
 
 from f1_predictor import cli
@@ -77,11 +78,6 @@ def _raw_dir(tmp_path, results: list[pd.DataFrame]):
     raw_dir.mkdir()
     pd.concat(results, ignore_index=True).to_parquet(raw_dir / "results_2026.parquet")
     return raw_dir
-
-
-def _save(predictions_dir, payload: dict) -> None:
-    race = payload["race"]
-    write_json(predictions_dir / f"{race['season']}-{race['round']:02d}.json", payload)
 
 
 QUALI = {"a": 1, "b": 2, "c": 3, "d": 4}
@@ -189,9 +185,9 @@ def test_evaluate_predictions_scores_only_pre_race_predictions_with_a_result(tmp
     caplog.set_level(logging.INFO)
     raw_dir = _raw_dir(tmp_path, [_result(2026, 1, ["a", "b", "c"]), _result(2026, 2, ["c"])])
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["b", "a", "c"], QUALI))
-    _save(predictions_dir, _prediction(2026, 2, ["c"], QUALI, result_known=True))
-    _save(predictions_dir, _prediction(2026, 3, ["a", "b"], QUALI))  # not run yet
+    save_prediction(predictions_dir, _prediction(2026, 1, ["b", "a", "c"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 2, ["c"], QUALI, result_known=True))
+    save_prediction(predictions_dir, _prediction(2026, 3, ["a", "b"], QUALI))  # not run yet
     (predictions_dir / "2026-04.json").write_text("{broken", encoding="utf-8")
     write_json(predictions_dir / "latest.json", _prediction(2026, 3, ["a", "b"], QUALI))
 
@@ -214,8 +210,8 @@ def test_evaluate_predictions_scores_only_pre_race_predictions_with_a_result(tmp
 def test_evaluate_predictions_keeps_each_prediction_model_name(tmp_path):
     raw_dir = _raw_dir(tmp_path, [_result(2026, 1, ["a", "b"]), _result(2026, 2, ["b", "a"])])
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI, model="old_model"))
-    _save(predictions_dir, _prediction(2026, 2, ["a", "b"], QUALI, model="new_model"))
+    save_prediction(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI, model="old_model"))
+    save_prediction(predictions_dir, _prediction(2026, 2, ["a", "b"], QUALI, model="new_model"))
 
     payload = evaluate_predictions(predictions_dir, raw_dir, run=RUN)
 
@@ -241,7 +237,7 @@ def test_history_without_evaluated_races_is_still_written(tmp_path):
 def test_unchanged_history_is_not_rewritten(tmp_path):
     raw_dir = _raw_dir(tmp_path, [_result(2026, 1, ["a", "b"])])
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI))
     output_path = tmp_path / "prediction_history.json"
     write_prediction_history(evaluate_predictions(predictions_dir, raw_dir, run=RUN), output_path)
     before = output_path.stat().st_mtime_ns
@@ -255,7 +251,7 @@ def test_unchanged_history_is_not_rewritten(tmp_path):
 def test_format_history_lists_each_race_and_the_average(tmp_path):
     raw_dir = _raw_dir(tmp_path, [_result(2026, 1, ["b", "a", "c"])])
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["b", "a", "c"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 1, ["b", "a", "c"], QUALI))
 
     lines = format_history(evaluate_predictions(predictions_dir, raw_dir, run=RUN)).splitlines()
 
@@ -278,8 +274,8 @@ def test_summary_averages_position_score_only_over_races_with_a_score(tmp_path):
         ],
     )
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["a", "b", "c"], QUALI))
-    _save(predictions_dir, _prediction(2026, 2, ["b", "a", "c"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 1, ["a", "b", "c"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 2, ["b", "a", "c"], QUALI))
 
     payload = evaluate_predictions(predictions_dir, raw_dir, run=RUN)
 
@@ -321,7 +317,7 @@ def test_format_race_without_retirements_has_no_not_classified_line():
 def test_cli_evaluate_writes_history_and_prints_table(tmp_path, monkeypatch):
     raw_dir = _raw_dir(tmp_path, [_result(2026, 1, ["a", "b"])])
     predictions_dir = tmp_path / "predictions"
-    _save(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI))
+    save_prediction(predictions_dir, _prediction(2026, 1, ["a", "b"], QUALI))
     output_path = tmp_path / "prediction_history.json"
     monkeypatch.setattr(
         cli,

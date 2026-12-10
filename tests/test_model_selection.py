@@ -1,6 +1,7 @@
 import dataclasses
 import json
 import logging
+from functools import partial
 from types import SimpleNamespace
 
 import joblib
@@ -8,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
+from helpers import write_raw_dir
 from typer.testing import CliRunner
 
 from f1_predictor import cli
@@ -45,7 +47,6 @@ from f1_predictor.models.odds import OddsConfig
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
-POINTS = {1: 25.0, 2: 18.0, 3: 15.0, 4: 12.0, 5: 10.0}
 SMALL_XGB = {"max_depth": 2, "n_estimators": 5}
 SMALL_SPECS = [
     ModelSpec("ridge", "upto_championship", {"alpha": 1.0}),
@@ -118,45 +119,7 @@ def _config_file(tmp_path, odds: dict | None, name: str = "config.yaml"):
     return path
 
 
-def _raw_dir(tmp_path, seasons=range(2020, 2024), rounds: int = 3, n_drivers: int = 6):
-    """Raw season files: finish = qualifying with two swapped drivers each time."""
-    rng = np.random.default_rng(0)
-    raw_dir = tmp_path / "raw"
-    raw_dir.mkdir()
-    for season in seasons:
-        frames = []
-        for round_ in range(1, rounds + 1):
-            quali = rng.permutation(n_drivers) + 1
-            finish = quali.copy()
-            first, second = rng.choice(n_drivers, 2, replace=False)
-            finish[[first, second]] = finish[[second, first]]
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "season": season,
-                        "round": round_,
-                        "race_name": f"Race {season}-{round_}",
-                        "circuit_id": f"circuit_{round_}",
-                        "driver_id": [f"d{index}" for index in range(n_drivers)],
-                        "constructor_id": [f"team_{index // 2}" for index in range(n_drivers)],
-                        "grid": quali,
-                        "quali_position": pd.array(quali, dtype="Int64"),
-                        "q1_seconds": 81.0 + 0.3 * quali,
-                        "q2_seconds": 80.5 + 0.2 * quali,
-                        "q3_seconds": 80.0 + 0.1 * quali,
-                        "finish_position": finish,
-                        "position_text": [str(position) for position in finish],
-                        "status": "Finished",
-                        "points": [POINTS.get(position, 0.0) for position in finish],
-                        "laps": 50,
-                        "sprint_points": 0.0,
-                    }
-                )
-            )
-        pd.concat(frames, ignore_index=True).to_parquet(
-            raw_dir / f"results_{season}.parquet", index=False
-        )
-    return raw_dir
+_raw_dir = partial(write_raw_dir, seasons=range(2020, 2024), rounds=3)
 
 
 GRID_XGB = {"max_depth": 1, "n_estimators": 50}  # a point of the real tuning grid
