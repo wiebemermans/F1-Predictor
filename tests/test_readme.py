@@ -579,14 +579,14 @@ ODDS_TABLE = [
     "|---:|---|---|---:|---:|",
     "| 1 | NOR | mclaren | P2 | 31% |",
     "| 2 | VER | red_bull | P1 | <1% |",
-    "| 3 | PIA | mclaren | - | 0% |",
+    "| 3 | PIA | mclaren | - | <1% |",
 ]
 ODDS_RESULT_TABLE = [
     "| Pos | Driver | Team | Qualifying | Win chance | Result |",
     "|---:|---|---|---:|---:|---:|",
     "| 1 | NOR | mclaren | P2 | 31% | P5 |",
     "| 2 | VER | red_bull | P1 | <1% | P1 |",
-    "| 3 | PIA | mclaren | - | 0% | P3 |",
+    "| 3 | PIA | mclaren | - | <1% | P3 |",
 ]
 
 
@@ -648,7 +648,7 @@ def test_table_without_odds_has_no_win_chance_column_also_with_a_result(
 
 @pytest.mark.parametrize(
     ("probability", "label"),
-    [(0.0, "0%"), (0.0049, "<1%"), (0.005, "1%"), (0.499, "50%"), (0.994, "99%"), (1.0, "100%")],
+    [(0.0, "<1%"), (0.0049, "<1%"), (0.005, "1%"), (0.499, "50%"), (0.994, "99%"), (1.0, "100%")],
 )
 def test_win_chance_is_shown_in_whole_percents_with_a_label_below_one_percent(probability, label):
     payload = _with_odds(_prediction(), {**WINS, "NOR": probability})

@@ -193,7 +193,8 @@ def tune(
         typer.Option(
             "--half-life-only",
             help="Only the second stage (half-lives, about 1 minute) on the winners in the "
-            "recorded output/backtests/model_tuning.csv",
+            "recorded output/backtests/model_tuning.csv, followed by the odds stage (about 3 "
+            "minutes, rewrites output/backtests/odds_tuning.csv)",
         ),
     ] = False,
     odds_only: Annotated[

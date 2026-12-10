@@ -84,9 +84,18 @@ def test_an_odds_section_loads_into_odds_config(tmp_path):
     assert parse_config(_raw(odds={"temperature": 0.2})).odds == OddsConfig(0.2, "recent")
 
 
-def test_a_missing_or_null_odds_section_gives_no_odds_not_defaults():
+def test_a_missing_odds_section_gives_no_odds_not_defaults():
     assert parse_config(_raw()).odds is None
-    assert parse_config(_raw(odds=None)).odds is None
+
+
+def test_an_odds_key_without_fields_is_rejected_instead_of_switching_odds_off(tmp_path):
+    # `odds:` with its lines commented out is read as null; that must not silently drop the odds.
+    with pytest.raises(ConfigError, match="odds:.*empty"):
+        parse_config(_raw(odds=None))
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(_raw()) + "odds:\n  # temperature: 0.15\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="odds:.*empty"):
+        load_config(path)
 
 
 def test_an_empty_odds_section_is_rejected_because_the_temperature_has_no_default():

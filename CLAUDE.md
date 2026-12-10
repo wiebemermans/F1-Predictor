@@ -38,7 +38,7 @@ uv run f1 backtest --suite features       # feature groups -> output/backtests/b
 uv run f1 tune                            # grid, half-life stage, then odds stage -> output/backtests/model_tuning.csv + model_tuning_half_life.csv + odds_tuning.csv (320 configurations; low: 4 workers x 1 thread, ~18 min estimate; the Tuning workflow on GitHub took ~30 min)
 uv run f1 tune --power high               # 8 workers x 1 thread, ~14 min estimate; --workers N / --threads M override, --resume continues an interrupted run
 uv run f1 tune --half-life-only           # only the half-life stage on the recorded grid -> model_tuning_half_life.csv (~1 min), plus the odds stage
-uv run f1 tune --odds-only                # only the odds stage on the recorded grid and half-life stage -> odds_tuning.csv (~2.5 min); rerun whenever model.final changes
+uv run f1 tune --odds-only                # only the odds stage, for the final model of the rules on the recorded grid and half-life stage -> odds_tuning.csv (~2.5 min)
 uv run f1 backtest                        # baselines + model.tuned -> output/backtests/backtest_models.csv + model_comparison.csv, output/model_comparison.json; with an odds section also backtest_odds.csv + odds_comparison.csv + odds_reliability.csv + the odds block of model_comparison.json
 uv run f1 train                           # model.final -> output/models/ + output/backtests/model_feature_importance.csv
 uv run f1 predict --season 2026 --round 22   # after qualifying -> output/predictions/2026-22.json + latest.json (with win/podium/top-10 odds if config has an odds section)
@@ -107,8 +107,10 @@ Rules for agents that are easy to miss in it:
 - **Odds.** The odds temperature and retirement option (`odds:` in `config/config.yaml`) are chosen on
   the validation races by the lowest mean Brier score (win, podium, top 10), recorded in
   `output/backtests/odds_tuning.csv`, and checked by `test_configured_odds_follow_from_the_selection_rules`.
-  They belong to the scale of the final model's scores, so rerun `f1 tune --odds-only` (via `tune.yml`,
-  input `odds_only`) whenever `model.final` changes. No `odds` section means no odds (no defaults).
+  They belong to the scale of the final model's scores. The odds stage of `f1 tune` always tunes the
+  final model of the selection rules (the one `model.final` must name), so after a re-tune that changes
+  it, copy the temperature with the model choice; `f1 tune --odds-only` (via `tune.yml`, input
+  `odds_only`) reruns only that stage. No `odds` section means no odds (an empty `odds:` is an error).
   Simulations (20,000) and seed (0) are fixed in `models/odds.py`; the odds do not change the predicted order or winner.
 
 ## Git

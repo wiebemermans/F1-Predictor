@@ -268,11 +268,13 @@ alternatives are in [remote_compute.md](remote_compute.md).
   committed CSVs ([model.md](model.md#tuning-result),
   [model.md](model.md#choosing-the-temperature-and-the-retirement-chance)); record in
   [model.md](model.md) that Linux made the tuning.
-- **Rerun the odds stage whenever the final model changes.** The temperature of the odds belongs to
-  the scale of the final model's scores (`odds_tuning.csv` names the model it was made for, and the
-  test above fails for another one). So after a change of `model.final` or of the model it points
-  to, start the workflow with `odds_only` (or a full run, which includes the stage) before using
-  the odds.
+- **The odds stage follows the final model of the selection rules.** The temperature of the odds
+  belongs to the scale of the final model's scores (`odds_tuning.csv` names the model it was made
+  for, and the test above fails for another one). The stage always tunes the final model that the
+  rules give for the recorded tuning CSVs, which is the model `model.final` must name. A full run
+  includes the stage, so after a re-tune that changes the final model, copy its temperature
+  together with the model choice. With `odds_only` the workflow reruns only this stage on the
+  recorded CSVs. A final model chosen by hand against the rules has no odds stage of its own.
 
 ## Points of attention
 

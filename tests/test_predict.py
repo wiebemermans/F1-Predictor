@@ -556,12 +556,13 @@ def test_format_prediction_shows_the_odds_in_whole_percents(tmp_path):
 @pytest.mark.parametrize(
     ("probability", "text"),
     [
-        (0.0, "0%"),
+        (0.0, "<1%"),  # stored with 3 decimals: 0 can hide a chance below 0.05%
         (0.0004, "<1%"),
         (0.0049, "<1%"),
         (0.005, "1%"),
         (0.014, "1%"),
         (0.015, "2%"),
+        (0.285, "29%"),  # half up, despite 0.285 * 100 < 28.5 in floating point
         (0.5, "50%"),
         (0.994, "99%"),
         (1.0, "100%"),

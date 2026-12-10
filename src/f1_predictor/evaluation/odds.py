@@ -270,6 +270,8 @@ def summarize_odds_backtest(
             continue
         driver_rows = per_driver.loc[_period_masks(per_driver["season"])[period]]
         reference_brier = races.loc[races["forecast"] == reference].set_index(keys)["brier_mean"]
+        if not reference_brier.index.is_unique:
+            raise ValueError(f"{reference} was scored more than once on the same race")
         for forecast, scores in races.groupby("forecast", sort=False):
             brier = scores.set_index(keys)["brier_mean"]
             if not brier.index.is_unique or set(brier.index) != set(reference_brier.index):

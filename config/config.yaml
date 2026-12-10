@@ -46,7 +46,7 @@ backtest:
 odds:
   # Monte Carlo odds of the final model (docs/model.md). Chosen with the rule from docs/model.md:
   # the lowest mean Brier score (win, podium, top 10) on the validation races 2015-2021 in
-  # output/backtests/odds_tuning.csv (`f1 tune`, on Linux). Rerun `f1 tune --odds-only` whenever
-  # model.final changes.
+  # output/backtests/odds_tuning.csv (`f1 tune`, on Linux), for the final model of the selection
+  # rules: after a re-tune that changes model.final, copy the new temperature along with it.
   temperature: 0.1507 # noise scale of the model scores
   retirement: recent # chance of not being classified: share in the last 40 races (or none)

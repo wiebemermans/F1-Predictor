@@ -385,6 +385,14 @@ def test_summary_rejects_forecasts_on_other_races_or_without_reference():
         summarize_odds_backtest(per_race.drop(columns="brier_win"), _per_driver())
 
 
+def test_summary_rejects_a_reference_scored_twice_on_one_race():
+    # The model forecast comes first, so the duplicate is only met through the reference.
+    per_race = _per_race()
+    duplicate = per_race[per_race["forecast"] == REFERENCE].iloc[[0]]
+    with pytest.raises(ValueError, match="more than once"):
+        summarize_odds_backtest(pd.concat([per_race, duplicate]), _per_driver())
+
+
 def test_reliability_by_period_has_every_period_forecast_event_and_bin():
     table = reliability_by_period(_per_driver())
     assert list(table.columns) == [

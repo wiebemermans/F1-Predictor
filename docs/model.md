@@ -808,8 +808,10 @@ rules give. On the validation races (2015 round 2 to 2021, 140 races; the data i
 - The choice is copied by hand into the `odds` section of `config/config.yaml`.
   `test_configured_odds_follow_from_the_selection_rules` checks it against the committed
   `odds_tuning.csv`, and that the CSV belongs to the configured final model.
-  **The stage must be rerun (`f1 tune --odds-only`, or the Tuning workflow with `odds_only`)
-  whenever `model.final` changes**, because `T` is tied to the scale of that model's scores.
+  **The stage tunes the final model that the selection rules give** for the recorded tuning
+  CSVs, the model `model.final` must name. `T` is tied to the scale of that model's scores, so
+  after a re-tune that changes the final model, copy the temperature together with the model
+  choice; `f1 tune --odds-only` (or the Tuning workflow with `odds_only`) reruns only this stage.
 
 **Result (Linux, run `tune.yml` 48537156883).** Final model `xgb_ranker_d2_n50_classified_all`,
 σ = 0.3785. The rule chose m = 0.398, so **`T = 0.1507` with `retirement: recent`**, not at a
@@ -914,8 +916,10 @@ mean predicted and observed frequency; the other events and periods are in
 - **The odds do not change the predicted winner.** The favourite is the predicted P1 (up to that
   noise), so the "winner problem" ([Winner versus pole sitter](#winner-versus-pole-sitter)) is
   unchanged: the odds only say how sure the model is.
-- **`T` is tied to the model.** A new final model has scores on another scale; rerun the odds stage
-  and copy the choice before using the odds. The check against `odds_tuning.csv` guards this.
+- **`T` is tied to the model.** A new final model has scores on another scale. The odds stage
+  tunes the final model that the selection rules give, so after a re-tune that changes it, copy
+  the temperature together with the model choice. The check against `odds_tuning.csv` guards
+  this; a final model chosen by hand against the rules has no odds stage of its own.
 - **The validation numbers are in-sample** for `T` and the retirement option (two numbers chosen
   from 42 candidates on 140 races). The holdout does not have that problem, but the strongest
   favourites are few in its 115 races. The 2027 season is the next independent test.

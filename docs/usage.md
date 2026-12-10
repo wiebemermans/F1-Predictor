@@ -63,16 +63,19 @@ change to `features`, the tuning is no longer comparable; then run `f1 tune` aga
 
 **The `odds` section.** There are no defaults: a wrong temperature would silently give
 miscalibrated odds, so without the section `f1 predict` and `f1 backtest` skip the odds (and say
-so in the log). The choice is made by the third stage of `f1 tune` on the validation races
+so in the log). An `odds:` key without fields (e.g. its lines commented out) is rejected instead
+of silently switching the odds off. The choice is made by the third stage of `f1 tune` on the validation races
 (2015–2021): the lowest mean Brier score over win, podium and top 10 in
 `output/backtests/odds_tuning.csv`, ties to the larger temperature and then to `none`
 ([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)). `f1 tune` reports
 whether the section follows that rule and logs the lines to copy if it does not; copying is done by
 hand. The test `test_configured_odds_follow_from_the_selection_rules` checks the section against
 the committed CSV and that the CSV belongs to `model.final`. The temperature belongs to the scale
-of the final model's scores, so run `f1 tune --odds-only` (on Linux: the Tuning workflow with
-`odds_only`) whenever `model.final` changes. The number of simulations (20,000) and the seed (0)
-are fixed in code, not configurable, so that a race always gets the same odds.
+of the final model's scores. The stage tunes the final model that the selection rules give for the
+recorded tuning CSVs (the model `model.final` must name), so after a re-tune that changes the
+final model, copy its temperature together with the model choice; `f1 tune --odds-only` (on Linux:
+the Tuning workflow with `odds_only`) reruns only this stage. The number of simulations (20,000)
+and the seed (0) are fixed in code, not configurable, so that a race always gets the same odds.
 
 ## Commands
 
@@ -175,7 +178,8 @@ interruption and `--resume`: uncommitted changes are not part of the folder name
    score; 20,000 simulations with the fixed seed turn the scores into the chance of a win, a podium
    and the top 10 (`win_probability`, `podium_probability`, `top10_probability`) and the chance of
    not being classified. They are written in the JSON and shown as the columns `Win`, `Podium` and
-   `Top 10` of the table, in whole percents (`<1%` below 0.5%, `0%` for exactly 0). The odds are
+   `Top 10` of the table, in whole percents rounded half up (`<1%` below 0.5%, also for a stored
+   0, which can hide a chance below 0.05%). The odds are
    the same as those of this race in the odds backtest, and a repeated run gives identical content
    ([model.md](model.md#odds-monte-carlo)). Without the section there are no odds and no columns.
 5. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy

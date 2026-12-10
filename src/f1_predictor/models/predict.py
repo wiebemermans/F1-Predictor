@@ -227,12 +227,15 @@ def _update_latest(output_dir: Path) -> None:
 
 
 def format_percent(probability: float) -> str:
-    """A probability as a whole percent: `0%` for 0, `<1%` below 0.5%, otherwise rounded."""
-    if probability == 0:
-        return "0%"
+    """A probability as a whole percent, rounded half up; `<1%` below 0.5%, also for 0.
+
+    The JSON stores the odds with 3 decimals, so a simulated chance below 0.05% is saved as 0:
+    a shown `0%` could hide a real chance. The rounding works on whole thousandths, so 0.285
+    shows as 29% although `0.285 * 100` is slightly below 28.5 in floating point.
+    """
     if probability < 0.005:
         return "<1%"
-    return f"{int(probability * 100 + 0.5)}%"
+    return f"{(round(probability * 1000) + 5) // 10}%"
 
 
 def format_prediction(payload: Mapping[str, Any]) -> str:

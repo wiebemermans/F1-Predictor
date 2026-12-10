@@ -223,6 +223,11 @@ def parse_config(raw: object) -> ProjectConfig:
     data = _section(root.get("data"), DataConfig, "data")
     features = _section(root.get("features"), FeatureConfig, "features")
     backtest = _section(root.get("backtest"), BacktestConfig, "backtest")
+    if "odds" in root and root["odds"] is None:
+        # `odds:` with its lines commented out: refuse instead of silently switching odds off.
+        raise ConfigError(
+            "odds: the section is empty; give a temperature (and a retirement) or remove it"
+        )
     odds = _odds_section(root.get("odds"))
     try:
         return ProjectConfig(
