@@ -38,8 +38,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   JSON files are deliberately kept in Git and are updated by the automation
   ([usage.md](usage.md#output-files)); `output/models/` (trained models) is not in Git.
   - `predictions/`: the prediction JSON per race and `latest.json`.
-  - `backtests/`: the CSVs of the backtests, the tuning, the model comparison and the feature
-    importance.
+  - `backtests/`: the CSVs of the backtests, the tuning, the model comparison, the odds and the
+    feature importance.
   - `exploration/`: the CSVs of the data exploration.
   - `model_comparison.json` and `prediction_history.json` stay at the top, next to
     `predictions/`: together they are the JSON that a website reads.
@@ -58,10 +58,14 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `cli.py`: the Typer commands `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
   `evaluate` and `readme`. Only the CLI reads the configuration; library functions receive
   explicit arguments. `POWER_PRESETS` holds the workers × threads of `f1 tune --power`; it also
-  clears and removes the checkpoint folder of `f1 tune` (`--resume`).
+  clears and removes the checkpoint folder of `f1 tune` (`--resume`). `f1 tune` runs the odds
+  stage after the half-life stage (`--odds-only` runs only that stage, `--half-life-only` also runs
+  it) and warns when the `odds` section differs from the rule's choice; the default `f1 backtest`
+  also runs the odds backtest when the configuration has an `odds` section.
 - `config.py`: `load_config` reads and validates `config/config.yaml` into a `ProjectConfig`
-  (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest).
-  Unknown keys are rejected.
+  (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest, and the
+  optional `odds` as `OddsConfig`: without the section `odds` is `None` and there are no odds, not
+  defaults). Unknown keys are rejected.
 - `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`,
   `TUNING_CHECKPOINT_DIR`, `PROCESSED_DIR`, `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these
   constants instead of relative paths. Default values such as `data_dir=RAW_DIR` are fixed at import
@@ -78,7 +82,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   scored) and between `<!-- score:start -->` and `<!-- score:end -->` (position score of the
   latest scored race and the average). A block without a source stays as it is; the file is only
   rewritten when a block changes, and line endings are preserved
-  ([usage.md](usage.md#readme-blocks-f1-readme)).
+  ([usage.md](usage.md#readme-blocks-f1-readme)). `format_top` adds a `Win chance` column after
+  `Qualifying` when the prediction has `win_probability` (`format_percent` of `models/predict.py`).
 
 #### `data/`
 
@@ -110,7 +115,10 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `baselines.py`: the `RacePredictor` protocol and the two baselines. `fit(train_df)` returns the
   predictor and `predict(race_df)` a `pd.Series` with unique ranks 1..n and the same index as
   `race_df`. Every model follows this protocol; the contract test in `tests/test_models.py` runs
-  for both baselines and every family in `MODEL_FAMILIES`.
+  for both baselines and every family in `MODEL_FAMILIES`. The families (not the baselines) also
+  have `score(race)` in `linear.py` and `boosting.py`: a `pd.Series` with the index of the race,
+  higher is better (the raw ranker score, or minus the predicted finish for the regression and
+  Ridge); `predict` is the order of `score`.
 - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument for feature groups and a linear
   model. It accepts `threads` for the same call as XGBoost, without using it.
 - `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` (`rank:pairwise`, one group per
@@ -122,14 +130,22 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   `race_ordinal`, `recency_weights`) behind the optional `half_life` hyperparameter, and
   `classified_mask` (with `NOT_CLASSIFIED_STATUSES`) and the training label helpers
   (`check_label`, `training_rows`) behind the optional `label: classified` hyperparameter.
+- `odds.py`: the Monte Carlo odds. `OddsConfig` (temperature and retirement option, the `odds`
+  section of the config), `SIMULATIONS` (20,000) and `SEED` (0), `recent_not_classified_rate` (the
+  retirement chance: the share not classified in the last 40 races), `simulate_odds` (Plackett–Luce
+  with Gumbel noise on `score / T`; not-classified drivers behind the classified ones) and
+  `race_odds` (the four probability columns of one race, with a random stream fixed by season and
+  round). The method is in [model.md](model.md#odds-monte-carlo).
 - `train.py`: `ModelSpec` (family, feature set and parameters; rejects unknown parameters,
   `subsample` and `n_jobs`; accepts the optional `half_life` and `label` (`classified`), which
   are part of the model name; `predictor`/`factory` take an optional `threads`), the feature sets (`FEATURE_SETS`; `all` stays the six groups of the first tuning
   runs, a new group gets its own feature set in the grid) and `train_final_model` (joblib and a metadata JSON with the git commit in
   `output/models/`).
 - `predict.py`: `predict_race` retrains the final model (`model.final`) on all races before the
-  target race, so the prediction equals the backtest fold of that race; a race that has yet to
-  happen gets its participants from the live qualifying. `write_prediction` writes the JSON and
+  target race, so the prediction equals the backtest fold of that race; with an `odds` section it
+  also adds the odds of the same fitted model (`race_odds`); a race that has yet to
+  happen gets its participants from the live qualifying. `format_prediction` is the table of
+  `f1 predict` (with the odds columns); `write_prediction` writes the JSON and
   `latest.json`, only rewrites on a substantive change, and never replaces a pre-race prediction
   with a retrospective one; `saved_predictions` lists the stored predictions.
 
@@ -137,8 +153,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 - `metrics.py`: `score_race`, `METRIC_COLUMNS` and the position score (`classified_ranks`,
   `position_score`; `classified_mask` lives in `models/common.py` and is used here).
-- `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `run_baseline_backtest` and
-  `run_feature_backtest` (cumulative feature groups).
+- `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `walk_forward_folds` (the
+  folds `(season, round, train, race)` that `run_backtest` and the odds runs iterate over),
+  `run_baseline_backtest` and `run_feature_backtest` (cumulative feature groups).
 - `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid (every
   configuration without and with `label: classified`, 320 in total; a tuning summary from an older
   grid is rejected with an error to rerun `f1 tune`), `run_model_tuning` (validation seasons only; `workers` configurations at the same time in a loky
@@ -146,7 +163,17 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   per configuration for resuming), the second tuning stage with recency weights
   (`HALF_LIVES`, `stage_one_winners`, `half_life_candidates`, `run_half_life_tuning`),
   `select_configured_models` (the selection rules for the CLI), `run_model_backtest` and
-  `write_comparison_json`.
+  `write_comparison_json` (with the optional `odds` block).
+- `odds.py`: the pure scoring functions of the odds: event outcomes, Brier score and winner log
+  loss per race, the reliability table and calibration error, the `qualifying_lookup` reference
+  (`qualifying_lookup_odds`), the summary per period with the paired Brier difference
+  (`summarize_odds_backtest`), the temperature candidates (`score_spread`,
+  `temperature_candidates`) and the rule `select_odds`. The metrics are in
+  [evaluation.md](evaluation.md#odds-metrics).
+- `odds_backtest.py`: the walk-forward runs of the odds: `run_odds_tuning` (the third stage of
+  `f1 tune`, validation races only, writes `odds_tuning.csv`), `run_odds_backtest` (`f1 backtest`:
+  `backtest_odds.csv`, `odds_comparison.csv`, `odds_reliability.csv`) and `odds_payload` (the
+  `odds` block of `model_comparison.json`).
 - `history.py`: `f1 evaluate`. Scores the stored pre-race predictions against the result, for the
   drivers that appear in both lists, with the qualifying order as reference; `format_history` and
   `format_race` make the tables for the terminal and `average_position_score` the average.

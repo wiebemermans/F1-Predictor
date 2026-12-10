@@ -28,7 +28,8 @@ qualifying has not been processed yet; this is also how it runs automatically ev
 Another file can be used with `uv run f1 --config path/to/config.yaml <command>`. Unknown keys (e.g.
 a typo) and invalid values are rejected with a message that names the key. The `data`, `features`
 and `backtest` sections are optional; missing fields get the default from the table. The `model`
-section is required.
+section is required. The `odds` section is optional too, but without defaults: a missing section
+means no odds.
 
 | Field | Default | Allowed values | Meaning |
 |---|---|---|---|
@@ -43,6 +44,8 @@ section is required.
 | `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
 | `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective`, `subsample` and `n_jobs`. Every family: `half_life` (finite number of races above 0) and `label` (only value `classified`) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same. `label: classified` trains only on classified finishers, with their rank within the race as the target; prediction and evaluation are unchanged ([model.md](model.md#hyperparameters)); without it models train on the official finish position |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
+| `odds.temperature` | (none; required if `odds` is present) | finite number above 0 | the noise scale `T` of the Monte Carlo odds of the final model: larger is flatter ([model.md](model.md#odds-monte-carlo)) |
+| `odds.retirement` | `recent` | `recent`, `none` | the chance that a driver is not classified: `recent` is the share of not-classified drivers in the 40 races before the race, the same for every driver; `none` is 0 |
 
 The feature groups are described in [features.md](features.md), the model families and the tuning in
 [model.md](model.md). `subsample` is forbidden because row sampling in XGBoost depends on the number
@@ -58,6 +61,19 @@ The fixed choice in `model` follows from the selection rules in [model.md](model
 different model, also adjust that test and record the reason in [model.md](model.md). After a
 change to `features`, the tuning is no longer comparable; then run `f1 tune` again.
 
+**The `odds` section.** There are no defaults: a wrong temperature would silently give
+miscalibrated odds, so without the section `f1 predict` and `f1 backtest` skip the odds (and say
+so in the log). The choice is made by the third stage of `f1 tune` on the validation races
+(2015–2021): the lowest mean Brier score over win, podium and top 10 in
+`output/backtests/odds_tuning.csv`, ties to the larger temperature and then to `none`
+([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)). `f1 tune` reports
+whether the section follows that rule and logs the lines to copy if it does not; copying is done by
+hand. The test `test_configured_odds_follow_from_the_selection_rules` checks the section against
+the committed CSV and that the CSV belongs to `model.final`. The temperature belongs to the scale
+of the final model's scores, so run `f1 tune --odds-only` (on Linux: the Tuning workflow with
+`odds_only`) whenever `model.final` changes. The number of simulations (20,000) and the seed (0)
+are fixed in code, not configurable, so that a race always gets the same odds.
+
 ## Commands
 
 General options go before the command: `--config`/`-c` (configuration file) and `--verbose`/`-v`
@@ -70,8 +86,8 @@ error (exit code 0).
 |---|---|---|
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_pipeline.md](data_pipeline.md)) | minutes (first time) |
 | `f1 features` | builds `data/processed/features.parquet` | seconds |
-| `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned` | ~1 min |
-| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). With `--half-life-only` only the second stage runs, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing) | grid of 320 configurations: about 14 min with `--power high`, about 18 min with `low` (estimates, about 2× the 7 and 9 min measured for the earlier grid of 160, not measured); `--half-life-only` ~1 min |
+| `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned`. The default suite also scores the odds of the final model against the `qualifying_lookup` reference (with an `odds` section): `backtest_odds.csv`, `odds_comparison.csv`, `odds_reliability.csv` and the `odds` block of `model_comparison.json` ([evaluation.md](evaluation.md#odds-metrics)) | ~1 min |
+| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only\|--odds-only]` | tuning grid on the validation races 2015–2021, then the second stage that scores each family's winner with and without recency weights (`half_life`), then the third stage that chooses the temperature and retirement option of the odds for the final model (`odds_tuning.csv`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). With `--half-life-only` the second and third stage run, on the winners in the recorded `output/backtests/model_tuning.csv` (fails if that file is missing). With `--odds-only` only the third stage runs, on the final model of the recorded `model_tuning.csv` and `model_tuning_half_life.csv` (fails if one is missing); the two options cannot be combined (exit code 2) | grid of 320 configurations: about 14 min with `--power high`, about 18 min with `low` (estimates, about 2× the 7 and 9 min measured for the earlier grid of 160, not measured); `--half-life-only` ~1 min plus the odds stage; `--odds-only` 2 min 29 s measured on Windows, 3 min 35 s on the Linux runner |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance | seconds |
 | `f1 predict --season Y --round R` | predicts one race after qualifying | seconds |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing | seconds |
@@ -93,6 +109,7 @@ uv run f1 tune                             # low: 4 workers x 1 thread, the mach
 uv run f1 tune --power high                # high: 8 workers x 1 thread
 uv run f1 tune --workers 6 --threads 2     # your own setting; overrides the preset
 uv run f1 tune --resume                    # continue an interrupted run
+uv run f1 tune --odds-only                 # only the odds stage, on the recorded tuning CSVs
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # the next race, if qualifying has been processed
 uv run f1 evaluate                         # pre-race predictions against the result
@@ -103,7 +120,9 @@ uv run python -m f1_predictor.evaluation.explore   # data exploration: CSVs and 
 ### Parallel tuning (`f1 tune`)
 
 `f1 tune` scores every configuration of the grid (and of the second stage) as a separate task in a
-pool of worker processes. Each worker trains XGBoost with a fixed number of threads. Two presets set
+pool of worker processes. The third stage (the odds) is not parallel: it fits the final model once
+per validation race (140) and simulates the 42 candidates in the main process, using `--threads`
+for XGBoost. Each worker trains XGBoost with a fixed number of threads. Two presets set
 both numbers; `--workers` and `--threads` override the value of the preset:
 
 | `--power` | Workers × threads | Use |
@@ -125,10 +144,11 @@ durations (6 min 44 s in total at `high`, of which 5 min 29 s for the grid, and 
 `low`) are for the earlier grid of 160 configurations. The grid is now twice as large, so the
 durations roughly double: about 14 min at `high` and about 18 min at `low`. These are estimates,
 not measured. The Tuning workflow on GitHub took 29 min for the full grid of 320 configurations
-and the second stage ([automation.md](automation.md#tuning-on-linux-tuneyml)).
+and the second stage, before the odds stage existed; the odds stage alone (`odds_only`) took 3 min
+35 s ([automation.md](automation.md#tuning-on-linux-tuneyml)).
 
 The committed tuning results are meant to come from Linux, like the automatic backtests: the manual
-Tuning workflow (`tune.yml`) runs `f1 tune` there and commits the two CSVs to a branch
+Tuning workflow (`tune.yml`) runs `f1 tune` there and commits the three CSVs to a branch
 ([automation.md](automation.md#tuning-on-linux-tuneyml)).
 
 The log shows `Scored k/n configurations (mm:ss elapsed)` for every finished configuration. Each
@@ -136,7 +156,8 @@ finished configuration is also stored in `data/cache/tuning/` (one parquet file 
 in a folder per combination of validation data, feature configuration, `min_train_races`, library
 versions and git commit). After an interruption (Ctrl+C, a crash) `f1 tune --resume` reuses the
 stored configurations and only scores the rest. Without `--resume` a run starts fresh and first
-clears that folder; after both stages are written it is removed. Do not change the code between the
+clears that folder; after both model stages are written it is removed (`--odds-only` leaves it
+alone, because it fits no grid configurations). Do not change the code between the
 interruption and `--resume`: uncommitted changes are not part of the folder name.
 
 ### How `f1 predict` works
@@ -150,10 +171,17 @@ interruption and `--resume`: uncommitted changes are not part of the folder name
 3. The final model (`model.final`) is retrained on all races before this race. That takes a few
    seconds and gives exactly the same prediction as this race in the backtest. A separately saved
    model is not needed for that.
-4. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy
+4. With an `odds` section in the configuration, the same fitted model also gives each driver a
+   score; 20,000 simulations with the fixed seed turn the scores into the chance of a win, a podium
+   and the top 10 (`win_probability`, `podium_probability`, `top10_probability`) and the chance of
+   not being classified. They are written in the JSON and shown as the columns `Win`, `Podium` and
+   `Top 10` of the table, in whole percents (`<1%` below 0.5%, `0%` for exactly 0). The odds are
+   the same as those of this race in the odds backtest, and a repeated run gives identical content
+   ([model.md](model.md#odds-monte-carlo)). Without the section there are no odds and no columns.
+5. The prediction goes to `output/predictions/{season}-{round}.json`; `latest.json` becomes a copy
    of the chronologically latest predicted race (a test on an old race therefore does not replace
    the prediction for the upcoming race).
-5. The file is only rewritten if the prediction changes in substance (`generated_at` and `run` do
+6. The file is only rewritten if the prediction changes in substance (`generated_at` and `run` do
    not count). An existing pre-race prediction (`result_known: false`) is never replaced by a
    retrospective one: only the first is a real pre-race prediction, and `f1 evaluate` scores exactly
    that one. The table does still appear.
@@ -171,6 +199,8 @@ Limitations:
   prediction; in the historical data the field is the race result, including non-starters.
 - Grid penalties that become known after qualifying are not included (`quali_position`, see
   [evaluation.md](evaluation.md)).
+- The odds assume the same retirement chance for every driver and know nothing about weather or
+  safety cars; the limits are in [model.md](model.md#limitations-of-the-odds).
 - With `--season` and `--round`, a round after the end of the season is reported as missing rounds
   or missing qualifying; `--next` uses the calendar.
 - For round 1 of a new season, `f1 predict` cannot check whether the previous season is complete
@@ -212,18 +242,23 @@ endings.
 chronologically latest pre-race prediction in `output/predictions/` (`result_known: false`;
 retrospective predictions do not count), with the race name, model and top 3 (driver, team,
 qualifying position) and a link to the JSON. Before the race the table has the columns `Pos`,
-`Driver`, `Team` and `Qualifying`. Once that race has been scored in
-`output/prediction_history.json` (by `f1 evaluate`), it gets a fifth column, `Result`, with the
-official result of each of the three predicted drivers:
+`Driver`, `Team` and `Qualifying`. If the prediction has odds (the configuration had an `odds`
+section when it was made), a `Win chance` column follows `Qualifying`: the chance of winning in
+whole percents (`<1%` below 0.5%). Once that race has been scored in
+`output/prediction_history.json` (by `f1 evaluate`), it gets a `Result` column as the last column,
+with the official result of each of the three predicted drivers. A prediction made before the odds
+existed keeps the table without `Win chance`; the first prediction with odds will be that of the
+2027 season opener. Example with both extra columns (the win chances are invented for the
+example):
 
 ```markdown
 **Qatar Grand Prix 2026** (round 22, race on 2026-11-29), predicted after qualifying with model `xgb_ranker_d2_n50_all`:
 
-| Pos | Driver | Team | Qualifying | Result |
-|---:|---|---|---:|---:|
-| 1 | ANT | mercedes | P2 | P1 |
-| 2 | RUS | mercedes | P1 | P2 |
-| 3 | NOR | mclaren | P3 | P5 |
+| Pos | Driver | Team | Qualifying | Win chance | Result |
+|---:|---|---|---:|---:|---:|
+| 1 | ANT | mercedes | P2 | 38% | P1 |
+| 2 | RUS | mercedes | P1 | 33% | P2 |
+| 3 | NOR | mclaren | P3 | 9% | P5 |
 
 [Full prediction](output/predictions/2026-22.json)
 ```
@@ -243,7 +278,8 @@ field, not the renumbered place among the classified drivers that the position s
 | the code itself | any other `position_text`, e.g. `F` or `N` |
 
 There is no `Result` column without a history, without an entry for that race, or with an entry
-from before the `drivers` field.
+from before the `drivers` field. The `Win chance` column does not depend on the history: it is
+there exactly when the prediction file has `win_probability` for the three drivers.
 
 **Position score** (between `<!-- score:start -->` and `<!-- score:end -->`), from
 `output/prediction_history.json`:
@@ -264,7 +300,7 @@ from before the `drivers` field.
 For both blocks:
 
 - The file is only rewritten when a block changes: a new GP (the prediction block then shows that
-  race without the `Result` column again), a corrected qualifying before the race with a different
+  race without the `Result` column again; the odds do not change after the prediction is made), a corrected qualifying before the race with a different
   top 3, or a race that has been scored (the score block changes, and the prediction block gets its
   `Result` column if it shows that race). A run without news changes nothing.
 - A block without a source stays as it is (exit code 0): without a pre-race prediction, the
@@ -292,9 +328,13 @@ stay at the top of `output/`: `predictions/`, `model_comparison.json` and
 | `output/backtests/backtest_features.csv` | `backtest --suite features` | yes | scores per race of the feature experiments |
 | `output/backtests/backtest_models.csv` | `backtest` | yes | scores per race of the baselines and the chosen models, with the same columns as the other backtest CSVs |
 | `output/backtests/model_comparison.csv` | `backtest` | yes | summary per period (`validation`, `holdout`, `all`) |
-| `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website |
+| `output/backtests/backtest_odds.csv` | `backtest` | yes | per race and forecast (the final model's odds and `qualifying_lookup`): Brier scores per event and their mean, winner log loss and winner probability ([evaluation.md](evaluation.md#odds-metrics)); only with an `odds` section |
+| `output/backtests/odds_comparison.csv` | `backtest` | yes | the odds summary per period and forecast: the means, the calibration error per event and the paired difference in mean Brier against the reference |
+| `output/backtests/odds_reliability.csv` | `backtest` | yes | the reliability table per period, forecast and event: forecasts, mean predicted probability and observed frequency per bin |
+| `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website, plus the `odds` block (summary and reliability) |
 | `output/backtests/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
 | `output/backtests/model_tuning_half_life.csv` | `tune` | yes | the same columns for the second stage: the winner per family with and without `half_life` ([model.md](model.md#second-stage-recency-weights)) |
+| `output/backtests/odds_tuning.csv` | `tune` | yes | the third stage: one row per candidate temperature and retirement option (42) for the final model on the validation races: `model`, `retirement`, `multiplier`, `temperature`, `score_spread`, `races`, the Brier scores, `log_loss_win` and `winner_probability` ([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)) |
 | `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
 | `output/backtests/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
 | `output/exploration/quality_summary.csv` | `explore` module | yes | dataset quality: row counts, missing values, domain check, Spearman of grid and finish |
@@ -303,7 +343,7 @@ stay at the top of `output/`: `predictions/`, `model_comparison.json` and
 | `output/exploration/team_strength_by_season.csv` | `explore` module | yes | average finish position per team and season |
 | `output/exploration/circuit_effects.csv` | `explore` module | yes | per circuit: Spearman of start and finish, average position change, retirement rate |
 | `output/exploration/driver_circuit_bias.csv` | `explore` module | yes | per driver and circuit: average finish compared with the driver's own average |
-| `output/predictions/{season}-{round}.json` | `predict` | yes | prediction per race |
+| `output/predictions/{season}-{round}.json` | `predict` | yes | prediction per race, with the odds if the configuration has an `odds` section |
 | `output/predictions/latest.json` | `predict` | yes | copy of the last predicted race |
 | `output/prediction_history.json` | `evaluate` | yes | pre-race predictions next to the result |
 | `README.md` (two blocks between markers) | `readme` | yes | top 3 of the latest pre-race prediction (after the race with the result of each driver); position score of the previous race and the average |
@@ -329,7 +369,8 @@ The rules:
 
 ### Prediction: `output/predictions/{season}-{round}.json`
 
-Shortened example (a retrospective prediction of round 21 of 2026):
+Shortened example (a retrospective prediction of round 21 of 2026, made locally on Windows, so the
+XGBoost scores and therefore the odds differ slightly from a run on Linux):
 
 ```json
 {
@@ -339,15 +380,16 @@ Shortened example (a retrospective prediction of round 21 of 2026):
   "result_known": true,
   "prediction_moment": "after qualifying, before the race (quali_position, without later grid penalties)",
   "model": {
-    "name": "xgb_ranker_d2_n50_all",
+    "name": "xgb_ranker_d2_n50_classified_all",
     "family": "xgb_ranker",
     "feature_set": "all",
-    "params": {"max_depth": 2, "n_estimators": 50, "learning_rate": 0.05, "colsample_bytree": 0.8, "tree_method": "hist", "random_state": 0},
+    "params": {"max_depth": 2, "n_estimators": 50, "learning_rate": 0.05, "colsample_bytree": 0.8, "tree_method": "hist", "random_state": 0, "label": "classified"},
     "training": {"first_race": {"season": 2014, "round": 1}, "last_race": {"season": 2026, "round": 20}, "races": 272, "rows": 5545}
   },
+  "odds": {"temperature": 0.1507, "retirement": "recent", "simulations": 20000, "seed": 0},
   "predictions": [
-    {"predicted_position": 1, "driver_id": "antonelli", "driver_code": "ANT", "constructor_id": "mercedes", "quali_position": 1},
-    {"predicted_position": 2, "driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 2}
+    {"predicted_position": 1, "driver_id": "antonelli", "driver_code": "ANT", "constructor_id": "mercedes", "quali_position": 1, "win_probability": 0.44, "podium_probability": 0.826, "top10_probability": 0.854, "not_classified_probability": 0.148},
+    {"predicted_position": 2, "driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 2, "win_probability": 0.358, "podium_probability": 0.809, "top10_probability": 0.854, "not_classified_probability": 0.148}
   ],
   "run": {"git_commit": "951eebb…", "git_dirty": true, "package_version": "0.1.0", "versions": {"python": "3.13.14", "xgboost": "3.4.1", "scikit-learn": "1.9.1", "pandas": "3.0.6"}, "config": {}}
 }
@@ -360,7 +402,10 @@ Shortened example (a retrospective prediction of round 21 of 2026):
 | `result_known` | `true`: the race already had a result when the prediction was made (retrospective, not a real pre-race prediction) |
 | `prediction_moment` | the prediction moment in words |
 | `model` | name, family, feature set, the parameters actually used and the training races |
+| `odds` | only if the configuration has an `odds` section: the settings of the simulation. `temperature` and `retirement` are the `odds` section of the configuration, `simulations` (20,000) and `seed` (0) are fixed in code. Without the section the block and the four driver fields below are absent |
 | `predictions` | one row per driver, sorted by `predicted_position` (unique, 1..n); `driver_code` and `quali_position` can be `null` |
+| `predictions[].win_probability`, `podium_probability`, `top10_probability` | only with `odds`: the chance (0–1, 3 decimals) that the driver finishes first, in the top 3 and in the top 10. Per race they add up to 1, 3 and `min(10, drivers)` (up to the rounding). Per driver win ≤ podium ≤ top 10. They follow the predicted order only up to the Monte Carlo error (at most about 0.007), so two drivers with nearly equal scores can have probabilities that differ by 0.001 in the other direction |
+| `predictions[].not_classified_probability` | only with `odds`: the chance that the driver is not classified (retirement, non-start, disqualification) used in the simulation; the same for every driver of the race, 0 with `retirement: none` |
 | `run` | provenance: commit, whether there were uncommitted changes, versions and the full configuration |
 
 ### Model comparison: `output/model_comparison.json`
@@ -387,6 +432,41 @@ The metrics are in [evaluation.md](evaluation.md); `delta_mae` and the other com
 [model.md](model.md). `position_score` is the average over the races with a score; `races` counts
 all races. `family` is `baseline` for the baselines. `final_model` is the name of the final model,
 so that a website can highlight it.
+
+With an `odds` section in the configuration, `f1 backtest` adds a top-level field `odds` after
+`periods` (the same content as `odds_comparison.csv` and `odds_reliability.csv`; without the section
+the field is absent). It is a new field, so `schema_version` stays 1.
+
+```json
+"odds": {
+  "model": "xgb_ranker_d2_n50_classified_all",
+  "reference": "qualifying_lookup",
+  "temperature": 0.1507,
+  "retirement": "recent",
+  "simulations": 20000,
+  "seed": 0,
+  "periods": {
+    "holdout": {
+      "forecasts": [
+        {"forecast": "xgb_ranker_d2_n50_classified_all", "races": 115, "brier_win": 0.0284, "brier_podium": 0.0669, "brier_top10": 0.1461, "brier_mean": 0.0805, "log_loss_win": 1.1826, "winner_probability": 0.382, "calibration_error_win": 0.0092, "calibration_error_podium": 0.0152, "calibration_error_top10": 0.0193, "delta_brier_mean": -0.0057, "delta_brier_mean_se": 0.0014}
+      ],
+      "reliability": [
+        {"forecast": "xgb_ranker_d2_n50_classified_all", "event": "win", "bin_lower": 0.5, "bin_upper": 0.6, "forecasts": 39, "mean_probability": 0.552, "observed_frequency": 0.641}
+      ]
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `model` | the forecast name of the final model; the second forecast in every period is the `reference`, `qualifying_lookup` ([evaluation.md](evaluation.md#the-reference-qualifying_lookup)) |
+| `temperature`, `retirement`, `simulations`, `seed` | the settings of the odds that were scored, as in the `odds` block of a prediction |
+| `periods` | `validation` (2015–2021, in-sample for the temperature), `holdout` (2022 and later) and `all`, each with `forecasts` (one row per forecast: the means of the per-race scores, the calibration error per event and `delta_brier_mean` with its standard error against the reference, 0 for the reference itself) and `reliability` (one row per forecast, event and bin, 12 bins per event, with `null` means for an empty bin) |
+
+The example is shortened and rounded; the real file has all three periods and both forecasts. The
+metrics are defined in [evaluation.md](evaluation.md#odds-metrics) and the results are in
+[model.md](model.md#results).
 
 ### History: `output/prediction_history.json`
 
@@ -464,7 +544,11 @@ position score does not have those fields yet; the next `f1 evaluate` rewrites i
   that created it.
 - The metadata of `f1 train` (`output/models/<model>.json`) contains the same git information.
 - The seeds are fixed: `random_state=0` in `DEFAULT_XGB_PARAMS`, no `subsample`, and Ridge is
-  deterministic. The same data, configuration and library versions give the same output on the same
+  deterministic. The odds are too: 20,000 simulations (`SIMULATIONS`) and the seed `SEED = 0` are
+  constants in `models/odds.py`, and the random stream of a race is
+  `default_rng([SEED, season, round])` with the drivers sorted by `driver_id`, so a race gets the
+  same odds in the backtest, in a retrospective prediction and in every re-run (they are in the
+  `odds` block of the prediction JSON). The same data, configuration and library versions give the same output on the same
   machine; a repeated `f1 backtest` gave byte-identical CSVs. Between Windows and Linux, the XGBoost
   models rank some races differently; the averages hardly shift
   ([automation.md](automation.md#when-a-commit-happens)).

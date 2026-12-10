@@ -11,9 +11,9 @@ to the README. All computation happens in GitHub Actions; the result is JSON and
 
 | Workflow | When | What | Commits to `main` |
 |---|---|---|---|
-| [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` and the top 3 in `README.md` |
-| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtests/backtest_*.csv` and `model_comparison.csv`, `output/model_comparison.json`, `output/prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
-| [`tune.yml`](../.github/workflows/tune.yml) ("Tuning") | only manually, on a branch you choose | `f1 fetch`, then `f1 tune` ([below](#tuning-on-linux-tuneyml)) | never; `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv` go to the branch it ran on |
+| [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every 90 minutes from Friday through Sunday (UTC, at :17 and :47); manually; on a PR that changes this workflow | `f1 fetch`, `f1 predict --next`, then `f1 readme` | `output/predictions/{season}-{round}.json`, `latest.json` (with the odds) and the top 3 (with the win chance) in `README.md` |
+| [`post-race.yml`](../.github/workflows/post-race.yml) ("After the race") | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes this workflow | `f1 fetch`, the three backtest suites, `f1 evaluate`, then `f1 readme` | `output/backtests/backtest_*.csv` (including `backtest_odds.csv`), `model_comparison.csv`, `odds_comparison.csv` and `odds_reliability.csv`, `output/model_comparison.json` (with the `odds` block), `output/prediction_history.json` and in `README.md` the position score and the result of the predicted top 3 |
+| [`tune.yml`](../.github/workflows/tune.yml) ("Tuning") | only manually, on a branch you choose | `f1 fetch`, then `f1 tune` ([below](#tuning-on-linux-tuneyml)) | never; `output/backtests/model_tuning.csv`, `model_tuning_half_life.csv` and `odds_tuning.csv` go to the branch it ran on |
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
 If nothing new arrives, no file changes and no commit follows. So there are many runs, but few
@@ -85,7 +85,8 @@ predict: it puts the top 3 of the latest pre-race prediction between the markers
 `<!-- prediction:start -->` and `<!-- prediction:end -->` in `README.md`
 ([usage.md](usage.md#readme-blocks-f1-readme)). `post-race.yml` runs
 `f1 backtest --suite baselines`, `--suite features` and `f1 backtest` (together a few minutes),
-then `f1 evaluate` and `f1 readme`. The last one sets the position score of the last scored race
+then `f1 evaluate` and `f1 readme`. The default `f1 backtest` also scores the odds of the final
+model (no extra step; the whole run took 2 min 22 s when it was tested on a branch). The last step sets the position score of the last scored race
 and the average over all scored races between `<!-- score:start -->` and `<!-- score:end -->`, and
 adds the column `Result` (the official result of each of the three drivers) to the top 3 of the race
 that has just been scored. In both workflows `f1 readme` always updates both blocks; a block only
@@ -107,11 +108,19 @@ other's work, nothing is lost.
   `generated_at` is therefore the moment this content first came into being: for a prediction the
   run after qualifying, not the last run of the weekend. The backtest CSVs are deterministic and
   change only with new or corrected races.
+- **The odds add no commits of their own.** They are deterministic: the number of simulations and
+  the seed are fixed in code and the random stream of a race comes from its season and round, so a
+  repeated `f1 predict --next` produces a prediction with identical content (probabilities
+  included) and the JSON is not rewritten. The odds CSVs and the `odds` block of
+  `model_comparison.json` change only with new or corrected races, like the other backtest files.
+  They do change when `model.final` or the `odds` section changes; after a new final model the odds
+  stage must be rerun first ([Tuning on Linux](#tuning-on-linux-tuneyml)).
 - **The pre-race prediction stays.** A prediction with `result_known: false` is never replaced by a
   retrospective prediction (`result_known: true`), not even by a manual run after the race. A
   corrected qualifying result before the race does produce a new version. This way `f1 evaluate`
   after the race scores exactly the prediction that was fixed beforehand.
-- **The README only changes on a new top 3, a new result or a new score.** The prediction block in
+- **The README only changes on a new top 3, a new result or a new score.** (The `Win chance` column
+  of the top 3 comes from the same prediction, so it changes with it.) The prediction block in
   `README.md` changes with the prediction for a new GP (shown without the `Result` column again), or
   when a corrected qualifying before the race changes the top 3 of the same GP. After the race the
   top 3 stays until the next qualifying, but it gets the `Result` column once: in the first
@@ -171,12 +180,13 @@ must commit to a separate branch.
 
 | File | Workflow | Content |
 |---|---|---|
-| `output/predictions/{season}-{round}.json` | `predict.yml` | the pre-race prediction ([contract](usage.md#prediction-outputpredictionsseason-roundjson)) |
+| `output/predictions/{season}-{round}.json` | `predict.yml` | the pre-race prediction, with the odds ([contract](usage.md#prediction-outputpredictionsseason-roundjson)) |
 | `output/predictions/latest.json` | `predict.yml` | copy of the chronologically latest prediction |
-| `README.md` (the prediction block) | `predict.yml`, `post-race.yml` | the predicted top 3 of the latest race, with a link to the JSON (`predict.yml`); after the race with the column `Result`, the official result of each of the three drivers (`post-race.yml`) |
+| `README.md` (the prediction block) | `predict.yml`, `post-race.yml` | the predicted top 3 of the latest race, with the win chance if the prediction has odds and a link to the JSON (`predict.yml`); after the race with the column `Result`, the official result of each of the three drivers (`post-race.yml`) |
 | `README.md` (the score block) | `post-race.yml` | the position score of the previous race and the average, for prediction and qualifying order |
 | `output/backtests/backtest_baselines.csv`, `backtest_features.csv`, `backtest_models.csv`, `model_comparison.csv` | `post-race.yml` | scores per race and summaries, now including the latest race |
-| `output/model_comparison.json` | `post-race.yml` | summary for a website ([contract](usage.md#model-comparison-outputmodel_comparisonjson)) |
+| `output/backtests/backtest_odds.csv`, `odds_comparison.csv`, `odds_reliability.csv` | `post-race.yml` | the odds backtest: scores per race, the summary per period against the `qualifying_lookup` reference and the reliability table ([evaluation.md](evaluation.md#odds-metrics)) |
+| `output/model_comparison.json` | `post-race.yml` | summary for a website, including the `odds` block ([contract](usage.md#model-comparison-outputmodel_comparisonjson)) |
 | `output/prediction_history.json` | `post-race.yml` | every pre-race prediction next to the result ([contract](usage.md#history-outputprediction_historyjson)) |
 
 The experiment log in [features.md](features.md) is a snapshot of the run of 2026-11-24.
@@ -222,12 +232,15 @@ alternatives are in [remote_compute.md](remote_compute.md).
   `tune.yml` must be on `main` before it can be started on a feature branch.
 
   ```powershell
-  gh workflow run tune.yml --ref <branch>                       # grid, then the half-life stage
-  gh workflow run tune.yml --ref <branch> -f half_life_only=true   # only the half-life stage
+  gh workflow run tune.yml --ref <branch>                       # grid, half-life stage, then the odds stage
+  gh workflow run tune.yml --ref <branch> -f half_life_only=true   # the half-life stage and the odds stage
+  gh workflow run tune.yml --ref <branch> -f odds_only=true        # only the odds stage
   ```
 
   `half_life_only` runs `f1 tune --half-life-only` on the `model_tuning.csv` that is already on that
-  branch, like locally.
+  branch, like locally (it also runs the odds stage). `odds_only` runs `f1 tune --odds-only` on the
+  `model_tuning.csv` and `model_tuning_half_life.csv` that are already on that branch. The odds stage was
+  run this way, on a feature branch, with the workflow file of that branch.
 - **What it does.** The usual start (checkout of the branch, `uv sync --locked`, data from the cache,
   `f1 fetch`), then `f1 tune --workers "$(nproc)" --threads 1`: one worker per vCPU (4 on the runner
   of a public repository). The `--power` presets were measured on the laptop. The outcome does not
@@ -235,21 +248,31 @@ alternatives are in [remote_compute.md](remote_compute.md).
   branch is invisible to `main` and would only take up the cache quota. Measured on the runner
   (4 workers × 1 thread): the grid of 160 configurations plus the half-life stage took 14 min 43 s
   in the tune step (15 min 16 s for the whole run), and the grid of 320 configurations plus the
-  half-life stage 29 min 9 s (29 min 47 s in total, [model.md](model.md#reproducing)); the job
-  times out after 180 minutes. A failed or timed-out run
+  half-life stage 29 min 9 s (29 min 47 s in total, [model.md](model.md#reproducing)), both before
+  the odds stage existed; the odds stage alone (`odds_only`) took 3 min 35 s for the job (2 min
+  29 s locally on Windows). The odds stage runs in the main process after the model stages, with one
+  thread. The job times out after 180 minutes. A failed or timed-out run
   starts again from zero: the checkpoints of `--resume` are not kept between runs.
-- **What it commits.** Only `output/backtests/model_tuning.csv` and `model_tuning_half_life.csv`,
-  as `github-actions[bot]`, to the branch the run was started on (with a `git pull --rebase` before
-  the push). If the CSVs did not change, nothing is committed. The two files are also uploaded as the
+- **What it commits.** Only `output/backtests/model_tuning.csv`, `model_tuning_half_life.csv` and
+  `odds_tuning.csv`, as `github-actions[bot]`, to the branch the run was started on (with a
+  `git pull --rebase` before the push). If the CSVs did not change, nothing is committed. The three
+  files are also uploaded as the
   artifact `tuning`, which is the fallback when the push fails (for example because the branch got its
   own change to these CSVs during the run). Run `git pull` on that branch afterwards.
 - **Never `main`.** The first step of the run fails when it was started on `main` or on a tag, and the
   commit step only runs on a feature branch. The workflow has its own concurrency group per branch
   (`tune-<ref>`), not `output-commit`, so a long run does not block the predictions.
 - **After the run.** Copying the new choice into `config/config.yaml` stays a human step.
-  `test_configured_models_follow_from_the_selection_rules` checks the configuration against the
-  committed CSVs ([model.md](model.md#tuning-result)); record in [model.md](model.md) that Linux
-  made the tuning.
+  `test_configured_models_follow_from_the_selection_rules` and
+  `test_configured_odds_follow_from_the_selection_rules` check the configuration against the
+  committed CSVs ([model.md](model.md#tuning-result),
+  [model.md](model.md#choosing-the-temperature-and-the-retirement-chance)); record in
+  [model.md](model.md) that Linux made the tuning.
+- **Rerun the odds stage whenever the final model changes.** The temperature of the odds belongs to
+  the scale of the final model's scores (`odds_tuning.csv` names the model it was made for, and the
+  test above fails for another one). So after a change of `model.final` or of the model it points
+  to, start the workflow with `odds_only` (or a full run, which includes the stage) before using
+  the odds.
 
 ## Points of attention
 
