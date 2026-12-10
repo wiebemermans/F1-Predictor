@@ -18,6 +18,7 @@ from f1_predictor.readme import (
     SCORE_END,
     SCORE_START,
     ReadmeError,
+    format_top,
     latest_pre_race_prediction,
     result_label,
     update_readme,
@@ -568,3 +569,90 @@ def test_cli_readme_reports_a_missing_block(tmp_path, monkeypatch, caplog, histo
 
     assert result.exit_code == 1
     assert "exactly one block" in caplog.text
+
+
+# --- Win chance column (odds) ---
+
+WINS = {"NOR": 0.312, "VER": 0.004, "PIA": 0.0, "LEC": 0.5}
+ODDS_TABLE = [
+    "| Pos | Driver | Team | Qualifying | Win chance |",
+    "|---:|---|---|---:|---:|",
+    "| 1 | NOR | mclaren | P2 | 31% |",
+    "| 2 | VER | red_bull | P1 | <1% |",
+    "| 3 | PIA | mclaren | - | 0% |",
+]
+ODDS_RESULT_TABLE = [
+    "| Pos | Driver | Team | Qualifying | Win chance | Result |",
+    "|---:|---|---|---:|---:|---:|",
+    "| 1 | NOR | mclaren | P2 | 31% | P5 |",
+    "| 2 | VER | red_bull | P1 | <1% | P1 |",
+    "| 3 | PIA | mclaren | - | 0% | P3 |",
+]
+
+
+def _with_odds(payload, wins=WINS):
+    """`payload` with the four probability fields per driver; only the win chance varies."""
+    rows = [
+        {
+            **row,
+            "win_probability": wins[row["driver_code"]],
+            "podium_probability": 0.9,
+            "top10_probability": 1.0,
+            "not_classified_probability": 0.1,
+        }
+        for row in payload["predictions"]
+    ]
+    return {**payload, "predictions": rows}
+
+
+def test_readme_shows_the_win_chance_after_qualifying_when_the_prediction_has_odds(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _with_odds(_prediction()))
+
+    assert update_readme(readme, predictions_dir, history_path) is True
+
+    assert _table(readme) == ODDS_TABLE
+    assert "LEC" not in readme.read_text(encoding="utf-8")
+
+
+def test_win_chance_column_comes_before_the_result_once_the_race_is_scored(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _with_odds(_prediction()))
+    update_readme(readme, predictions_dir, history_path)
+    assert _table(readme) == ODDS_TABLE
+
+    _save_history(history_path, [QATAR_RESULT])
+
+    assert update_readme(readme, predictions_dir, history_path) is True
+    assert _table(readme) == ODDS_RESULT_TABLE
+    # Nothing new: no rewrite.
+    assert update_readme(readme, predictions_dir, history_path) is False
+
+
+def test_table_without_odds_has_no_win_chance_column_also_with_a_result(
+    tmp_path, predictions_dir, history_path
+):
+    readme = _readme(tmp_path)
+    _save(predictions_dir, _prediction())
+    _save_history(history_path, [QATAR_RESULT])
+
+    update_readme(readme, predictions_dir, history_path)
+
+    assert _table(readme) == RESULT_TABLE
+    assert "Win chance" not in readme.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("probability", "label"),
+    [(0.0, "0%"), (0.0049, "<1%"), (0.005, "1%"), (0.499, "50%"), (0.994, "99%"), (1.0, "100%")],
+)
+def test_win_chance_is_shown_in_whole_percents_with_a_label_below_one_percent(probability, label):
+    payload = _with_odds(_prediction(), {**WINS, "NOR": probability})
+
+    lines = format_top(payload, "link.json")
+
+    assert lines[4] == f"| 1 | NOR | mclaren | P2 | {label} |"
