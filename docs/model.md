@@ -862,14 +862,14 @@ baseline, feature and model backtest CSVs of that run were byte-identical to tho
 
 - **The model odds beat the lookup on every Brier score and on the log loss**, on the validation
   races and on the holdout. On the holdout the gain is −0.0057 mean Brier, about 4 standard
-  errors; it did not shrink from validation to holdout (−0.0048), so it is not an artefact of
-  choosing `T` on the validation races.
+  errors. It did not shrink from validation (−0.0048) to holdout, so choosing `T` on the
+  validation races does not seem to have inflated it.
 - **The winner probability** (the chance given to the actual winner) is 0.382 against 0.369 on
   the holdout. The winner log loss falls from 1.379 to 1.183.
 - **Calibration.** The lookup is better calibrated on the win (calibration error 0.005 against
   0.009 on the holdout), but it is much less sharp: it knows only the qualifying position,
-  so its win chances fall in a few bins. The model's podium and top-10 calibration errors on the holdout (0.015 and 0.019) are
-  lower than the lookup's (0.019 and 0.024).
+  so its win chances fall in a few bins. The model's podium and top-10 calibration errors on
+  the holdout (0.015 and 0.019) are lower than the lookup's (0.019 and 0.024).
 
 **Reliability of the win odds on the holdout** (forecasts in each bin of predicted probability,
 mean predicted and observed frequency; the other events and periods are in
@@ -892,16 +892,17 @@ mean predicted and observed frequency; the other events and periods are in
 - **Long shots are slightly too high.** Drivers given 2–10% won less often than that (1.1% against
   3.3% and 5.0% against 6.9%).
 - **The strongest favourites are under-confident.** The 58 forecasts above 50% won 72% of the
-  time against 58% predicted. That is a small sample, but it
-  is the risk the design anticipated: one retirement rate for everyone, while front-runners
-  retire less, and one `T` for three events.
+  time against 58% predicted. That is a small sample, but it is the risk the design
+  anticipated: one retirement rate for everyone, while front-runners retire less, and one `T`
+  for three events.
 
 ### Limitations of the odds
 
 - **Retirements are independent**, also between teammates, and one rate applies to every driver.
   In the data the not-classified share depends on the grid slot: 8.8% from P1–3, 14.8% from
-  P4–10 and 20.7% from P11 and lower (2014–2021). The front-runners probably finish more often than the odds
-  assume, which would fit the under-confident favourites in the reliability table above.
+  P4–10 and 20.7% from P11 and lower (2014–2021). The front-runners probably finish more often
+  than the odds assume, which would fit the under-confident favourites in the reliability table
+  above.
 - **One `T` for three events.** A single temperature keeps the odds coherent but cannot be sharp
   for the win and calibrated for the top 10 at the same time.
 - **No weather, safety cars or late grid penalties.** The odds know the scores of the model, which
