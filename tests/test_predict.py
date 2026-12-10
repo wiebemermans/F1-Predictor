@@ -18,8 +18,10 @@ from f1_predictor.data.parse import flatten_race_entry
 from f1_predictor.evaluation.backtest import run_backtest
 from f1_predictor.evaluation.metrics import METRIC_COLUMNS, score_race
 from f1_predictor.features.build import build_features
+from f1_predictor.models.odds import PROBABILITY_COLUMNS, SEED, SIMULATIONS, OddsConfig, race_odds
 from f1_predictor.models.predict import (
     PredictionError,
+    format_percent,
     format_prediction,
     predict_race,
     write_prediction,
@@ -35,11 +37,17 @@ SMALL_PARAMS = {
 }
 
 
-def _project(family: str = "xgb_ranker", min_train_races: int = 2) -> ProjectConfig:
+ODDS = OddsConfig(temperature=0.5, retirement="recent")
+
+
+def _project(
+    family: str = "xgb_ranker", min_train_races: int = 2, odds: OddsConfig | None = None
+) -> ProjectConfig:
     spec = ModelSpec(family, "all", SMALL_PARAMS[family])
     return ProjectConfig(
         model=ModelConfig(final=family, tuned={family: spec}),
         backtest=BacktestConfig(min_train_races=min_train_races),
+        odds=odds,
     )
 
 
@@ -172,7 +180,7 @@ def test_fetch_race_entry_asks_one_race_and_requires_qualifying():
 @pytest.mark.parametrize("family", ["xgb_ranker", "xgb_regressor", "ridge"])
 def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
     raw_dir = _raw_dir(tmp_path)
-    project = _project(family)
+    project = _project(family, odds=ODDS)
 
     payload = predict_race(2023, 3, project, raw_dir, client=UnusedClient())
 
@@ -187,8 +195,17 @@ def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
     is_race = (ordered["season"] == 2023) & (ordered["round"] == 3)
     before = (ordered["season"] < 2023) | ((ordered["season"] == 2023) & (ordered["round"] < 3))
     race = ordered.loc[is_race]
-    fold = project.final_spec.predictor(project.features).fit(ordered.loc[before]).predict(race)
+    predictor = project.final_spec.predictor(project.features).fit(ordered.loc[before])
+    fold = predictor.predict(race)
     assert _ranks(payload) == dict(zip(race["driver_id"], fold.tolist(), strict=True))
+    # The odds of the same fold: the same scores, training races and random stream.
+    fold_odds = race_odds(predictor.score(race), ordered.loc[before], race, ODDS).round(3)
+    fold_odds["driver_id"] = race["driver_id"]
+    saved = pd.DataFrame(payload["predictions"]).set_index("driver_id")
+    pd.testing.assert_frame_equal(
+        saved[PROBABILITY_COLUMNS].sort_index(),
+        fold_odds.set_index("driver_id")[PROBABILITY_COLUMNS].sort_index(),
+    )
 
     backtest = run_backtest(data, {"model": project.final_spec.factory(project.features)}, 2)
     expected = backtest.set_index(["season", "round"]).loc[(2023, 3), METRIC_COLUMNS]
@@ -198,13 +215,19 @@ def test_retrospective_prediction_equals_the_backtest_fold(tmp_path, family):
     assert payload["result_known"] is True
     assert payload["model"]["training"]["last_race"] == {"season": 2023, "round": 2}
     assert payload["model"]["training"]["races"] == 5
+    assert payload["odds"] == {
+        "temperature": 0.5,
+        "retirement": "recent",
+        "simulations": SIMULATIONS,
+        "seed": SEED,
+    }
     # The thread count is a runtime setting: the website JSON does not depend on it.
     assert {"threads", "n_jobs"}.isdisjoint(payload["model"]["params"])
 
 
 def test_prediction_ignores_the_result_of_the_predicted_race(tmp_path):
     raw_dir = _raw_dir(tmp_path)
-    original = predict_race(2023, 3, _project(), raw_dir)
+    original = predict_race(2023, 3, _project(odds=ODDS), raw_dir)
 
     path = raw_dir / "results_2023.parquet"
     raw = pd.read_parquet(path)
@@ -214,9 +237,12 @@ def test_prediction_ignores_the_result_of_the_predicted_race(tmp_path):
     raw.loc[race, "status"] = "Engine"
     raw.to_parquet(path, index=False)
 
-    changed = predict_race(2023, 3, _project(), raw_dir)
+    changed = predict_race(2023, 3, _project(odds=ODDS), raw_dir)
 
+    # The order and the odds (retirement rate included) only use the earlier races.
     assert changed["predictions"] == original["predictions"]
+    assert "win_probability" in original["predictions"][0]
+    assert changed["odds"] == original["odds"]
 
 
 def test_upcoming_race_uses_live_qualifying_including_new_drivers(tmp_path):
@@ -247,6 +273,80 @@ def test_upcoming_race_uses_live_qualifying_including_new_drivers(tmp_path):
         "quali_position": 2,
     }
     assert payload["model"]["training"]["last_race"] == {"season": 2023, "round": 3}
+
+
+def test_upcoming_race_gets_odds_including_for_new_drivers(tmp_path):
+    raw_dir = _raw_dir(tmp_path)
+    drivers = ["d3", "rookie", "d0", "d1", "d2", "d4"]
+    client = QualifyingClient([_qualifying_race(2024, 1, drivers)])
+
+    payload = predict_race(2024, 1, _project(odds=ODDS), raw_dir, client)
+
+    rows = payload["predictions"]
+    rookie = next(row for row in rows if row["driver_id"] == "rookie")
+    assert set(PROBABILITY_COLUMNS) <= set(rookie)
+    assert list(rookie) == [
+        "predicted_position",
+        "driver_id",
+        "driver_code",
+        "constructor_id",
+        "quali_position",
+        *PROBABILITY_COLUMNS,
+    ]
+    # Rounded to three decimals, so the sums are only exact within the rounding.
+    assert sum(row["win_probability"] for row in rows) == pytest.approx(1.0, abs=0.01)
+    assert sum(row["podium_probability"] for row in rows) == pytest.approx(3.0, abs=0.01)
+    assert sum(row["top10_probability"] for row in rows) == pytest.approx(6.0, abs=0.01)
+    for row in rows:
+        assert 0 <= row["win_probability"] <= row["podium_probability"] <= row["top10_probability"]
+        assert row["not_classified_probability"] == 0.0  # the synthetic races have no retirement
+    assert list(payload)[:8] == [
+        "schema_version",
+        "generated_at",
+        "race",
+        "result_known",
+        "prediction_moment",
+        "model",
+        "odds",
+        "predictions",
+    ]
+    assert payload["result_known"] is False
+
+
+def test_prediction_without_an_odds_section_has_no_odds(tmp_path):
+    payload = predict_race(2023, 3, _project(odds=None), _raw_dir(tmp_path))
+
+    assert "odds" not in payload
+    assert all(
+        set(row)
+        == {
+            "predicted_position",
+            "driver_id",
+            "driver_code",
+            "constructor_id",
+            "quali_position",
+        }
+        for row in payload["predictions"]
+    )
+
+
+def test_the_odds_of_a_second_run_are_identical_and_not_rewritten(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    raw_dir = _raw_dir(tmp_path)
+    output_dir = tmp_path / "predictions"
+    first = predict_race(2023, 3, _project(odds=ODDS), raw_dir)
+    path = write_prediction(first, output_dir)
+    before = path.stat().st_mtime_ns
+
+    second = predict_race(2023, 3, _project(odds=ODDS), raw_dir)
+    write_prediction(second, output_dir)
+
+    volatile = ("generated_at", "run")
+    assert {k: v for k, v in first.items() if k not in volatile} == {
+        k: v for k, v in second.items() if k not in volatile
+    }
+    assert path.stat().st_mtime_ns == before
+    assert "Prediction unchanged" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -433,6 +533,43 @@ def test_format_prediction_lists_drivers_in_predicted_order(tmp_path):
         str(first["quali_position"]),
     ]
     assert lines[-1].startswith("Retrospective")
+    assert "Win" not in lines[1]
+
+
+def test_format_prediction_shows_the_odds_in_whole_percents(tmp_path):
+    payload = predict_race(2023, 3, _project(odds=ODDS), _raw_dir(tmp_path))
+
+    lines = format_prediction(payload).splitlines()
+
+    assert lines[1].split() == ["Pos", "Driver", "Team", "Qual.", "Win", "Podium", "Top", "10"]
+    first = payload["predictions"][0]
+    assert lines[2].split()[4:] == [
+        format_percent(first["win_probability"]),
+        format_percent(first["podium_probability"]),
+        format_percent(first["top10_probability"]),
+    ]
+    assert all(cell.endswith("%") for cell in lines[2].split()[4:])
+    # Right-aligned columns: every line is as wide as the header.
+    assert len({len(line) for line in lines[1:-1]}) == 1
+
+
+@pytest.mark.parametrize(
+    ("probability", "text"),
+    [
+        (0.0, "<1%"),  # stored with 3 decimals: 0 can hide a chance below 0.05%
+        (0.0004, "<1%"),
+        (0.0049, "<1%"),
+        (0.005, "1%"),
+        (0.014, "1%"),
+        (0.015, "2%"),
+        (0.285, "29%"),  # half up, despite 0.285 * 100 < 28.5 in floating point
+        (0.5, "50%"),
+        (0.994, "99%"),
+        (1.0, "100%"),
+    ],
+)
+def test_format_percent_rounds_to_whole_percents_with_a_floor_label(probability, text):
+    assert format_percent(probability) == text
 
 
 # --- Provenance ---

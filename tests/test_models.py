@@ -117,6 +117,46 @@ def test_every_predictor_returns_unique_ranks_without_race_labels(make_predictor
     pd.testing.assert_frame_equal(race, race_before)
 
 
+# The baselines have no `score`; every model family does (the odds simulation uses it).
+MODEL_PREDICTORS = {
+    name: make
+    for name, make in ALL_PREDICTORS.items()
+    if name not in ("qualifying_position", "championship_points")
+}
+
+
+@pytest.mark.parametrize("make_predictor", MODEL_PREDICTORS.values(), ids=list(MODEL_PREDICTORS))
+def test_every_model_score_follows_predict_without_race_labels(make_predictor):
+    train, race = _split(_table())
+    race = race.set_index(pd.Index([30, 10, 20, 50, 40, 60]))
+    train_before, race_before = train.copy(), race.copy()
+
+    predictor = make_predictor().fit(train)
+    score = predictor.score(race)
+    without_labels = predictor.score(race.drop(columns=LABEL_COLUMNS))
+
+    assert score.index.equals(race.index)
+    assert score.dtype == np.float64
+    assert np.isfinite(score).all()
+    # Higher is better: ranking by score (ties by driver_id) is the prediction.
+    ranked = race.assign(_score=score).sort_values(["_score", "driver_id"], ascending=[False, True])
+    expected = pd.Series(range(1, len(race) + 1), index=ranked.index).reindex(race.index)
+    pd.testing.assert_series_equal(predictor.predict(race), expected, check_dtype=False)
+    pd.testing.assert_series_equal(score, without_labels)
+    pd.testing.assert_frame_equal(race, race_before)
+    pd.testing.assert_frame_equal(train, train_before)
+
+
+@pytest.mark.parametrize("make_predictor", MODEL_PREDICTORS.values(), ids=list(MODEL_PREDICTORS))
+def test_score_needs_a_fitted_model_and_valid_drivers(make_predictor):
+    train, race = _split(_table())
+
+    with pytest.raises(RuntimeError, match="fit"):
+        make_predictor().score(race)
+    with pytest.raises(ValueError, match="driver_id"):
+        make_predictor().fit(train).score(pd.concat([race, race]))
+
+
 # --- XGBoost predictors ---
 
 

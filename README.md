@@ -82,4 +82,11 @@ are described in [docs/usage.md](docs/usage.md#commands), the scores of the mode
 [docs/model.md](docs/model.md#comparison-with-the-baselines) and the feature choice in the
 [experiment log](docs/features.md#experiment-log).
 
+Predictions can also carry odds: each driver's chance of winning, reaching the podium and finishing
+in the top 10, from a Monte Carlo simulation of the final model. On the holdout they score better
+than a lookup on the qualifying position (Brier score), but they do not change the predicted order
+or the predicted winner, and the strongest favourites are under-confident
+([docs/model.md](docs/model.md#odds-monte-carlo)). When a prediction has odds, the top 3 above gets a
+`Win chance` column.
+
 > 🚧 Work in progress

@@ -3,8 +3,9 @@
 The final model from the configuration is retrained for every prediction on all races before
 the requested race. The prediction is therefore identical to that race in the walk-forward
 backtest, also for a race that has already been run, and no separately saved model is needed.
-Which race can be predicted now (`f1 predict --next`) is decided by `data/calendar.py`. The
-JSON format is described in `docs/usage.md`.
+Which race can be predicted now (`f1 predict --next`) is decided by `data/calendar.py`. With an
+`odds` section in the configuration the prediction also carries the Monte Carlo odds of the same
+fitted model (`models/odds.py`). The JSON format is described in `docs/usage.md`.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from f1_predictor.output import json_ready, read_json, write_atomic, write_json_
 from f1_predictor.paths import PREDICTIONS_DIR, RAW_DIR
 from f1_predictor.runinfo import run_metadata, utc_now
 
+from .odds import PROBABILITY_COLUMNS, SEED, SIMULATIONS, race_odds
 from .train import effective_params, training_range
 
 log = logging.getLogger(__name__)
@@ -98,6 +100,12 @@ def predict_race(
     If the race is already in the local data (`result_known`), its labels are erased and only
     the history before it counts: a retrospective prediction. Otherwise participants, teams and
     qualifying positions come live from Jolpica; before qualifying that does not work.
+
+    With `project.odds` every driver also gets `win_probability`, `podium_probability`,
+    `top10_probability` and `not_classified_probability` (3 decimals), and the payload an `odds`
+    block after `model` with the settings. They come from `race_odds` on the same fitted model
+    and the same `train`, so they equal the odds of that race in the odds backtest. Without
+    `project.odds` there are neither fields nor block.
     """
     history = load_all_results(data_dir)
     earlier = _races_before(history, season, round_number, project.backtest.min_train_races)
@@ -122,11 +130,15 @@ def predict_race(
 
     spec = project.final_spec
     predictor = spec.predictor(project.features).fit(train)
-    ordered = race.assign(predicted_position=predictor.predict(race)).sort_values(
-        "predicted_position"
-    )
+    columns = ["predicted_position", *PREDICTION_COLUMNS]
+    ordered = race.assign(predicted_position=predictor.predict(race))
+    if project.odds is not None:
+        odds = race_odds(predictor.score(race), train, race, project.odds).round(3)
+        ordered = ordered.join(odds)
+        columns += PROBABILITY_COLUMNS
+    ordered = ordered.sort_values("predicted_position")
     first = race.iloc[0]
-    payload = {
+    payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": utc_now(),
         "race": {
@@ -145,11 +157,16 @@ def predict_race(
             "params": effective_params(spec, predictor),
             "training": training_range(train),
         },
-        "predictions": ordered[["predicted_position", *PREDICTION_COLUMNS]].to_dict(
-            orient="records"
-        ),
-        "run": run_metadata(project),
     }
+    if project.odds is not None:
+        payload["odds"] = {
+            "temperature": project.odds.temperature,
+            "retirement": project.odds.retirement,
+            "simulations": SIMULATIONS,
+            "seed": SEED,
+        }
+    payload["predictions"] = ordered[columns].to_dict(orient="records")
+    payload["run"] = run_metadata(project)
     return json_ready(payload)
 
 
@@ -209,20 +226,48 @@ def _update_latest(output_dir: Path) -> None:
     write_atomic(latest_path, lambda temporary: temporary.write_text(text, encoding="utf-8"))
 
 
+def format_percent(probability: float) -> str:
+    """A probability as a whole percent, rounded half up; `<1%` below 0.5%, also for 0.
+
+    The JSON stores the odds with 3 decimals, so a simulated chance below 0.05% is saved as 0:
+    a shown `0%` could hide a real chance. The rounding works on whole thousandths, so 0.285
+    shows as 29% although `0.285 * 100` is slightly below 28.5 in floating point.
+    """
+    if probability < 0.005:
+        return "<1%"
+    return f"{(round(probability * 1000) + 5) // 10}%"
+
+
 def format_prediction(payload: Mapping[str, Any]) -> str:
-    """Readable table of a prediction for the terminal."""
+    """Readable table of a prediction for the terminal.
+
+    A prediction with odds also shows the chance of a win, a podium and the top 10.
+    """
     race = payload["race"]
+    rows = payload["predictions"]
+    with_odds = bool(rows) and all("win_probability" in row for row in rows)
+    header = f"{'Pos':>3}  {'Driver':<8} {'Team':<16} {'Qual.':>5}"
+    if with_odds:
+        header += f" {'Win':>5} {'Podium':>7} {'Top 10':>7}"
     lines = [
         f"{race['race_name']} {race['season']} (round {race['round']}), "
         f"model {payload['model']['name']}",
-        f"{'Pos':>3}  {'Driver':<8} {'Team':<16} {'Qual.':>5}",
+        header,
     ]
-    for row in payload["predictions"]:
+    for row in rows:
         quali = "-" if row["quali_position"] is None else str(row["quali_position"])
         driver = row["driver_code"] or row["driver_id"]
-        lines.append(
-            f"{row['predicted_position']:>3}  {driver:<8} {row['constructor_id']:<16} {quali:>5}"
-        )
+        line = f"{row['predicted_position']:>3}  {driver:<8} {row['constructor_id']:<16} {quali:>5}"
+        if with_odds:
+            line += "".join(
+                f" {format_percent(row[column]):>{width}}"
+                for column, width in (
+                    ("win_probability", 5),
+                    ("podium_probability", 7),
+                    ("top10_probability", 7),
+                )
+            )
+        lines.append(line)
     if payload["result_known"]:
         lines.append("Retrospective: this race had already been run; only earlier races were used.")
     return "\n".join(lines)

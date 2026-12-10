@@ -142,6 +142,15 @@ class XGBRegressorPredictor(_XGBoostPredictor):
             race.assign(_predicted_finish=predicted_finish), ["_predicted_finish", "driver_id"]
         )
 
+    def score(self, race: pd.DataFrame) -> pd.Series:
+        """Minus the predicted finish per driver: higher is better.
+
+        Only the order and the differences between drivers mean something; the odds simulation
+        (`models/odds.py`) divides them by a temperature. Same input checks as `predict`.
+        """
+        predicted_finish = self._race_scores(race)
+        return pd.Series(-np.asarray(predicted_finish, dtype=float), index=race.index)
+
 
 class XGBRankerPredictor(_XGBoostPredictor):
     """XGBoost learning-to-rank (`rank:pairwise`) with one group per race.
@@ -189,6 +198,15 @@ class XGBRankerPredictor(_XGBoostPredictor):
         return _rank_by(
             race.assign(_score=scores), ["_score", "driver_id"], ascending=[False, True]
         )
+
+    def score(self, race: pd.DataFrame) -> pd.Series:
+        """The raw ranker score per driver: higher is better.
+
+        Only the order and the differences between drivers mean something (the scale is
+        arbitrary, and a score is not comparable between races); the odds simulation
+        (`models/odds.py`) divides them by a temperature. Same input checks as `predict`.
+        """
+        return pd.Series(np.asarray(self._race_scores(race), dtype=float), index=race.index)
 
 
 class XGBNDCGRankerPredictor(XGBRankerPredictor):

@@ -27,7 +27,7 @@ from f1_predictor.evaluation.history import (
     format_position_score,
 )
 from f1_predictor.models.common import NOT_CLASSIFIED_STATUSES
-from f1_predictor.models.predict import saved_predictions
+from f1_predictor.models.predict import format_percent, saved_predictions
 from f1_predictor.output import read_json, write_atomic
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, README_PATH
 
@@ -105,12 +105,17 @@ def format_top(
 ) -> list[str]:
     """The Markdown lines for the top 3 of one prediction, with a link to the JSON.
 
-    With `results` (`driver_id` -> label, see `result_labels`) the table gets a right-aligned
-    `Result` column; a predicted driver without a label there shows `-`.
+    With odds in the prediction (`win_probability`) the table gets a right-aligned `Win chance`
+    column after `Qualifying`, in whole percents (`format_percent`). With `results`
+    (`driver_id` -> label, see `result_labels`) it gets a right-aligned `Result` column after
+    that; a predicted driver without a label there shows `-`.
     """
     race = payload["race"]
     rows = sorted(payload["predictions"], key=lambda row: row["predicted_position"])[:TOP]
     header, divider = "| Pos | Driver | Team | Qualifying |", "|---:|---|---|---:|"
+    with_odds = bool(rows) and all("win_probability" in row for row in rows)
+    if with_odds:
+        header, divider = f"{header} Win chance |", f"{divider}---:|"
     if results is not None:
         header, divider = f"{header} Result |", f"{divider}---:|"
     lines = [
@@ -124,6 +129,8 @@ def format_top(
         quali = "-" if row["quali_position"] is None else f"P{row['quali_position']}"
         driver = row["driver_code"] or row["driver_id"]
         line = f"| {row['predicted_position']} | {driver} | {row['constructor_id']} | {quali} |"
+        if with_odds:
+            line += f" {format_percent(row['win_probability'])} |"
         if results is not None:
             line += f" {results.get(row['driver_id'], '-')} |"
         lines.append(line)

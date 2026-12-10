@@ -15,6 +15,7 @@ from typing import Any
 import yaml
 
 from f1_predictor.features.build import FeatureConfig
+from f1_predictor.models.odds import OddsConfig
 from f1_predictor.models.train import FEATURE_SETS, MODEL_FAMILIES, ModelSpec
 from f1_predictor.paths import CONFIG_PATH
 
@@ -86,12 +87,17 @@ class ModelConfig:
 
 @dataclass(frozen=True)
 class ProjectConfig:
-    """The full configuration; every section except `model` has defaults."""
+    """The full configuration; every section except `model` and `odds` has defaults.
+
+    `odds=None` (no `odds` section) means no odds: there is deliberately no default temperature,
+    because a wrong one would silently give miscalibrated odds.
+    """
 
     model: ModelConfig
     data: DataConfig = field(default_factory=DataConfig)
     features: FeatureConfig = field(default_factory=FeatureConfig)
     backtest: BacktestConfig = field(default_factory=BacktestConfig)
+    odds: OddsConfig | None = None
 
     def __post_init__(self) -> None:
         # A model can only train on feature groups that are also built.
@@ -111,7 +117,7 @@ class ProjectConfig:
 
     def to_dict(self) -> dict[str, Any]:
         """The same structure as `config.yaml`, so that `parse_config` can read it back."""
-        return {
+        payload: dict[str, Any] = {
             "data": {
                 "start_season": self.data.start_season,
                 "end_season": self.data.end_season,
@@ -131,6 +137,12 @@ class ProjectConfig:
             },
             "backtest": {"min_train_races": self.backtest.min_train_races},
         }
+        if self.odds is not None:
+            payload["odds"] = {
+                "temperature": self.odds.temperature,
+                "retirement": self.odds.retirement,
+            }
+        return payload
 
 
 def _mapping(value: object, where: str) -> Mapping[str, Any]:
@@ -155,6 +167,18 @@ def _section(raw: object, cls: type, where: str) -> Any:
         return cls(**section)
     except (TypeError, ValueError) as error:
         raise ConfigError(f"{where}: {error}") from error
+
+
+def _odds_section(raw: object) -> OddsConfig | None:
+    """The optional `odds` section; unlike the others, a missing section gives no odds."""
+    if raw is None:
+        return None
+    section = _mapping(raw, "odds")
+    _check_keys(section, {"temperature", "retirement"}, "odds")
+    try:
+        return OddsConfig(**section)
+    except (TypeError, ValueError) as error:
+        raise ConfigError(f"odds: {error}") from error
 
 
 def _model_section(raw: object) -> ModelConfig:
@@ -192,15 +216,23 @@ def parse_config(raw: object) -> ProjectConfig:
     if raw is None:
         raise ConfigError("The configuration is empty; the model section is required")
     root = _mapping(raw, "The configuration")
-    _check_keys(root, {"data", "features", "model", "backtest"}, "the configuration")
+    _check_keys(root, {"data", "features", "model", "backtest", "odds"}, "the configuration")
     if "model" not in root:
         raise ConfigError("The configuration lacks the required model section")
     model = _model_section(root["model"])
     data = _section(root.get("data"), DataConfig, "data")
     features = _section(root.get("features"), FeatureConfig, "features")
     backtest = _section(root.get("backtest"), BacktestConfig, "backtest")
+    if "odds" in root and root["odds"] is None:
+        # `odds:` with its lines commented out: refuse instead of silently switching odds off.
+        raise ConfigError(
+            "odds: the section is empty; give a temperature (and a retirement) or remove it"
+        )
+    odds = _odds_section(root.get("odds"))
     try:
-        return ProjectConfig(model=model, data=data, features=features, backtest=backtest)
+        return ProjectConfig(
+            model=model, data=data, features=features, backtest=backtest, odds=odds
+        )
     except ValueError as error:
         raise ConfigError(str(error)) from error
 

@@ -90,10 +90,14 @@ def test_tune_workflow_is_manual_and_only_commits_to_a_feature_branch():
     assert len(pushes) == 1
     assert pushes[0]["if"] == feature_branch
     added = re.search(r"git add ([^\n]+)", pushes[0]["run"])[1].split()
-    assert added == [
+    tuning_csvs = [
         "output/backtests/model_tuning.csv",
         "output/backtests/model_tuning_half_life.csv",
+        "output/backtests/odds_tuning.csv",
     ]
+    assert added == tuning_csvs
+    artifact = next(step for step in steps if step.get("uses", "").startswith("actions/upload"))
+    assert artifact["with"]["path"].split() == tuning_csvs
     # Only restored: a cache saved on a feature branch is invisible to main.
     assert not any(step.get("uses", "").startswith("actions/cache/save") for step in steps)
     checkout = next(
@@ -101,6 +105,27 @@ def test_tune_workflow_is_manual_and_only_commits_to_a_feature_branch():
     )
     assert checkout is not None, "tune.yml lacks a checkout step"
     assert checkout["with"]["ref"] == "${{ github.ref }}"
+
+
+def test_tune_workflow_runs_exactly_one_tuning_step_per_input_combination():
+    workflow = _workflow("tune.yml")
+    inputs = _triggers(workflow)["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"half_life_only", "odds_only"}
+    assert all(item["type"] == "boolean" and item["default"] is False for item in inputs.values())
+    tune_steps = {
+        step["run"]: step["if"] for step in _steps(workflow) if "f1 tune" in step.get("run", "")
+    }
+    # Exactly one step runs for every combination of the inputs; with both set, only the odds
+    # stage (`f1 tune` refuses `--odds-only` together with `--half-life-only`).
+    assert tune_steps == {
+        'uv run f1 tune --workers "$(nproc)" --threads 1': (
+            "${{ !inputs.half_life_only && !inputs.odds_only }}"
+        ),
+        'uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1': (
+            "${{ inputs.half_life_only && !inputs.odds_only }}"
+        ),
+        "uv run f1 tune --odds-only --threads 1": "${{ inputs.odds_only }}",
+    }
 
 
 @pytest.mark.parametrize(

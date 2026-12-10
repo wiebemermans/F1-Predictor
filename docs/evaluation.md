@@ -117,12 +117,67 @@ The output is `output/backtests/backtest_baselines.csv`, with one row per baseli
 The data is written atomically. To inspect the test folds on a small synthetic dataset,
 `run_backtest` can be called directly with a DataFrame and predictor factories.
 
+## Odds metrics
+
+The Monte Carlo odds ([model.md](model.md#odds-monte-carlo)) are probabilities, so they are scored
+with other metrics than the predicted order. They are computed in
+[`evaluation/odds.py`](../src/f1_predictor/evaluation/odds.py) (pure functions) and run over the
+same walk-forward folds as every other backtest
+([`odds_backtest.py`](../src/f1_predictor/evaluation/odds_backtest.py), `walk_forward_folds` in
+`backtest.py`), so they score the same 255 races.
+
+**Outcomes.** Per driver three events, from the official `finish_position`: a win (position 1), a
+podium (≤ 3) and the top 10 (≤ 10). As in all metrics except the position score, a retirement
+counts at its official position.
+
+**Per race** (`odds_race_scores`):
+
+- `brier_win`, `brier_podium`, `brier_top10`: per event the mean over the race's drivers of
+  (p − y)², with y = 1 if the event happened to the driver and 0 otherwise; lower is better.
+- `brier_mean`: the mean of the three. This is the number the temperature is chosen on.
+- `winner_probability`: the probability the forecast gave the actual winner.
+- `log_loss_win`: `−ln max(winner_probability, 1e-4)`, so a winner given 0 costs about 9.2.
+
+**Per period** (validation ≤ 2021, holdout ≥ 2022, all), in `odds_comparison.csv`:
+
+- The means of the per-race scores over the races.
+- `delta_brier_mean` with `delta_brier_mean_se`: the paired difference of `brier_mean` against the
+  reference per race, with standard error `std / √races`; negative is better (like ΔMAE).
+- `calibration_error_<event>`: `Σ (n_b / N) · |observed − predicted|` over the bins of the
+  reliability table, so an error of 0.01 means the probabilities are off by one percentage point
+  on average. It says nothing about sharpness: a forecast that always gives the base rate is
+  perfectly calibrated and useless, which is why it is read next to the Brier score.
+
+**Reliability table** (`odds_reliability.csv`, per period, forecast and event): the forecasts are
+pooled into the bins `[0, .02, .05, .1, .2, .3, …, .9, 1]` of predicted probability and per bin
+the number of forecasts, the mean predicted probability and the observed frequency are given.
+Calibrated odds have the last two close together. Every bin is a row; an empty bin has 0 forecasts
+and empty means. The same tables are in `output/model_comparison.json` ([usage.md](usage.md#model-comparison-outputmodel_comparisonjson)).
+
+### The reference: `qualifying_lookup`
+
+The odds counterpart of the qualifying baseline, without a model: for each qualifying position, the
+share of drivers in earlier races who started there and won, reached the podium or reached the
+top 10.
+
+- The share is smoothed toward the overall rate `b` of the event, `(k + 2·b) / (n + 2)` with `k` of
+  `n` earlier drivers having the event; a position that never occurred gets `b`.
+- A missing qualifying position is its own bucket.
+- Per race the probabilities are normalized to add up to 1, 3 and `min(10, n)` and capped at 1.
+- Only earlier races count (the same `train` as the model).
+
+**Reading the validation numbers.** One or two parameters of the odds (the temperature and the
+retirement option) are chosen on the validation races, so the validation scores are in-sample
+for them. The holdout is the honest test: the configuration was fixed before its rows were opened.
+The results are in [model.md](model.md#results).
+
 ## Results
 
 The scores of both baselines are shown next to those of the models, on exactly the same races, in
 [model.md](model.md#comparison-with-the-baselines). `output/backtests/backtest_baselines.csv` has
 the scores per race and baseline; `output/model_comparison.json` and
-`output/backtests/model_comparison.csv` summarize them and are updated after every race.
+`output/backtests/model_comparison.csv` summarize them and are updated after every race. The odds
+have their own files, described in [Odds metrics](#odds-metrics).
 
 These are aggregated historical scores, not a guarantee for future races or independently held-out
 test data. They form the reproducible reference for the models. The implementation details are in

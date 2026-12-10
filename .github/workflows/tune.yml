@@ -1,15 +1,19 @@
 name: Tuning
 
 # Runs `f1 tune` on Linux, the platform of the automation and of the reported backtests, and
-# commits the two tuning CSVs (output/backtests/model_tuning.csv and model_tuning_half_life.csv)
-# to the branch it was started on. Started by hand only, never on a schedule or a PR, and it never
-# commits to main: copying the choice into config/config.yaml stays a human step.
+# commits the three tuning CSVs (output/backtests/model_tuning.csv, model_tuning_half_life.csv and
+# odds_tuning.csv) to the branch it was started on. Started by hand only, never on a schedule or a
+# PR, and it never commits to main: copying the choice into config/config.yaml stays a human step.
 # See docs/automation.md.
 on:
   workflow_dispatch:
     inputs:
       half_life_only:
-        description: Only the half-life stage, on the recorded model_tuning.csv
+        description: Only the half-life stage (and the odds stage), on the recorded model_tuning.csv
+        type: boolean
+        default: false
+      odds_only:
+        description: Only the odds stage, on the recorded tuning CSVs
         type: boolean
         default: false
 
@@ -70,13 +74,19 @@ jobs:
 
       # One worker per vCPU of the runner (4 for a public repository); the `--power` presets were
       # measured on the laptop. The outcome does not depend on the number of workers.
-      - name: Tune (grid and half-life stage)
-        if: ${{ !inputs.half_life_only }}
+      - name: Tune (grid, half-life and odds stage)
+        if: ${{ !inputs.half_life_only && !inputs.odds_only }}
         run: uv run f1 tune --workers "$(nproc)" --threads 1
 
-      - name: Tune (half-life stage only)
-        if: ${{ inputs.half_life_only }}
+      - name: Tune (half-life and odds stage only)
+        if: ${{ inputs.half_life_only && !inputs.odds_only }}
         run: uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1
+
+      # The odds simulation runs in this process, so one thread is enough; the models are only
+      # refitted once per validation race.
+      - name: Tune (odds stage only)
+        if: ${{ inputs.odds_only }}
+        run: uv run f1 tune --odds-only --threads 1
 
       - name: Tuning CSVs as artifact
         uses: actions/upload-artifact@v7
@@ -85,13 +95,14 @@ jobs:
           path: |
             output/backtests/model_tuning.csv
             output/backtests/model_tuning_half_life.csv
+            output/backtests/odds_tuning.csv
 
       # If the push fails (e.g. the branch got its own change to these CSVs during the run), the
       # CSVs are still in the artifact above.
       - name: Commit to the branch
         if: github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')
         run: |
-          git add output/backtests/model_tuning.csv output/backtests/model_tuning_half_life.csv
+          git add output/backtests/model_tuning.csv output/backtests/model_tuning_half_life.csv output/backtests/odds_tuning.csv
           if git diff --cached --quiet; then
             echo "The tuning run changed nothing; nothing to commit."
             exit 0

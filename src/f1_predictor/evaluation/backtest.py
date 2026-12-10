@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -27,6 +27,34 @@ BASELINE_FACTORIES: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,
     "championship_points": ChampionshipPointsBaseline,
 }
+
+
+def walk_forward_folds(
+    df: pd.DataFrame, min_train_races: int
+) -> Iterator[tuple[int, int, pd.DataFrame, pd.DataFrame]]:
+    """The folds of a walk-forward evaluation: `(season, round, train, race)` per test race.
+
+    Races are ordered by (season, round) with a stable sort; the first `min_train_races` races
+    are only ever training data. For every later race `train` holds exactly the rows of the
+    strictly earlier races and `race` the rows of that race. Every backtest that must score the
+    same races as `run_backtest` (the odds backtest, the odds tuning) iterates over this
+    generator. Raises a `ValueError` if there is no race left to test.
+    """
+    ordered = df.reset_index(drop=True).sort_values(["season", "round"], kind="stable")
+    race_keys = ordered[["season", "round"]].drop_duplicates().itertuples(index=False, name=None)
+    races = list(race_keys)
+    if len(races) <= min_train_races:
+        raise ValueError(
+            f"Insufficient races: {len(races)} available for at least "
+            f"{min_train_races} training races and one test race"
+        )
+    for race_index in range(min_train_races, len(races)):
+        season, round_number = races[race_index]
+        is_train = (ordered["season"] < season) | (
+            (ordered["season"] == season) & (ordered["round"] < round_number)
+        )
+        is_test = (ordered["season"] == season) & (ordered["round"] == round_number)
+        yield season, round_number, ordered.loc[is_train], ordered.loc[is_test]
 
 
 def run_backtest(
@@ -63,24 +91,8 @@ def run_backtest(
     if df.duplicated(["season", "round", "driver_id"]).any():
         raise ValueError("(season, round, driver_id) must be unique")
 
-    ordered = df.reset_index(drop=True).sort_values(["season", "round"], kind="stable")
-    race_keys = ordered[["season", "round"]].drop_duplicates().itertuples(index=False, name=None)
-    races = list(race_keys)
-    if len(races) <= min_train_races:
-        raise ValueError(
-            f"Insufficient races: {len(races)} available for at least "
-            f"{min_train_races} training races and one test race"
-        )
     records: list[dict[str, object]] = []
-    for race_index in range(min_train_races, len(races)):
-        season, round_number = races[race_index]
-        is_train = (ordered["season"] < season) | (
-            (ordered["season"] == season) & (ordered["round"] < round_number)
-        )
-        is_test = (ordered["season"] == season) & (ordered["round"] == round_number)
-        train = ordered.loc[is_train]
-        race = ordered.loc[is_test]
-
+    for season, round_number, train, race in walk_forward_folds(df, min_train_races):
         for name, factory in predictor_factories.items():
             predictor = factory()
             predicted_rank = predictor.fit(train.copy()).predict(race.copy())
