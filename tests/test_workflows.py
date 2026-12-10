@@ -112,29 +112,20 @@ def test_tune_workflow_runs_exactly_one_tuning_step_per_input_combination():
     inputs = _triggers(workflow)["workflow_dispatch"]["inputs"]
     assert set(inputs) == {"half_life_only", "odds_only"}
     assert all(item["type"] == "boolean" and item["default"] is False for item in inputs.values())
-    tune_steps = [step for step in _steps(workflow) if "f1 tune" in step.get("run", "")]
-    assert len(tune_steps) == 3
-
-    def commands(half_life_only: bool, odds_only: bool) -> list[str]:
-        # The `if` conditions only use the two inputs, `!`, `&&` and `||`: evaluate them as Python.
-        context = {
-            "inputs": type("Inputs", (), {"half_life_only": half_life_only, "odds_only": odds_only})
-        }
-        selected = []
-        for step in tune_steps:
-            condition = step["if"].removeprefix("${{").removesuffix("}}").strip()
-            condition = condition.replace("&&", " and ").replace("||", " or ")
-            condition = condition.replace("!", " not ")
-            if eval(condition, {}, context):  # our own workflow file
-                selected.append(step["run"])
-        return selected
-
-    assert commands(False, False) == ['uv run f1 tune --workers "$(nproc)" --threads 1']
-    assert commands(True, False) == [
-        'uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1'
-    ]
-    assert commands(False, True) == ["uv run f1 tune --odds-only --threads 1"]
-    assert commands(True, True) == ["uv run f1 tune --odds-only --threads 1"]
+    tune_steps = {
+        step["run"]: step["if"] for step in _steps(workflow) if "f1 tune" in step.get("run", "")
+    }
+    # Exactly one step runs for every combination of the inputs; with both set, only the odds
+    # stage (`f1 tune` refuses `--odds-only` together with `--half-life-only`).
+    assert tune_steps == {
+        'uv run f1 tune --workers "$(nproc)" --threads 1': (
+            "${{ !inputs.half_life_only && !inputs.odds_only }}"
+        ),
+        'uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1': (
+            "${{ inputs.half_life_only && !inputs.odds_only }}"
+        ),
+        "uv run f1 tune --odds-only --threads 1": "${{ inputs.odds_only }}",
+    }
 
 
 @pytest.mark.parametrize(
