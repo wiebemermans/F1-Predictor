@@ -17,15 +17,11 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 import pandas as pd
 
+from f1_predictor.models.odds import EVENTS
+
 from .model_selection import HOLDOUT_FIRST_SEASON, VALIDATION_LAST_SEASON
 
-# The same constants will live in `models/odds.py`; import them from there once both exist.
-EVENTS = {"win": 1, "podium": 3, "top10": 10}
-PROBABILITY = {
-    "win": "win_probability",
-    "podium": "podium_probability",
-    "top10": "top10_probability",
-}
+PROBABILITY = {event: f"{event}_probability" for event in EVENTS}
 
 REFERENCE = "qualifying_lookup"
 # Pseudo-observations that pull the frequency of a qualifying position to the overall rate.
