@@ -5,6 +5,7 @@ configuration fields and output files are described in `docs/usage.md`.
 """
 
 import logging
+import math
 import shutil
 from enum import StrEnum
 from pathlib import Path
@@ -33,6 +34,12 @@ from f1_predictor.evaluation.model_selection import (
     stage_one_winners,
     summarize_periods,
     write_comparison_json,
+)
+from f1_predictor.evaluation.odds import select_odds
+from f1_predictor.evaluation.odds_backtest import (
+    odds_payload,
+    run_odds_backtest,
+    run_odds_tuning,
 )
 from f1_predictor.features.build import write_feature_table
 from f1_predictor.models.predict import (
@@ -153,8 +160,25 @@ def backtest(
             results = run_model_backtest(
                 min_train_races=min_train_races, models=models, config=project.features
             )
+            odds = None
+            if project.odds is None:
+                log.info("The configuration has no odds section; the odds are not backtested")
+            else:
+                _, odds_summary, reliability = run_odds_backtest(
+                    min_train_races=min_train_races,
+                    spec=project.final_spec,
+                    odds=project.odds,
+                    config=project.features,
+                )
+                odds = odds_payload(
+                    odds_summary, reliability, project.final_spec.name, project.odds
+                )
             path = write_comparison_json(
-                summarize_periods(results), models, project.final_spec.name, run_metadata(project)
+                summarize_periods(results),
+                models,
+                project.final_spec.name,
+                run_metadata(project),
+                odds=odds,
             )
             log.info("Summary per period as JSON: %s", path)
     except FileNotFoundError as error:
@@ -170,6 +194,14 @@ def tune(
             "--half-life-only",
             help="Only the second stage (half-lives, about 1 minute) on the winners in the "
             "recorded output/backtests/model_tuning.csv",
+        ),
+    ] = False,
+    odds_only: Annotated[
+        bool,
+        typer.Option(
+            "--odds-only",
+            help="Only the odds stage, on the final model of the recorded "
+            "output/backtests/model_tuning.csv and model_tuning_half_life.csv",
         ),
     ] = False,
     power: Annotated[
@@ -199,8 +231,11 @@ def tune(
     """Choose hyperparameters on the validation races (2015-2021), in parallel worker processes.
 
     The grid is followed by a second stage that scores the winner per family with and without
-    recency weights (half-life). The outcome does not depend on --power, --workers or --threads.
+    recency weights (half-life) and a third that chooses the temperature of the odds for the
+    final model. The outcome does not depend on --power, --workers or --threads.
     """
+    if half_life_only and odds_only:
+        raise typer.BadParameter("--odds-only cannot be combined with --half-life-only")
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
     preset_workers, preset_threads = POWER_PRESETS[power]
@@ -210,12 +245,17 @@ def tune(
         "checkpoint_dir": TUNING_CHECKPOINT_DIR,
     }
     grid_path = BACKTESTS_DIR / "model_tuning.csv"
-    if half_life_only and not grid_path.exists():
+    half_life_path = BACKTESTS_DIR / "model_tuning_half_life.csv"
+    recorded = half_life_only or odds_only
+    if recorded and not grid_path.exists():
         _fail(f"{grid_path} not found. Run `f1 tune` first to record the grid.")
-    if not resume and TUNING_CHECKPOINT_DIR.exists():
+    if odds_only and not half_life_path.exists():
+        _fail(f"{half_life_path} not found. Run `f1 tune` first to record the half-life stage.")
+    # `--odds-only` only reads the recorded CSVs; it leaves the checkpoints of a tuning run alone.
+    if not odds_only and not resume and TUNING_CHECKPOINT_DIR.exists():
         shutil.rmtree(TUNING_CHECKPOINT_DIR)
     try:
-        if half_life_only:
+        if recorded:
             summary = pd.read_csv(grid_path)
             try:
                 stage_one_winners(summary)
@@ -225,13 +265,27 @@ def tune(
             summary = run_model_tuning(
                 min_train_races=min_train_races, config=project.features, **settings
             )
-        half_life_summary = run_half_life_tuning(
-            summary, min_train_races=min_train_races, config=project.features, **settings
+        if odds_only:
+            half_life_summary = pd.read_csv(half_life_path)
+            try:
+                select_configured_models(summary, half_life_summary)
+            except ValueError as error:  # a half-life stage that does not belong to the grid
+                _fail(f"{half_life_path}: {error}")
+        else:
+            half_life_summary = run_half_life_tuning(
+                summary, min_train_races=min_train_races, config=project.features, **settings
+            )
+        odds_summary = run_odds_tuning(
+            summary,
+            half_life_summary,
+            min_train_races=min_train_races,
+            config=project.features,
+            threads=settings["threads"],
         )
     except FileNotFoundError as error:
         _fail(f"{error}. {MISSING_DATA_HINT}")
-    # Both stages are written: the stored scores are no longer needed.
-    if TUNING_CHECKPOINT_DIR.exists():
+    # Both model stages are written: the stored scores are no longer needed.
+    if not odds_only and TUNING_CHECKPOINT_DIR.exists():
         shutil.rmtree(TUNING_CHECKPOINT_DIR)
     chosen, final = select_configured_models(summary, half_life_summary)
     configured = {family: spec.name for family, spec in project.model.tuned.items()}
@@ -245,6 +299,32 @@ def tune(
         )
     else:
         log.info("The configuration follows the selection rules")
+    _check_odds_config(ctx.obj, project, odds_summary)
+
+
+def _check_odds_config(
+    config_path: Path, project: ProjectConfig, odds_summary: pd.DataFrame
+) -> None:
+    """Warn when the `odds` section differs from what the rule picks from the odds tuning."""
+    temperature, retirement = select_odds(odds_summary)
+    odds = project.odds
+    if (
+        odds is not None
+        and math.isclose(odds.temperature, temperature, rel_tol=1e-9)
+        and odds.retirement == retirement
+    ):
+        log.info("The odds configuration follows the selection rule")
+        return
+    log.warning(
+        "The odds rule chooses temperature %g with retirement %s, but %s has %s. Copy that choice "
+        "into the odds section if you want to use it:\nodds:\n  temperature: %g\n  retirement: %s",
+        temperature,
+        retirement,
+        config_path,
+        "no odds section" if odds is None else f"{odds.temperature:g} with {odds.retirement}",
+        temperature,
+        retirement,
+    )
 
 
 @app.command()

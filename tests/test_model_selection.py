@@ -1,5 +1,7 @@
+import dataclasses
 import json
 import logging
+from types import SimpleNamespace
 
 import joblib
 import numpy as np
@@ -9,7 +11,7 @@ import yaml
 from typer.testing import CliRunner
 
 from f1_predictor import cli
-from f1_predictor.config import load_config
+from f1_predictor.config import ProjectConfig, load_config
 from f1_predictor.data.load import load_all_results
 from f1_predictor.evaluation import model_selection
 from f1_predictor.evaluation.backtest import BASELINE_FACTORIES, run_backtest
@@ -30,6 +32,7 @@ from f1_predictor.evaluation.model_selection import (
     tuning_candidates,
     write_comparison_json,
 )
+from f1_predictor.evaluation.odds import select_odds
 from f1_predictor.features.build import (
     FEATURE_GROUPS,
     FeatureConfig,
@@ -38,6 +41,7 @@ from f1_predictor.features.build import (
 )
 from f1_predictor.models.boosting import DEFAULT_XGB_THREADS
 from f1_predictor.models.common import CLASSIFIED
+from f1_predictor.models.odds import OddsConfig
 from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
@@ -55,6 +59,62 @@ def checkpoint_dir(tmp_path, monkeypatch):
     """`f1 tune` clears and removes its checkpoint folder: never the one under data/."""
     path = tmp_path / "checkpoints"
     monkeypatch.setattr(cli, "TUNING_CHECKPOINT_DIR", path)
+    return path
+
+
+def _odds_tuning_summary(
+    model: str = "m", best: tuple[float, str] = (0.15, "recent")
+) -> pd.DataFrame:
+    """Odds tuning rows (the columns the rule reads) in which `best` has the lowest Brier score."""
+    rows = [
+        {
+            "model": model,
+            "retirement": retirement,
+            "multiplier": multiplier,
+            "temperature": temperature,
+            "brier_mean": 0.08 if (temperature, retirement) == best else 0.09 + 0.001 * multiplier,
+        }
+        for multiplier, temperature in ((0.5, 0.1), (0.75, 0.15), (1.0, 0.2))
+        for retirement in ("recent", "none")
+    ]
+    return pd.DataFrame(rows)
+
+
+def _odds_backtest_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The three frames of `run_odds_backtest`, reduced to what `odds_payload` reads."""
+    summary = pd.DataFrame(
+        {"period": ["all"], "forecast": ["m"], "races": [1], "brier_mean": [float("nan")]}
+    )
+    reliability = pd.DataFrame({"period": ["all"], "forecast": ["m"], "event": ["win"]})
+    return pd.DataFrame(), summary, reliability
+
+
+@pytest.fixture(autouse=True)
+def odds_stages(monkeypatch):
+    """The CLI tests never run the odds stages (they read data/): stubs that record their calls."""
+    calls = SimpleNamespace(tuning=[], backtest=[])
+
+    def tuning(summary, half_life_summary, **kw):
+        calls.tuning.append((summary, half_life_summary, kw))
+        return _odds_tuning_summary()
+
+    def backtest(**kw):
+        calls.backtest.append(kw)
+        return _odds_backtest_frames()
+
+    monkeypatch.setattr(cli, "run_odds_tuning", tuning)
+    monkeypatch.setattr(cli, "run_odds_backtest", backtest)
+    return calls
+
+
+def _config_file(tmp_path, odds: dict | None, name: str = "config.yaml"):
+    """The real configuration with another `odds` section (or none): never the committed one."""
+    raw = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    raw.pop("odds", None)
+    if odds is not None:
+        raw["odds"] = odds
+    path = tmp_path / name
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return path
 
 
@@ -555,6 +615,41 @@ def test_configured_models_follow_from_the_selection_rules():
     assert final == config.model.final
 
 
+def check_configured_odds(tuning: pd.DataFrame, config: ProjectConfig) -> None:
+    """The `odds` section must follow from the rule applied to the final model's odds tuning."""
+    assert config.odds is not None, "config/config.yaml has no odds section"
+    assert set(tuning["model"]) == {config.final_spec.name}, "odds_tuning.csv is for another model"
+    assert select_odds(tuning) == (config.odds.temperature, config.odds.retirement)
+
+
+def test_configured_odds_follow_from_the_selection_rules():
+    # The odds section in config/config.yaml must follow from the rule, applied to the recorded
+    # odds tuning of the configured final model (output/backtests/odds_tuning.csv, validation
+    # races 2015-2021).
+    tuning = pd.read_csv(BACKTESTS_DIR / "odds_tuning.csv")
+
+    check_configured_odds(tuning, load_config())
+
+
+def test_the_configured_odds_check_accepts_what_follows_from_the_rule_and_rejects_the_rest():
+    config = load_config()
+    model = config.final_spec.name
+    tuning = _odds_tuning_summary(model, best=(0.15, "none"))
+    follows = dataclasses.replace(config, odds=OddsConfig(0.15, "none"))
+
+    check_configured_odds(tuning, follows)
+
+    other_temperature = dataclasses.replace(config, odds=OddsConfig(0.2, "none"))
+    other_retirement = dataclasses.replace(config, odds=OddsConfig(0.15, "recent"))
+    for wrong in (other_temperature, other_retirement):
+        with pytest.raises(AssertionError):
+            check_configured_odds(tuning, wrong)
+    with pytest.raises(AssertionError, match="no odds section"):
+        check_configured_odds(tuning, dataclasses.replace(config, odds=None))
+    with pytest.raises(AssertionError, match="another model"):
+        check_configured_odds(_odds_tuning_summary("another_model", (0.15, "none")), follows)
+
+
 def test_select_configured_models_without_second_stage_follows_the_grid():
     grid = _grid_summary(GRID_WINNERS)
 
@@ -867,6 +962,46 @@ def test_comparison_payload_groups_models_per_period_with_family():
     assert payload["run"] == {"git_commit": "abc"}
 
 
+def test_comparison_payload_has_an_odds_field_between_the_periods_and_the_run_only_when_given():
+    results = _results("qualifying_position", [3.0, 4.0], [1, 0]).assign(season=[2021, 2022])
+    summary = summarize_periods(results)
+    odds = {"model": "m", "temperature": 0.15}
+
+    without = comparison_payload(summary, {}, "qualifying_position", {"git_commit": "a"})
+    with_odds = comparison_payload(
+        summary, {}, "qualifying_position", {"git_commit": "a"}, odds=odds
+    )
+
+    assert "odds" not in without
+    assert list(without) == [
+        "schema_version",
+        "generated_at",
+        "final_model",
+        "reference",
+        "periods",
+        "run",
+    ]
+    assert list(with_odds) == [*list(without)[:-1], "odds", "run"]
+    assert with_odds["odds"] == odds
+    assert with_odds["schema_version"] == 1
+
+
+def test_comparison_json_writes_the_odds_block_and_turns_nan_into_null(tmp_path):
+    summary = summarize_periods(
+        _results("qualifying_position", [3.0, 4.0], [1, 0]).assign(season=[2021, 2022])
+    )
+    path = tmp_path / "model_comparison.json"
+    odds = {"model": "m", "periods": {"all": {"forecasts": [{"brier_mean": float("nan")}]}}}
+
+    write_comparison_json(summary, {}, "qualifying_position", {"git_commit": "a"}, path, odds=odds)
+
+    saved = json.loads(path.read_text(encoding="utf-8"))  # strict: NaN would be a syntax error
+    assert saved["odds"]["periods"]["all"]["forecasts"] == [{"brier_mean": None}]
+    # The odds count for "changed": a new odds block is written.
+    write_comparison_json(summary, {}, "qualifying_position", {"git_commit": "a"}, path)
+    assert "odds" not in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_comparison_json_is_only_rewritten_when_the_content_changes(tmp_path):
     results = _results("qualifying_position", [3.0, 4.0], [1, 0]).assign(season=[2021, 2022])
     summary = summarize_periods(results)
@@ -896,7 +1031,7 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
     monkeypatch.setattr(
         cli,
         "write_comparison_json",
-        lambda summary, models, final, run: (
+        lambda summary, models, final, run, odds=None: (
             calls.update(json=(len(summary), final)) or tmp_path / "x.json"
         ),
     )
@@ -913,6 +1048,77 @@ def test_cli_backtest_runs_the_chosen_suite_with_configured_settings(tmp_path, m
     assert calls["models"]["models"] == config.model.tuned
     # Two models in two periods (holdout and all).
     assert calls["json"] == (4, config.final_spec.name)
+
+
+def _stub_models_suite(monkeypatch, tmp_path):
+    """`f1 backtest` (models suite) with the model backtest and the JSON writer stubbed."""
+    written = {}
+    results = pd.concat(
+        [_results("qualifying_position", [3.0], [1]), _results("m", [2.0], [1])],
+        ignore_index=True,
+    )
+    monkeypatch.setattr(cli, "run_model_backtest", lambda **kw: results)
+    monkeypatch.setattr(
+        cli,
+        "write_comparison_json",
+        lambda summary, models, final, run, odds=None: (
+            written.update(final=final, odds=odds) or tmp_path / "x.json"
+        ),
+    )
+    return written
+
+
+def test_cli_backtest_with_an_odds_section_backtests_the_odds_of_the_final_model(
+    tmp_path, monkeypatch, odds_stages
+):
+    written = _stub_models_suite(monkeypatch, tmp_path)
+    path = _config_file(tmp_path, {"temperature": 0.15, "retirement": "none"})
+
+    result = CliRunner().invoke(cli.app, ["--config", str(path), "backtest"])
+
+    assert result.exit_code == 0, result.output
+    config = load_config(path)
+    assert odds_stages.backtest == [
+        {
+            "min_train_races": config.backtest.min_train_races,
+            "spec": config.final_spec,
+            "odds": OddsConfig(0.15, "none"),
+            "config": config.features,
+        }
+    ]
+    odds = written["odds"]
+    assert odds["model"] == config.final_spec.name == written["final"]
+    assert (odds["temperature"], odds["retirement"]) == (0.15, "none")
+    assert list(odds["periods"]) == ["all"]
+    assert odds["periods"]["all"]["forecasts"] == [
+        {"forecast": "m", "races": 1, "brier_mean": pytest.approx(float("nan"), nan_ok=True)}
+    ]
+
+
+def test_cli_backtest_without_an_odds_section_skips_the_odds(
+    tmp_path, monkeypatch, odds_stages, caplog
+):
+    caplog.set_level(logging.INFO)
+    written = _stub_models_suite(monkeypatch, tmp_path)
+    path = _config_file(tmp_path, None)
+
+    result = CliRunner().invoke(cli.app, ["--config", str(path), "backtest"])
+
+    assert result.exit_code == 0, result.output
+    assert odds_stages.backtest == []
+    assert written["odds"] is None
+    assert "no odds section" in caplog.text
+
+
+def test_cli_backtest_of_the_other_suites_never_runs_the_odds(monkeypatch, odds_stages):
+    monkeypatch.setattr(cli, "run_baseline_backtest", lambda **kw: None)
+    monkeypatch.setattr(cli, "run_feature_backtest", lambda **kw: None)
+
+    for suite in ("baselines", "features"):
+        result = CliRunner().invoke(cli.app, ["backtest", "--suite", suite])
+        assert result.exit_code == 0, result.output
+
+    assert odds_stages.backtest == []
 
 
 def test_cli_tune_reports_whether_the_config_follows_the_selection_rules(
@@ -982,6 +1188,163 @@ def test_cli_tune_half_life_only_reads_the_recorded_grid_and_skips_it(
     assert len(half_life_calls) == 1
     pd.testing.assert_frame_equal(half_life_calls[0][0], grid)
     assert "The configuration follows the selection rules" in caplog.text
+
+
+def _stub_model_stages(monkeypatch, summary, half_life_summary):
+    monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: summary)
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda grid, **kw: half_life_summary)
+
+
+def test_cli_tune_runs_the_odds_stage_on_both_model_stages_after_the_half_life_stage(
+    monkeypatch, recorded_grid, odds_stages
+):
+    half_life_summary = _configured_half_life_summary(recorded_grid)
+    _stub_model_stages(monkeypatch, recorded_grid, half_life_summary)
+
+    result = CliRunner().invoke(cli.app, ["tune", "--threads", "2"])
+
+    assert result.exit_code == 0, result.output
+    config = load_config()
+    [(summary, second_stage, kwargs)] = odds_stages.tuning
+    assert summary is recorded_grid
+    assert second_stage is half_life_summary
+    # The odds simulation is cheap: one process, only the thread count of the models is passed.
+    assert kwargs == {
+        "min_train_races": config.backtest.min_train_races,
+        "config": config.features,
+        "threads": 2,
+    }
+
+
+def test_cli_tune_half_life_only_also_runs_the_odds_stage(monkeypatch, recorded_grid, odds_stages):
+    half_life_summary = _configured_half_life_summary(recorded_grid)
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda grid, **kw: half_life_summary)
+
+    result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
+
+    assert result.exit_code == 0, result.output
+    [(summary, second_stage, _)] = odds_stages.tuning
+    pd.testing.assert_frame_equal(summary, recorded_grid)
+    assert second_stage is half_life_summary
+
+
+@pytest.mark.parametrize(
+    ("odds", "expected"),
+    [
+        (None, "has no odds section"),
+        ({"temperature": 0.2, "retirement": "recent"}, "has 0.2 with recent"),
+        ({"temperature": 0.15, "retirement": "none"}, "has 0.15 with none"),
+        ({"temperature": 0.15, "retirement": "recent"}, None),
+    ],
+)
+def test_cli_tune_reports_whether_the_odds_follow_the_rule(
+    tmp_path, monkeypatch, caplog, recorded_grid, odds, expected
+):
+    caplog.set_level(logging.INFO)
+    _stub_model_stages(monkeypatch, recorded_grid, _configured_half_life_summary(recorded_grid))
+    path = _config_file(tmp_path, odds)
+
+    result = CliRunner().invoke(cli.app, ["--config", str(path), "tune"])
+
+    assert result.exit_code == 0, result.output
+    # The stub's odds tuning has its lowest Brier score at temperature 0.15 with `recent`.
+    if expected is None:
+        assert "The odds configuration follows the selection rule" in caplog.text
+        assert "odds rule chooses" not in caplog.text
+    else:
+        assert "The odds rule chooses temperature 0.15 with retirement recent" in caplog.text
+        assert expected in caplog.text
+        assert "odds:\n  temperature: 0.15\n  retirement: recent" in caplog.text
+        assert "The odds configuration follows" not in caplog.text
+
+
+def _record_half_life(folder, grid):
+    _configured_half_life_summary(grid).to_csv(folder / "model_tuning_half_life.csv", index=False)
+
+
+def test_cli_tune_odds_only_runs_only_the_odds_stage_on_the_recorded_csvs(
+    monkeypatch, caplog, checkpoint_dir, recorded_grid, odds_stages
+):
+    caplog.set_level(logging.INFO)
+    _record_half_life(cli.BACKTESTS_DIR, recorded_grid)
+    monkeypatch.setattr(cli, "run_model_tuning", lambda **kw: pytest.fail("no grid run"))
+    monkeypatch.setattr(cli, "run_half_life_tuning", lambda *a, **kw: pytest.fail("no stage"))
+    # The checkpoints of an interrupted tuning run are not this command's business.
+    stored = checkpoint_dir / "0123456789abcdef" / "model.parquet"
+    stored.parent.mkdir(parents=True)
+    stored.write_bytes(b"scores of an interrupted run")
+
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only", "--threads", "1"])
+
+    assert result.exit_code == 0, result.output
+    [(summary, half_life_summary, kwargs)] = odds_stages.tuning
+    pd.testing.assert_frame_equal(summary, recorded_grid)
+    pd.testing.assert_frame_equal(
+        half_life_summary, pd.read_csv(cli.BACKTESTS_DIR / "model_tuning_half_life.csv")
+    )
+    assert kwargs["threads"] == 1
+    assert stored.exists()
+    assert "The configuration follows the selection rules" in caplog.text
+
+
+def test_cli_tune_odds_only_cannot_be_combined_with_half_life_only(monkeypatch, odds_stages):
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only", "--half-life-only"])
+
+    assert result.exit_code == 2
+    assert odds_stages.tuning == []
+
+
+def test_cli_tune_odds_only_fails_without_the_recorded_csvs(
+    tmp_path, monkeypatch, caplog, recorded_grid, odds_stages
+):
+    # The grid is recorded, the half-life stage is not.
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only"])
+
+    assert result.exit_code == 1
+    assert "model_tuning_half_life.csv not found" in caplog.text
+    assert "f1 tune" in caplog.text
+
+    caplog.clear()
+    monkeypatch.setattr(cli, "BACKTESTS_DIR", tmp_path / "empty")
+
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only"])
+
+    assert result.exit_code == 1
+    assert "model_tuning.csv not found" in caplog.text
+    assert odds_stages.tuning == []
+
+
+def test_cli_tune_odds_only_rejects_a_half_life_stage_of_other_winners(
+    caplog, recorded_grid, odds_stages
+):
+    other = _grid_summary(GRID_WINNERS)  # other winners than those of the recorded grid
+    _configured_half_life_summary(other).to_csv(
+        cli.BACKTESTS_DIR / "model_tuning_half_life.csv", index=False
+    )
+
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only"])
+
+    assert result.exit_code == 1
+    assert "model_tuning_half_life.csv" in caplog.text
+    assert "was not run on the winners of the tuning grid" in caplog.text
+    assert odds_stages.tuning == []
+
+
+def test_cli_tune_odds_only_rejects_a_grid_recorded_before_the_grid_changed(
+    tmp_path, monkeypatch, caplog, odds_stages
+):
+    grid = _grid_summary([])
+    grid[~grid["model"].str.contains("_classified_")].to_csv(
+        tmp_path / "model_tuning.csv", index=False
+    )
+    monkeypatch.setattr(cli, "BACKTESTS_DIR", tmp_path)
+    (tmp_path / "model_tuning_half_life.csv").write_text("model\n", encoding="utf-8")
+
+    result = CliRunner().invoke(cli.app, ["tune", "--odds-only"])
+
+    assert result.exit_code == 1
+    assert "lacks 160 of 320 configurations" in caplog.text
+    assert odds_stages.tuning == []
 
 
 @pytest.mark.parametrize(

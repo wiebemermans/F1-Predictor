@@ -31,8 +31,10 @@ from f1_predictor.data.jolpica import PAGE_LIMIT, JolpicaClient
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
 from f1_predictor.evaluation.history import evaluate_predictions, write_prediction_history
 from f1_predictor.evaluation.model_selection import run_model_backtest, write_comparison_json
+from f1_predictor.evaluation.odds import REFERENCE
+from f1_predictor.evaluation.odds_backtest import run_odds_backtest
 from f1_predictor.features.build import feature_columns, write_feature_table
-from f1_predictor.models.predict import predict_race, write_prediction
+from f1_predictor.models.predict import format_percent, predict_race, write_prediction
 from f1_predictor.models.train import train_final_model
 from f1_predictor.paths import OUTPUT_DIR, ROOT
 from f1_predictor.readme import (
@@ -58,6 +60,7 @@ CONFIG = {
         },
     },
     "backtest": {"min_train_races": 1},
+    "odds": {"temperature": 1.0, "retirement": "recent"},
 }
 COMMANDS = [
     ["fetch"],
@@ -80,6 +83,7 @@ CONTRACT_KEYS = {
     "result_known",
     "prediction_moment",
     "model",
+    "odds",
     "predictions",
     "run",
 }
@@ -169,6 +173,13 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
             data_dir=raw_dir,
             output_path=backtests_dir / "backtest_models.csv",
             summary_path=backtests_dir / "model_comparison.csv",
+        ),
+        "run_odds_backtest": partial(
+            run_odds_backtest,
+            data_dir=raw_dir,
+            output_path=backtests_dir / "backtest_odds.csv",
+            summary_path=backtests_dir / "odds_comparison.csv",
+            reliability_path=backtests_dir / "odds_reliability.csv",
         ),
         "write_comparison_json": partial(
             write_comparison_json, output_path=output_dir / "model_comparison.json"
@@ -335,6 +346,31 @@ def test_backtests_score_every_model_on_the_same_races(pipeline):
     assert {row["model"] for row in comparison["periods"]["all"]} == expected_models
 
 
+def test_backtest_scores_the_odds_on_the_same_races_and_adds_them_to_the_json(pipeline):
+    backtests_dir = pipeline.output_dir / "backtests"
+    model = pipeline.project.final_spec.name
+    per_race = pd.read_csv(backtests_dir / "backtest_odds.csv")
+
+    assert set(per_race["forecast"]) == {model, REFERENCE}
+    for forecast, rows in per_race.groupby("forecast"):
+        races = list(zip(rows["season"], rows["round"], strict=True))
+        assert races == TEST_RACES, forecast
+    summary = pd.read_csv(backtests_dir / "odds_comparison.csv")
+    assert set(summary["period"]) == {"holdout", "all"}
+    reliability = pd.read_csv(backtests_dir / "odds_reliability.csv")
+    assert set(reliability["forecast"]) == {model, REFERENCE}
+
+    odds = _strict_json(pipeline.output_dir / "model_comparison.json")["odds"]
+    assert odds["model"] == model
+    assert odds["reference"] == REFERENCE
+    assert (odds["temperature"], odds["retirement"]) == (1.0, "recent")
+    assert set(odds["periods"]) == {"holdout", "all"}
+    forecasts = odds["periods"]["all"]["forecasts"]
+    assert [row["forecast"] for row in forecasts] == [model, REFERENCE]
+    assert forecasts[0]["races"] == len(TEST_RACES)
+    assert len(odds["periods"]["all"]["reliability"]) == 2 * 3 * 12
+
+
 def test_train_writes_model_metadata_and_feature_importance(pipeline):
     spec = pipeline.project.final_spec
     model_dir = pipeline.output_dir / "models"
@@ -366,6 +402,18 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
         assert payload["model"]["name"] == pipeline.project.final_spec.name
         ranks = [row["predicted_position"] for row in payload["predictions"]]
         assert ranks == list(range(1, 7))
+        assert payload["odds"] == {
+            "temperature": 1.0,
+            "retirement": "recent",
+            "simulations": 20_000,
+            "seed": 0,
+        }
+        rows = payload["predictions"]
+        # Rounded to three decimals, so the sums hold within the rounding.
+        assert sum(row["win_probability"] for row in rows) == pytest.approx(1.0, abs=0.01)
+        assert sum(row["podium_probability"] for row in rows) == pytest.approx(3.0, abs=0.01)
+        assert sum(row["top10_probability"] for row in rows) == pytest.approx(6.0, abs=0.01)
+        assert all(0 <= row["not_classified_probability"] <= 1 for row in rows)
 
     # Retrospective: trained on the two races before it, not on the race itself.
     assert past["result_known"] is True
@@ -389,6 +437,7 @@ def test_predict_writes_contract_json_for_a_past_and_an_upcoming_race(pipeline):
     table = pipeline.stdout["predict --season 2024 --round 2"]
     assert table.splitlines()[0].startswith("Bravo Grand Prix 2024 (round 2)")
     assert "GUS" in table
+    assert table.splitlines()[1].split()[-4:] == ["Win", "Podium", "Top", "10"]
 
 
 def test_evaluate_skips_retrospective_and_unraced_predictions(pipeline):
@@ -534,11 +583,17 @@ def test_readme_shows_the_top_three_of_the_pre_race_prediction_once(weekend):
     assert "**Bravo Grand Prix 2024** (round 2, race on 2024-03-17)" in shown
     assert "[Full prediction](output/predictions/2024-02.json)" in shown
     # The race has not been scored yet: no result to show.
-    assert "| Pos | Driver | Team | Qualifying |\n|---:|---|---|---:|\n" in shown
+    assert "| Pos | Driver | Team | Qualifying | Win chance |\n|---:|---|---|---:|---:|\n" in shown
     assert "Result" not in shown
+    assert saved["odds"]["retirement"] == "recent"
+    assert all("win_probability" in row for row in saved["predictions"])
+    top = sorted(saved["predictions"], key=lambda row: row["predicted_position"])[:3]
     rows = [line for line in shown.splitlines() if line.startswith("| ") and "Pos" not in line]
     assert [row.split(" | ")[1] for row in rows] == [
         row["driver_code"] for row in saved["predictions"][:3]
+    ]
+    assert [row.split(" | ")[-1].rstrip(" |") for row in rows] == [
+        format_percent(row["win_probability"]) for row in top
     ]
     # Later runs, also after the race and after a retrospective prediction: nothing changes.
     later = [
@@ -644,11 +699,12 @@ def test_after_evaluate_the_readme_shows_the_result_of_the_predicted_top_three(w
     top = sorted(saved["predictions"], key=lambda row: row["predicted_position"])[:3]
     block = after[after.index(README_START) : after.index(README_END)]
     assert [line for line in block.splitlines() if line.startswith("|")] == [
-        "| Pos | Driver | Team | Qualifying | Result |",
-        "|---:|---|---|---:|---:|",
+        "| Pos | Driver | Team | Qualifying | Win chance | Result |",
+        "|---:|---|---|---:|---:|---:|",
         *(
             f"| {row['predicted_position']} | {row['driver_code']} | {row['constructor_id']} "
-            f"| P{row['quali_position']} | {result(row['driver_id'])} |"
+            f"| P{row['quali_position']} | {format_percent(row['win_probability'])} "
+            f"| {result(row['driver_id'])} |"
             for row in top
         ),
     ]

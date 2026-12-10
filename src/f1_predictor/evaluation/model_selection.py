@@ -535,11 +535,14 @@ def comparison_payload(
     final_model: str,
     run: Mapping[str, Any],
     reference: str = "qualifying_position",
+    odds: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The summary per period (`summarize_periods`) as a JSON structure for a website.
 
     Every model row gets a `family` (`baseline` for the baselines); `final_model` is the
-    name of the final model, so that a website can highlight it.
+    name of the final model, so that a website can highlight it. With `odds` (the calibration of
+    the Monte Carlo odds, see `odds_payload`) the structure gets a top-level `odds` field after
+    `periods`; without it the field is absent.
     """
     families = {spec.name: spec.family for spec in models.values()}
     periods: dict[str, list[dict[str, Any]]] = {}
@@ -549,14 +552,17 @@ def comparison_payload(
             {"model": row["model"], "family": families.get(row["model"], "baseline"), **row}
             for row in records
         ]
-    return {
+    payload: dict[str, Any] = {
         "schema_version": COMPARISON_SCHEMA_VERSION,
         "generated_at": utc_now(),
         "final_model": final_model,
         "reference": reference,
         "periods": periods,
-        "run": dict(run),
     }
+    if odds is not None:
+        payload["odds"] = dict(odds)
+    payload["run"] = dict(run)
+    return payload
 
 
 def write_comparison_json(
@@ -565,15 +571,16 @@ def write_comparison_json(
     final_model: str,
     run: Mapping[str, Any],
     output_path: Path = OUTPUT_DIR / "model_comparison.json",
+    odds: Mapping[str, Any] | None = None,
 ) -> Path:
-    """Write `comparison_payload` to `output_path`.
+    """Write `comparison_payload` (with the optional `odds` block) to `output_path`.
 
     The default is `output/model_comparison.json`, at the top of `output/` for a website; the
     CSV summary is in `output/backtests/`. Only on a substantive change: without new races the
     file is left alone.
     """
     if not write_json_if_changed(
-        output_path, comparison_payload(summary, models, final_model, run)
+        output_path, comparison_payload(summary, models, final_model, run, odds=odds)
     ):
         log.info("%s unchanged, not rewritten", output_path)
     return output_path
