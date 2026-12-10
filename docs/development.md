@@ -10,16 +10,6 @@ from the repository root:
 uv sync --locked
 ```
 
-Check the available tools and configure Git if you have not done so yet:
-
-```powershell
-python --version
-git --version
-uv --version
-git config --global user.name "Your Name"
-git config --global user.email "you@example.com"
-```
-
 The import name is `f1_predictor`; the installable CLI is called `f1`.
 
 ## Project layout
@@ -44,24 +34,23 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   - `model_comparison.json` and `prediction_history.json` stay at the top, next to
     `predictions/`: together they are the JSON that a website reads.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
+  `docs/history/` archives finished roadmap phases and earlier experiments.
 - `tests/`: offline tests with synthetic data, one file per module area;
+  `tests/helpers.py` holds shared helpers and
   `tests/fixtures/` contains the mini dataset in Jolpica format for the integration test. The
   overview and the rules for new tests are in [testing.md](testing.md).
 - `.github/workflows/`: CI (`ci.yml`, see [testing.md](testing.md#ci)), the two scheduled
   workflows `predict.yml` and `post-race.yml` and the manual `tune.yml` (tuning on Linux)
   ([automation.md](automation.md)).
-- `.github/agent-instructions.md` and `CLAUDE.md`: working rules for LLMs that work on the code.
+- `CLAUDE.md`: working rules for LLMs that work on the code.
 - `F1-prediction-model-roadmap.md`: the roadmap with the progress per phase.
 
 ### `src/f1_predictor/`
 
 - `cli.py`: the Typer commands `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
-  `evaluate` and `readme`. Only the CLI reads the configuration; library functions receive
-  explicit arguments. `POWER_PRESETS` holds the workers × threads of `f1 tune --power`; it also
-  clears and removes the checkpoint folder of `f1 tune` (`--resume`). `f1 tune` runs the odds
-  stage after the half-life stage (`--odds-only` runs only that stage, `--half-life-only` also runs
-  it) and warns when the `odds` section differs from the rule's choice; the default `f1 backtest`
-  also runs the odds backtest when the configuration has an `odds` section.
+  `evaluate` and `readme` (what each does: [usage.md](usage.md#commands)). Only the CLI reads
+  the configuration; library functions receive explicit arguments. `POWER_PRESETS` holds the
+  workers × threads of `f1 tune --power`; the CLI also manages the `f1 tune` checkpoint folder.
 - `config.py`: `load_config` reads and validates `config/config.yaml` into a `ProjectConfig`
   (data, features as `FeatureConfig`, model with `tuned` per family and `final`, backtest, and the
   optional `odds` as `OddsConfig`: without the section `odds` is `None` and there are no odds, not
@@ -76,14 +65,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   `write_json_if_changed` ignores `generated_at` and `run`, so a scheduled run without new data
   changes nothing and therefore commits nothing. Increase `schema_version` when a JSON field is
   removed or renamed (the contract is in [usage.md](usage.md#json-format-contract-for-a-website)).
-- `readme.py`: `update_readme` (`f1 readme`) updates the two automatic blocks in `README.md`,
-  between `<!-- prediction:start -->` and `<!-- prediction:end -->` (top 3 of the latest pre-race
-  prediction, with a `Result` column from `output/prediction_history.json` once that race has been
-  scored) and between `<!-- score:start -->` and `<!-- score:end -->` (position score of the
-  latest scored race and the average). A block without a source stays as it is; the file is only
-  rewritten when a block changes, and line endings are preserved
-  ([usage.md](usage.md#readme-blocks-f1-readme)). `format_top` adds a `Win chance` column after
-  `Qualifying` when the prediction has `win_probability` (`format_percent` of `models/predict.py`).
+- `readme.py`: `update_readme` (`f1 readme`) updates the two automatic blocks in `README.md`
+  (prediction top 3 and position score; behaviour in [usage.md](usage.md#readme-blocks-f1-readme)).
 
 #### `data/`
 
