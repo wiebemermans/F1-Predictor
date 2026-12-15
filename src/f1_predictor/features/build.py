@@ -79,10 +79,11 @@ class FeatureConfig:
     form_windows: tuple[int, ...] = (3, 5)
     rate_window: int = 10
     circuit_shrinkage: float = 3.0
-    elo_k_driver: float = 32.0
-    elo_k_team: float = 32.0
+    # Chosen by the Elo stage of `f1 tune` (`f1 tune --elo-only`, see docs/model.md).
+    elo_k_driver: float = 16.0
+    elo_k_team: float = 64.0
     elo_reversion_driver: float = 0.25
-    elo_reversion_team: float = 0.25
+    elo_reversion_team: float = 0.5
 
     def __post_init__(self) -> None:
         # Lists (e.g. from YAML) become tuples, so the config stays immutable.

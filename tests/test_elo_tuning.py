@@ -463,7 +463,11 @@ def test_tune_elo_only_tells_which_values_to_copy_when_the_config_differs(stub_e
         "The Elo rule chooses k_driver 64, k_team 16, reversion_driver 0.5, reversion_team 0"
         in (message)
     )
-    assert "has 32, 32, 0.25, 0.25" in message
+    configured = load_config().features.elo_params
+    assert (
+        f"has {configured.k_driver:g}, {configured.k_team:g}, "
+        f"{configured.reversion_driver:g}, {configured.reversion_team:g}"
+    ) in message
     assert "features section" in message
     assert (
         "elo_k_driver: 64\n  elo_k_team: 16\n  elo_reversion_driver: 0.5\n  elo_reversion_team: 0"
