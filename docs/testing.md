@@ -40,13 +40,16 @@ One file per module area; read the file for the details.
 | `test_explore.py` | the exploration report and the CSVs it writes |
 | `test_evaluation.py` | metrics, the position score, baselines, the walk-forward backtest, Ridge |
 | `test_features.py` | every feature group, team lineage, `retirement_mask`, leakage tests, the feature table and `f1 features` |
-| `test_models.py` | the `RacePredictor` contract and `score(race)` for every family (both labels, with `half_life`), XGBoost models, recency weights, the classified label, thread counts, feature importance |
+| `test_elo.py` | the Elo rating (`features/elo.py`), the `elo` feature group and `EloPredictor` |
+| `test_models.py` | the `RacePredictor` contract and `score(race)` for every baseline and family (both labels, with `half_life`), XGBoost models, recency weights, the classified label, thread counts, feature importance |
 | `test_odds.py` | the Monte Carlo simulation (identities, determinism, retirement rate), `race_odds`, `OddsConfig` |
 | `test_odds_evaluation.py` | the odds metrics (Brier, log loss, reliability, `qualifying_lookup`, summary, `select_odds`) |
 | `test_odds_backtest.py` | `walk_forward_folds`, `run_odds_tuning`, `run_odds_backtest`, `odds_payload` |
-| `test_model_selection.py` | `summarize_backtest`, `ModelSpec`, the tuning grid and selection rules, both tuning stages, parallel tuning and resume, the two `config.yaml` guard tests, `model_comparison.json`, the CLI of `backtest`, `tune`, `train` |
+| `test_elo_tuning.py` | the Elo tuning stage: the 225 candidates, `EloBacktest` against `run_backtest`, `run_elo_tuning`, `select_elo`, `f1 tune --elo-only` |
+| `test_model_selection.py` | `summarize_backtest`, `ModelSpec`, the tuning grid and selection rules, the tuning stages, parallel tuning and resume, the three `config.yaml` guard tests, `model_comparison.json`, the CLI of `backtest`, `tune`, `train` |
 | `test_predict.py` | `predict_race` (equals the backtest fold), the JSON contract, `latest.json`, write rules, odds in the prediction, `f1 predict` |
 | `test_history.py` | `f1 evaluate`: scores against the result, the position score, the history file |
+| `test_elo_ratings.py` | `f1 elo`: the ratings after the latest race, the JSON written to `output/elo_ratings.json`, the terminal table |
 | `test_readme.py` | `f1 readme`: both blocks, the `Result` and `Win chance` columns, line endings, marker errors |
 | `test_workflows.py` | the workflows in `.github/workflows/`: existing commands and options, schedules, concurrency, guards of `tune.yml` |
 | `test_config.py` | reading and validating the config (including `half_life`, `label` and `odds`), `--config`, the hint to `f1 fetch` |
@@ -56,7 +59,7 @@ One file per module area; read the file for the details.
 
 [`tests/test_pipeline.py`](../tests/test_pipeline.py) runs the commands the way a new user would
 (`fetch`, `features`, the three backtest suites, `train`, `predict` for a race already run and for
-an upcoming race, `evaluate`, `readme`) through the real CLI, with a temporary `config.yaml` and
+an upcoming race, `evaluate`, `elo`, `readme`) through the real CLI, with a temporary `config.yaml` and
 README. Only `JolpicaClient.get` is replaced: it returns pages from
 [`tests/fixtures/jolpica_mini.json`](../tests/fixtures/jolpica_mini.json), which has invented
 drivers and results in the structure of the real API. Three races over two seasons plus one
@@ -96,9 +99,10 @@ three levels:
    [features.md](features.md#leakage-tests)). Changing the result and final grid of race N does not
    change the features of race N; leaving out races after N changes nothing; the result of a
    teammate in race N does not count. These tests run with all groups enabled, so new groups fall
-   under them automatically.
-2. **Predictors** ([`test_models.py`](../tests/test_models.py)). Every `RacePredictor`, so both
-   baselines and every family in `MODEL_FAMILIES`, must meet the same contract. The prediction stays
+   under them automatically; the `elo` group is one of them.
+2. **Predictors** ([`test_models.py`](../tests/test_models.py)). Every `RacePredictor`, so all three
+   baselines (`EloPredictor` included) and every family in `MODEL_FAMILIES`, must meet the same
+   contract. The prediction stays
    identical when the label columns of the race are missing, and so does the `score` of every family
    (the input of the odds). The ranks are unique 1..n with the index of the race. The input stays
    untouched. A new model family falls under it automatically.
@@ -108,9 +112,11 @@ three levels:
    ([`test_predict.py`](../tests/test_predict.py)); the same holds for its odds
    (`test_predict.py`, `test_odds.py`).
 
-In addition, `test_configured_models_follow_from_the_selection_rules` and
-`test_configured_odds_follow_from_the_selection_rules` check that `config/config.yaml` follows from
-the committed tuning CSVs (validation races only). These are the only tests that read them.
+In addition, `test_configured_models_follow_from_the_selection_rules`,
+`test_configured_odds_follow_from_the_selection_rules` and
+`test_configured_elo_follows_from_the_selection_rules` check that `config/config.yaml` follows from
+the committed tuning CSVs (validation races only; the Elo check reads `elo_tuning.csv`). These are
+the only tests that read them.
 
 ## CI
 

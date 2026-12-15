@@ -35,10 +35,12 @@ means no odds.
 |---|---|---|---|
 | `data.start_season` | `2014` | integer from 1950 | first season for `f1 fetch` |
 | `data.end_season` | `null` | `null` or integer ≥ `start_season` | last season for `f1 fetch`; `null` is the current calendar year |
-| `features.groups` | all seven groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate`, `quali_pace` | which feature groups are built; must contain at least the groups of every model in `model.tuned`. `quali_pace` (gap to pole) is only used by the feature sets ending in `_quali_pace` ([model.md](model.md#model-variants)) |
+| `features.groups` | all eight groups | `starting_position`, `driver_form`, `team_form`, `championship`, `circuit_history`, `teammate`, `quali_pace`, `elo` | which feature groups are built; must contain at least the groups of every model in `model.tuned`. `quali_pace` (gap to pole) is only used by the feature sets ending in `_quali_pace` ([model.md](model.md#model-variants)). `elo` is measured in the feature backtest ([features.md](features.md#elo)) |
 | `features.form_windows` | `[3, 5]` | unique positive integers | windows (in races) for driver and team form |
 | `features.rate_window` | `10` | positive integer | window for the retirement rate and the teammate win rate |
 | `features.circuit_shrinkage` | `3.0` | finite number ≥ 0 | shrinkage of the circuit deviation toward 0 when history is short |
+| `features.elo_k_driver`, `features.elo_k_team` | the tuned values | finite number above 0 | K-factor of the Elo rating: how far one race moves a driver and a team rating ([features.md](features.md#elo)). Also used by the `elo` baseline and `f1 elo` |
+| `features.elo_reversion_driver`, `features.elo_reversion_team` | the tuned values | finite number from 0 to 1 | share of the distance to 1500 that a rating loses at a season start |
 | `model.final` | (required) | a family from `model.tuned` | final model for `f1 train` and `f1 predict` |
 | `model.tuned.<family>` | (required) | `ridge`, `xgb_regressor`, `xgb_ranker`, `xgb_ranker_ndcg` | the chosen configuration per model family; `f1 backtest` compares them with the baselines |
 | `model.tuned.<family>.feature_set` | `all` | `all`, `upto_championship`, `all_quali_pace`, `upto_championship_quali_pace` | feature set of the model ([model.md](model.md#model-variants)) |
@@ -68,11 +70,18 @@ chosen, why they belong to the final model and the fixed simulations and seed ar
 [model.md](model.md#odds-monte-carlo). `f1 tune` reports whether the section follows the rule; copying
 is done by hand. The test `test_configured_odds_follow_from_the_selection_rules` checks it.
 
+**The Elo values in `features`.** The four `elo_*` fields come from the Elo stage
+`f1 tune --elo-only` (`output/backtests/elo_tuning.csv`, [model.md](model.md#elo-rating)). That
+stage reports whether the configuration follows the rule; copying is done by hand, and the defaults
+of `FeatureConfig` stay equal to the configured values. The test
+`test_configured_elo_follows_from_the_selection_rules` checks it. Run the Elo stage before the
+grid, because the feature table of the grid uses the configured Elo values.
+
 ## Commands
 
 General options go before the command: `--config`/`-c` (configuration file) and `--verbose`/`-v`
 (debug logging). Status messages and errors go to stderr via logging; only the tables of
-`f1 predict` and `f1 evaluate` go to stdout. On an error, each command ends with exit code 1;
+`f1 predict`, `f1 evaluate` and `f1 elo` go to stdout. On an error, each command ends with exit code 1;
 invalid or missing options give exit code 2. `f1 predict --next` without a race to predict is not an
 error (exit code 0).
 
@@ -81,12 +90,14 @@ error (exit code 0).
 | `f1 fetch [--start Y] [--end Y] [--force]` | fetches seasons from Jolpica to `data/raw/` ([data_schema.md](data_schema.md#fetching)) |
 | `f1 features` | builds `data/processed/features.parquet` |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned`. The default suite also scores the odds of the final model against the `qualifying_lookup` reference (with an `odds` section): `backtest_odds.csv`, `odds_comparison.csv`, `odds_reliability.csv` and the `odds` block of `model_comparison.json` ([evaluation.md](evaluation.md#odds-metrics)) |
+| `f1 tune --elo-only` | only the Elo stage: scores the 225 Elo parameter sets as the Elo baseline on the validation races 2015–2021 and writes `elo_tuning.csv`; reports whether the `elo_*` values in `features` follow the rule (about 10 minutes, one process). Not part of a plain `f1 tune`; cannot be combined with `--half-life-only` or `--odds-only` (exit code 2) |
 | `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only\|--odds-only]` | tuning grid on the validation races 2015–2021, then the second stage (recency weights, `half_life`), then the third stage (temperature and retirement option of the odds for the final model, `odds_tuning.csv`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). `--half-life-only` runs the second and third stage on the recorded `model_tuning.csv`; `--odds-only` only the third stage on the recorded `model_tuning.csv` and `model_tuning_half_life.csv` (both fail if a file is missing; the two options cannot be combined, exit code 2). Durations: [model.md](model.md#reproducing) |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance |
 | `f1 predict --season Y --round R` | predicts one race after qualifying |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing |
 | `f1 evaluate` | puts every pre-race prediction next to the result (with the position score), writes `output/prediction_history.json` and shows a table per driver for the last race |
 | `f1 readme` | updates the two blocks in `README.md`: the top 3 of the latest pre-race prediction (with the result of each driver once the race has been scored) and the position score of the previous race with the average |
+| `f1 elo` | the driver and team Elo ratings after the latest race: writes `output/elo_ratings.json` and shows the top 10 |
 
 The data exploration is not an `f1` command: `uv run python -m f1_predictor.evaluation.explore`
 reads `data/raw/`, writes the analysis CSVs to `output/exploration/` and the report to
@@ -104,6 +115,8 @@ uv run f1 tune --power high                # high: 8 workers x 1 thread
 uv run f1 tune --workers 6 --threads 2     # your own setting; overrides the preset
 uv run f1 tune --resume                    # continue an interrupted run
 uv run f1 tune --odds-only                 # only the odds stage, on the recorded tuning CSVs
+uv run f1 tune --elo-only                  # only the Elo stage: output/backtests/elo_tuning.csv
+uv run f1 elo                              # Elo ratings after the latest race
 uv run f1 -v predict --season 2026 --round 22
 uv run f1 predict --next                   # the next race, if qualifying has been processed
 uv run f1 evaluate                         # pre-race predictions against the result
@@ -282,8 +295,8 @@ the `Result` column normally appears in the latter
 
 The CSVs are grouped in `output/backtests/` (backtests, tuning, model comparison and feature
 importance) and `output/exploration/` (the data exploration). The JSON files that a website reads
-stay at the top of `output/`: `predictions/`, `model_comparison.json` and
-`prediction_history.json`.
+stay at the top of `output/`: `predictions/`, `model_comparison.json`, `prediction_history.json`
+and `elo_ratings.json`.
 
 | File | Command | In git | Content |
 |---|---|---|---|
@@ -300,6 +313,8 @@ stay at the top of `output/`: `predictions/`, `model_comparison.json` and
 | `output/backtests/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
 | `output/backtests/model_tuning_half_life.csv` | `tune` | yes | the same columns for the second stage: the winner per family with and without `half_life` ([model.md](model.md#second-stage-recency-weights)) |
 | `output/backtests/odds_tuning.csv` | `tune` | yes | the third stage: one row per candidate temperature and retirement option (42) for the final model on the validation races: `model`, `retirement`, `multiplier`, `temperature`, `score_spread`, `races`, the Brier scores, `log_loss_win` and `winner_probability` ([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)) |
+| `output/backtests/elo_tuning.csv` | `tune --elo-only` | yes | the Elo stage: one row per Elo parameter set (225) on the validation races: `model` (e.g. `elo_kd32_kt16_rd0.25_rt0`), `k_driver`, `k_team`, `reversion_driver`, `reversion_team`, `races`, the mean metrics and `delta_mae`, `delta_mae_se` against the qualifying order ([model.md](model.md#elo-rating)) |
+| `output/elo_ratings.json` | `elo` | yes | driver and team Elo ratings after the latest race, with the course over the latest season |
 | `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
 | `output/backtests/model_feature_importance.csv` | `train` | yes | feature importance of the final model |
 | `output/exploration/quality_summary.csv` | `explore` module | yes | dataset quality: row counts, missing values, domain check, Spearman of grid and finish |
@@ -498,8 +513,52 @@ that group; those are the `classified_*` fields. Without scored races, the file 
 an empty `summary` and `races`.
 
 The history stayed `schema_version` 1: `position_score`, `not_classified`, `status`, the
-`classified_*` fields and the odds fields were added, nothing was renamed. A history that was written before the
-position score does not have those fields yet; the next `f1 evaluate` rewrites it completely.
+`classified_*` fields and the odds fields were added, nothing was renamed. A history that was
+written before the position score does not have those fields yet; the next `f1 evaluate` rewrites
+it completely.
+
+### Elo ratings: `output/elo_ratings.json`
+
+The driver and team Elo ratings after the latest race with a result, written by `f1 elo`
+(`post-race.yml` runs it after every race). Shortened example (the figures are invented):
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T06:12:40+00:00",
+  "after_race": {"season": 2026, "round": 23, "race_name": "Abu Dhabi Grand Prix", "date": "2026-12-06"},
+  "params": {"k_driver": 32.0, "k_team": 32.0, "reversion_driver": 0.25, "reversion_team": 0.25, "initial": 1500.0, "scale": 400.0},
+  "drivers": [
+    {"driver_id": "russell", "driver_code": "RUS", "constructor_id": "mercedes", "driver_rating": 1531.2, "team_rating": 1588.4, "strength": 3119.6, "rank": 1, "change": 4.1, "races": 151}
+  ],
+  "teams": [
+    {"team": "mercedes", "constructor_id": "mercedes", "rating": 1588.4, "rank": 1, "change": 6.3}
+  ],
+  "history": [
+    {"season": 2026, "round": 1, "race_name": "Australian Grand Prix", "drivers": [{"driver_id": "russell", "strength": 3101.7}], "teams": [{"team": "mercedes", "rating": 1570.2}]}
+  ],
+  "run": {}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `after_race` | the latest race in the data: the ratings include its result |
+| `params` | the four Elo values from the `features` section, the start rating `initial` and the `scale` (a difference of 400 is a win chance of 10 to 1) |
+| `drivers` | every driver of the latest season, sorted by `rank` |
+| `drivers[].driver_rating` | `D`: the driver relative to the car; 1500 is average |
+| `drivers[].team_rating` | `T` of the team the driver raced for in their latest race of the season |
+| `drivers[].strength` | `D + T`, the expected strength in the next race. The prediction order of the `elo` baseline. `rank` 1 is the highest strength; ties are sorted on `driver_id` |
+| `drivers[].change` | how much the latest race moved `strength`; 0 for a driver who was not in it, also if the team rating moved |
+| `drivers[].races` | the number of races in the data in which the driver was classified, so took part in the duels |
+| `teams` | every team lineage of the latest season, sorted by `rank`. `team` is the lineage id (the id the lineage has in the 2014 data, e.g. `force_india` for Aston Martin) and `constructor_id` the id of its latest race; show the latter |
+| `history` | per race of the latest season, in order: the strength of every participant and the rating of every team after that race, for a chart |
+
+- Ratings and changes are rounded to one decimal. `rank` and `change` come from the unrounded
+  values, so `strength` can differ from `driver_rating + team_rating` by up to 0.15.
+- The ratings stand after the latest race. At the start of the next season every rating first
+  moves back towards 1500 (the reversion); the file does not show that step.
+- The method is in [features.md](features.md#elo).
 
 ## Provenance and reproducibility
 

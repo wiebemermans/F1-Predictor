@@ -31,8 +31,8 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   - `backtests/`: the CSVs of the backtests, the tuning, the model comparison, the odds and the
     feature importance.
   - `exploration/`: the CSVs of the data exploration.
-  - `model_comparison.json` and `prediction_history.json` stay at the top, next to
-    `predictions/`: together they are the JSON that a website reads.
+  - `model_comparison.json`, `prediction_history.json` and `elo_ratings.json` stay at the top,
+    next to `predictions/`: together they are the JSON that a website reads.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
   `docs/history/` archives finished roadmap phases and earlier experiments.
 - `tests/`: offline tests with synthetic data, one file per module area;
@@ -48,7 +48,7 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 ### `src/f1_predictor/`
 
 - `cli.py`: the Typer commands `f1 fetch`, `features`, `backtest`, `tune`, `train`, `predict`,
-  `evaluate` and `readme` (what each does: [usage.md](usage.md#commands)). Only the CLI reads
+  `evaluate`, `readme` and `elo` (what each does: [usage.md](usage.md#commands)). Only the CLI reads
   the configuration; library functions receive explicit arguments. `POWER_PRESETS` holds the
   workers × threads of `f1 tune --power`; the CLI also manages the `f1 tune` checkpoint folder.
 - `config.py`: `load_config` reads and validates `config/config.yaml` into a `ProjectConfig`
@@ -56,7 +56,7 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   optional `odds` as `OddsConfig`: without the section `odds` is `None` and there are no odds, not
   defaults). Unknown keys are rejected.
 - `paths.py`: all paths (`CONFIG_PATH`, `README_PATH`, `RAW_DIR`, `CACHE_DIR`,
-  `TUNING_CHECKPOINT_DIR`, `PROCESSED_DIR`, `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`). Use these
+  `TUNING_CHECKPOINT_DIR`, `PROCESSED_DIR`, `OUTPUT_DIR`, `BACKTESTS_DIR`, `EXPLORATION_DIR`, `PREDICTIONS_DIR`, `HISTORY_PATH`, `ELO_PATH`). Use these
   constants instead of relative paths. Default values such as `data_dir=RAW_DIR` are fixed at import
   time, so tests pass explicit paths.
 - `runinfo.py`: the provenance of a run (git commit and `dirty` flag, package versions and
@@ -67,6 +67,9 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   removed or renamed (the contract is in [usage.md](usage.md#json-format-contract-for-a-website)).
 - `readme.py`: `update_readme` (`f1 readme`) updates the two automatic blocks in `README.md`
   (prediction top 3 and position score; behaviour in [usage.md](usage.md#readme-blocks-f1-readme)).
+- `elo_ratings.py`: `f1 elo` reports the driver and team Elo ratings after the latest race
+  (`elo_ratings_payload`, `write_elo_ratings` to `output/elo_ratings.json`, `format_elo_ratings`
+  for the terminal). The rating itself is in `features/elo.py`.
 
 #### `data/`
 
@@ -84,10 +87,13 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 #### `features/`
 
-- `groups.py`: one function per feature group, plus the shared `retirement_mask`. `TEAM_LINEAGE`
-  maps renamed, taken-over and returning team ids to the lineage root (the id the lineage has in
-  the 2014 data); `team_form` groups by lineage, so a renamed team keeps its history
-  ([features.md](features.md#team_form)).
+- `groups.py`: one function per feature group, plus the shared `retirement_mask` and
+  `team_lineage`. `TEAM_LINEAGE` maps renamed, taken-over and returning team ids to the lineage
+  root (the id the lineage has in the 2014 data); `team_form` and the Elo rating group by lineage,
+  so a renamed team keeps its history ([features.md](features.md#team_form)).
+- `elo.py`: the combined driver + team Elo rating (`EloParams`, `EloState`, `elo_pre_race`,
+  `elo_state`, `race_strength`) and the feature group `elo` (`elo_driver`, `elo_team`,
+  `elo_expected_share`); the method is in [features.md](features.md#elo).
 - `build.py`: `FeatureConfig`, `build_features`, `feature_columns` and `write_feature_table`.
   Models read only the columns from `feature_columns(config)`; the leakage tests in
   `tests/test_features.py` run with all groups enabled, so new groups fall under them
@@ -95,10 +101,12 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 
 #### `models/`
 
-- `baselines.py`: the `RacePredictor` protocol and the two baselines. `fit(train_df)` returns the
-  predictor and `predict(race_df)` a `pd.Series` with unique ranks 1..n and the same index as
-  `race_df`. Every model follows this protocol; the contract test in `tests/test_models.py` runs
-  for both baselines and every family in `MODEL_FAMILIES`. The families (not the baselines) also
+- `baselines.py`: the `RacePredictor` protocol and the two simple baselines. `fit(train_df)`
+  returns the predictor and `predict(race_df)` a `pd.Series` with unique ranks 1..n and the same
+  index as `race_df`. Every model follows this protocol; the contract test in
+  `tests/test_models.py` runs for all baselines and every family in `MODEL_FAMILIES`.
+- `elo.py`: `EloPredictor`, the third baseline (`"elo"`): ranks the drivers by their combined
+  driver + team Elo rating, with `fit`, `predict` and `score`. The families (not the baselines) also
   have `score(race)` in `linear.py` and `boosting.py`: a `pd.Series` with the index of the race,
   higher is better (the raw ranker score, or minus the predicted finish for the regression and
   Ridge); `predict` is the order of `score`.
@@ -138,7 +146,12 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   `position_score`; `classified_mask` lives in `models/common.py` and is used here).
 - `backtest.py`: `run_backtest` (walk-forward over `(season, round)`), `walk_forward_folds` (the
   folds `(season, round, train, race)` that `run_backtest` and the odds runs iterate over),
-  `run_baseline_backtest` and `run_feature_backtest` (cumulative feature groups).
+  `BASELINE_FACTORIES` (the baselines, now with `elo`), `run_baseline_backtest` and
+  `run_feature_backtest` (cumulative feature groups).
+- `elo_tuning.py`: the Elo tuning stage (`f1 tune --elo-only`): `elo_candidates` (225 settings of
+  `ELO_K_FACTORS` and `ELO_REVERSIONS`), `EloBacktest` (a fast scorer that equals `run_backtest`
+  of `EloPredictor`), `run_elo_tuning` (validation races only, writes `elo_tuning.csv`) and the
+  rule `select_elo`.
 - `model_selection.py`: `summarize_backtest` (with paired ΔMAE), the tuning grid (every
   configuration without and with `label: classified`, 320 in total; a tuning summary from an older
   grid is rejected with an error to rerun `f1 tune`), `run_model_tuning` (validation seasons only; `workers` configurations at the same time in a loky
