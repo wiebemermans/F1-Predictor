@@ -45,7 +45,7 @@ def test_workflows_only_call_existing_cli_commands_and_options():
                 for flag in re.findall(r"(?<!\S)(--?[\w-]+)", match["args"]):
                     assert flag in options, f"{path.name}: unknown option {flag} in {match[0]}"
 
-    assert {"fetch", "predict", "backtest", "evaluate", "readme", "tune"} <= set(calls)
+    assert {"fetch", "predict", "backtest", "elo", "evaluate", "readme", "tune"} <= set(calls)
 
 
 @pytest.mark.parametrize("name", AUTOMATION)
@@ -126,6 +126,16 @@ def test_tune_workflow_runs_exactly_one_tuning_step_per_input_combination():
         ),
         "uv run f1 tune --odds-only --threads 1": "${{ inputs.odds_only }}",
     }
+
+
+def test_post_race_workflow_updates_the_elo_ratings_after_the_backtests_and_before_the_commit():
+    runs = [step.get("run", "") for step in _steps(_workflow("post-race.yml"))]
+    backtests = max(i for i, run in enumerate(runs) if "f1 backtest" in run)
+    elo = next(i for i, run in enumerate(runs) if "f1 elo" in run)
+    commit = next(i for i, run in enumerate(runs) if "git push" in run)
+
+    assert backtests < elo < commit
+    assert "git add output/" in runs[commit]
 
 
 @pytest.mark.parametrize(
