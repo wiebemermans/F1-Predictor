@@ -19,9 +19,16 @@ broken with the official countback rules.
 - `ChampionshipPointsBaseline`: more earlier race plus sprint points predicts a higher final rank.
   A driver without points in that season gets zero; equal points are sorted alphabetically by
   `driver_id`.
+- `EloPredictor` (`elo`, [`models/elo.py`](../src/f1_predictor/models/elo.py)): a higher
+  combined driver + team Elo strength before the race predicts a higher final rank
+  ([features.md](features.md#elo)). The ratings are built in `fit` from the earlier races only,
+  using their classified finishers; a new season first applies the reversion. Equal strengths are
+  sorted alphabetically by `driver_id`. Unlike the other two it has tuned numbers (K-factors and
+  reversions, chosen on the validation races, [model.md](model.md#elo-rating)), but it ignores the
+  qualifying, so it is a baseline of form alone.
 
-Both predictors provide `fit(train).predict(race)` and return, per input row, a unique predicted
-rank from 1 up to and including the number of participants.
+All three predictors provide `fit(train).predict(race)` and return, per input row, a unique
+predicted rank from 1 up to and including the number of participants.
 
 ## Metrics
 
@@ -104,7 +111,7 @@ with a score.
 
 `run_backtest` sorts by season and round. With the default `min_train_races=20`, the first twenty
 historical races are only training history; from the next race onwards, each race is scored
-separately. Each predictor gets only races that were run strictly earlier. Both baselines use
+separately. Each predictor gets only races that were run strictly earlier. All baselines use
 identical test races.
 
 Generate the CSV from the available parquet files:
@@ -173,7 +180,7 @@ The results are in [model.md](model.md#results).
 
 ## Results
 
-The scores of both baselines are shown next to those of the models, on exactly the same races, in
+The scores of the baselines are shown next to those of the models, on exactly the same races, in
 [model.md](model.md#comparison-with-the-baselines). `output/backtests/backtest_baselines.csv` has
 the scores per race and baseline; `output/model_comparison.json` and
 `output/backtests/model_comparison.csv` summarize them and are updated after every race. The odds

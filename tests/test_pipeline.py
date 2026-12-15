@@ -1,9 +1,9 @@
 """Integration test: the full CLI pipeline on a mini dataset of three races that have been run.
 
-`f1 fetch` -> `features` -> `backtest` (all suites) -> `train` -> `predict` -> `evaluate`,
-as a new user runs them (see docs/usage.md). In addition a race weekend as the
+`f1 fetch` -> `features` -> `backtest` (all suites) -> `elo` -> `train` -> `predict` ->
+`evaluate`, as a new user runs them (see docs/usage.md). In addition a race weekend as the
 workflows run through it automatically (docs/automation.md): `predict --next` and `readme` at
-different moments, the result that comes in, the backtests and `evaluate`. Jolpica is
+different moments, the result that comes in, the backtests, `elo` and `evaluate`. Jolpica is
 replaced by the fixture `tests/fixtures/jolpica_mini.json` and all paths point to a
 temporary folder; otherwise the real code runs. Every run happens once per module, the tests
 each check one step.
@@ -29,6 +29,8 @@ from f1_predictor.data import fetch as fetch_module
 from f1_predictor.data.calendar import race_to_predict
 from f1_predictor.data.fetch import fetch_seasons
 from f1_predictor.data.jolpica import PAGE_LIMIT, JolpicaClient
+from f1_predictor.data.load import load_all_results
+from f1_predictor.elo_ratings import write_elo_ratings
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
 from f1_predictor.evaluation.history import evaluate_predictions, write_prediction_history
 from f1_predictor.evaluation.model_selection import run_model_backtest, write_comparison_json
@@ -69,6 +71,7 @@ COMMANDS = [
     ["backtest", "--suite", "baselines"],
     ["backtest", "--suite", "features"],
     ["backtest"],
+    ["elo"],
     ["train"],
     ["predict", "--season", "2024", "--round", "1"],  # already run: retrospective prediction
     ["predict", "--season", "2024", "--round", "2"],  # after qualifying, before the race
@@ -177,6 +180,10 @@ def _redirects(raw_dir: Path, processed_dir: Path, output_dir: Path, client) -> 
         ),
         "write_comparison_json": partial(
             write_comparison_json, output_path=output_dir / "model_comparison.json"
+        ),
+        "load_all_results": partial(load_all_results, raw_dir=raw_dir),
+        "write_elo_ratings": partial(
+            write_elo_ratings, output_path=output_dir / "elo_ratings.json"
         ),
         "train_final_model": partial(
             train_final_model,
@@ -329,7 +336,7 @@ def test_backtests_score_every_model_on_the_same_races(pipeline):
             assert races == TEST_RACES, f"{name}: {model}"
 
     tuned = {spec.name for spec in pipeline.project.model.tuned.values()}
-    expected_models = {"qualifying_position", "championship_points", *tuned}
+    expected_models = {"qualifying_position", "championship_points", "elo", *tuned}
     models = pd.read_csv(backtests_dir / "backtest_models.csv")
     assert set(models["model"]) == expected_models
 
@@ -444,6 +451,21 @@ def test_evaluate_skips_retrospective_and_unraced_predictions(pipeline):
     assert pipeline.stdout["evaluate"].startswith("No pre-race predictions")
 
 
+def test_elo_writes_the_ratings_after_the_latest_race_that_has_been_run(pipeline):
+    elo = strict_json(pipeline.output_dir / "elo_ratings.json")
+
+    # 2024-2 was only qualified: the latest race with a result is 2024-1.
+    assert (elo["after_race"]["season"], elo["after_race"]["round"]) == (2024, 1)
+    assert elo["params"]["k_driver"] == pipeline.project.features.elo_k_driver
+    drivers = elo["drivers"]
+    assert [row["rank"] for row in drivers] == list(range(1, len(drivers) + 1))
+    assert {row["driver_id"] for row in drivers} == set(
+        pd.read_parquet(pipeline.raw_dir / "results_2024.parquet")["driver_id"]
+    )
+    assert [(entry["season"], entry["round"]) for entry in elo["history"]] == [(2024, 1)]
+    assert pipeline.stdout["elo"].startswith(f"Elo ratings after {elo['after_race']['race_name']}")
+
+
 def test_readme_shows_the_upcoming_race_not_the_retrospective_one(pipeline):
     text = (pipeline.output_dir.parent / "README.md").read_text(encoding="utf-8")
 
@@ -459,6 +481,7 @@ def test_readme_shows_the_upcoming_race_not_the_retrospective_one(pipeline):
 
 @dataclass
 class WeekendRun:
+    raw_dir: Path
     output_dir: Path
     client: FixtureClient
     stdout: dict[str, str]
@@ -530,11 +553,13 @@ def weekend(tmp_path_factory) -> WeekendRun:
         run("backtest baselines", ["backtest", "--suite", "baselines"])
         run("backtest features", ["backtest", "--suite", "features"])
         run("backtest", ["backtest"])
+        run("elo", ["elo"])
         run("evaluate", ["evaluate"])
         # Like post-race.yml: after `evaluate`, `readme` updates the score block.
         run("evaluate: readme", ["readme"])
 
     return WeekendRun(
+        raw_dir=raw_dir,
         output_dir=output_dir,
         client=client,
         stdout=stdout,
@@ -642,6 +667,25 @@ def test_evaluate_scores_the_pre_race_prediction_against_the_result(weekend):
     models = pd.read_csv(weekend.output_dir / "backtests" / "backtest_models.csv")
     assert (2024, 2) in set(zip(models["season"], models["round"], strict=True))
     assert models["position_score"].notna().all()
+
+
+def test_elo_ratings_follow_the_race_that_came_in(weekend):
+    elo = strict_json(weekend.output_dir / "elo_ratings.json")
+
+    # The workflow runs `f1 elo` after the backtests: the new race 2024-2 is in the ratings.
+    assert (elo["after_race"]["season"], elo["after_race"]["round"]) == (2024, 2)
+    assert [entry["round"] for entry in elo["history"]] == [1, 2]
+    # gus won the race.
+    drivers = {row["driver_id"]: row for row in elo["drivers"]}
+    assert drivers["gus"]["change"] > 0
+    # `races` counts the classified results of all seasons: eli retired ("R") in 2024-2.
+    raw = pd.concat(pd.read_parquet(path) for path in weekend.raw_dir.glob("results_*.parquet"))
+    classified = raw[raw["position_text"].str.fullmatch(r"\d+")].groupby("driver_id").size()
+    assert {row["driver_id"]: row["races"] for row in elo["drivers"]} == {
+        driver: int(classified.get(driver, 0)) for driver in drivers
+    }
+    assert drivers["eli"]["races"] < len(raw[raw["driver_id"] == "eli"])
+    assert weekend.stdout["elo"].startswith("Elo ratings after Bravo Grand Prix 2024")
 
 
 def _without_last_column(line: str) -> str:

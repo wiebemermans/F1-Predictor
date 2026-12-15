@@ -152,6 +152,8 @@ def test_end_season_defaults_to_current_year():
         (_raw(data={"start_season": 1900}), "start_season"),
         (_raw(backtest={"min_train_races": -1}), "min_train_races"),
         (_raw(features={"groups": ["unknown"]}), "Unknown feature groups"),
+        (_raw(features={"elo_k_driver": 0}), "features.*elo_k_driver"),
+        (_raw(features={"elo_reversion_team": 1.5}), "features.*elo_reversion_team"),
         (_raw(features={"groups": ["starting_position"]}), "features.groups lacks"),
         ({"model": {"tuned": MODEL["tuned"]}}, "required key: final"),
         ({"model": {"final": "lasso", "tuned": MODEL["tuned"]}}, "final .*lasso"),
@@ -307,6 +309,7 @@ def test_cli_fetch_rejects_start_after_end(monkeypatch):
         (["train"], "train_final_model"),
         (["predict", "--season", "2026", "--round", "1"], "predict_race"),
         (["evaluate"], "evaluate_predictions"),
+        (["elo"], "load_all_results"),
     ],
 )
 def test_cli_points_to_fetch_when_raw_data_is_missing(args, function, monkeypatch, caplog):

@@ -50,13 +50,16 @@ are the same as in that file.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `groups` | all seven groups | enabled feature groups; the column order is fixed |
+| `groups` | all eight groups | enabled feature groups; the column order is fixed |
 | `form_windows` | `(3, 5)` | windows (number of races) for driver and team form |
 | `rate_window` | `10` | window for the retirement rate and the teammate comparison |
 | `circuit_shrinkage` | `3.0` | k in the shrinkage of the circuit feature; higher pulls harder towards 0 |
+| `elo_k_driver`, `elo_k_team` | tuned, see [`elo`](#elo) | K-factor: how far one race moves a driver and a team rating |
+| `elo_reversion_driver`, `elo_reversion_team` | tuned | share of the distance to 1500 a rating loses at a season start (0–1) |
 
-Unknown or duplicate groups, empty, duplicate or non-positive windows, and a negative or
-infinite shrinkage raise a `ValueError`.
+Unknown or duplicate groups, empty, duplicate or non-positive windows, a negative or
+infinite shrinkage, a K-factor that is not a finite number above 0 and a reversion outside 0–1
+raise a `ValueError`.
 
 ## Features per group
 
@@ -159,6 +162,44 @@ The feature sets `all_quali_pace` and `upto_championship_quali_pace` contain thi
 2026-12-09 Ridge and the XGBoost regression used it; since the Linux tune no configured model
 does ([model.md](model.md#tuning-result)).
 
+### `elo`
+
+| Column | Meaning | Source | Available | Missing |
+|---|---|---|---|---|
+| `elo_driver` | the driver rating `D` before race N | `finish_position`, `position_text`, `status` of earlier races | before race N | 1500 for a driver without classified earlier races |
+| `elo_team` | the team rating `T` of the team's lineage before race N | same, plus `constructor_id` | before race N | 1500 for a new lineage |
+| `elo_expected_share` | the mean Elo probability that the driver beats each of the other participants of race N, from the strengths `D + T` | the ratings above and the entry list of race N | after qualifying | 0.5 in a field of one; never empty |
+
+One combined rating in [`elo.py`](../src/f1_predictor/features/elo.py): a driver's strength in a
+race is `s = D + T`, the driver plus the car.
+
+- **Duels.** After each race every pair of classified drivers (the definition of the
+  [position score](evaluation.md#position-score), `classified_mask`) is one duel, won by the
+  driver ahead. Driver `i` gets `wins_i`, the number of classified drivers behind, against
+  `expected_i = Σ_j 1 / (1 + 10^((s_j − s_i) / 400))`. The surprise is
+  `(wins_i − expected_i) / (m − 1)` for m classified drivers.
+- **Update.** `D_i` moves by `elo_k_driver × surprise_i`. The team's `T` moves by
+  `elo_k_team ×` the summed surprise of its classified drivers. All surprises use the strengths
+  from before the race, so the update is zero-sum and the mean stays 1500.
+- **Teammates.** In a duel between teammates the team part cancels: the two surprises sum to zero
+  for the team, so only the driver ratings move. `D` therefore means "better or worse than the
+  car", and `T` carries the car.
+- **Not classified.** Retirements, non-starters and disqualifications neither win nor lose: their
+  ratings stay, as with `label: classified` ([model.md](model.md#hyperparameters)). A race with
+  fewer than two classified drivers changes nothing (also a race whose result is not known yet).
+- **Season start.** Before the first race of a season every known rating moves back towards 1500:
+  `R ← 1500 + (1 − r)(R − 1500)`, with `elo_reversion_driver` for drivers and
+  `elo_reversion_team` for teams.
+- **Team lineage.** `T` follows the lineage of `TEAM_LINEAGE`, as in [`team_form`](#team_form),
+  so a renamed team keeps its rating. A wrong entry that links two teams of the same race is
+  rejected with an error.
+- **Parameters.** The four numbers were chosen on the validation races
+  ([model.md](model.md#elo-rating)).
+
+The same ratings drive the Elo predictor, the third baseline, and the ratings file of `f1 elo`
+([usage.md](usage.md)). The ratings start in 2014, the first season of the data, so they have
+one season to settle before the first validation race (2015 round 2).
+
 ## Special cases
 
 - The raw data stays unchanged: `build_features` returns a new table with the same index and row
@@ -170,6 +211,9 @@ does ([model.md](model.md#tuning-result)).
   `quali_gap_pct` is empty for the whole race (42 rows).
 - Pit-lane starts (`grid = 0`) play no role, because `grid` is not used.
 - Non-starters (DNS) count as retirements; disqualifications do not.
+- The Elo ratings use the position-score definition of classified instead: retirements,
+  non-starters and disqualifications (also a disqualification with a numeric `position_text`) do
+  not duel and keep their ratings. Without earlier classified races a rating is 1500, never empty.
 - Empty historical features (NaN) are not filled in the table; each model decides for itself how
   to handle them. The Ridge measuring instrument fills them with the median of the training fold.
   In the current data, 65 rows have no driver form (the first race of 2014 and debutants) and 26
@@ -204,7 +248,7 @@ uses `RidgeFeaturePredictor` ([`linear.py`](../src/f1_predictor/models/linear.py
 imputation, standardization and Ridge regression (`alpha = 1.0`) on `finish_position`, retrained
 in each walk-forward fold on only earlier races. The predicted finish is converted into a ranking;
 equal predictions are sorted by `driver_id`. The groups are added cumulatively in the fixed order
-of `FeatureConfig`. All experiments and both baselines run in a single `run_backtest` call with
+of `FeatureConfig`. All experiments and the baselines run in a single `run_backtest` call with
 `min_train_races=20`, so on exactly the same races.
 
 ```powershell
@@ -251,6 +295,10 @@ Verdicts, one line each:
   feature backtest is within the noise (at most 0.005 MAE).
 - More history (2010–2013, 2026-12-10): no clear gain, the data keeps starting in 2014; the team
   lineage also covers the renames of that era.
+- `elo` (driver + team Elo rating, 2026-12-15): in the Ridge feature backtest −0.017 MAE (SE
+  0.010) on all races and −0.030 (0.011) on the validation races. In a re-tune with Elo feature
+  sets every family chose one, but the final model they would give is 0.038 worse in validation
+  MAE than the current one, so by the rule fixed in advance no configured model uses it.
 
 The full conclusions, tables and one-off checks are in
 [history/feature-experiments.md](history/feature-experiments.md).

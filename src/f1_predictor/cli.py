@@ -19,7 +19,10 @@ from f1_predictor.config import ConfigError, ProjectConfig, load_config
 from f1_predictor.data.calendar import race_to_predict
 from f1_predictor.data.fetch import QualifyingNotAvailableError, fetch_seasons
 from f1_predictor.data.jolpica import JolpicaError
+from f1_predictor.data.load import load_all_results
+from f1_predictor.elo_ratings import elo_ratings_payload, format_elo_ratings, write_elo_ratings
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
+from f1_predictor.evaluation.elo_tuning import run_elo_tuning, select_elo
 from f1_predictor.evaluation.history import (
     evaluate_predictions,
     format_history,
@@ -205,6 +208,16 @@ def tune(
             "output/backtests/model_tuning.csv and model_tuning_half_life.csv",
         ),
     ] = False,
+    elo_only: Annotated[
+        bool,
+        typer.Option(
+            "--elo-only",
+            help="Only the Elo stage: scores the 225 Elo parameter sets on the validation races "
+            "and rewrites output/backtests/elo_tuning.csv (about 10 minutes; run it before the "
+            "grid, whose feature table uses the configured Elo values). Not part of a plain "
+            "`f1 tune`; ignores --power, --workers, --threads and --resume",
+        ),
+    ] = False,
     power: Annotated[
         Power,
         typer.Option(
@@ -233,12 +246,25 @@ def tune(
 
     The grid is followed by a second stage that scores the winner per family with and without
     recency weights (half-life) and a third that chooses the temperature of the odds for the
-    final model. The outcome does not depend on --power, --workers or --threads.
+    final model. The outcome does not depend on --power, --workers or --threads. The Elo stage
+    is separate (--elo-only).
     """
+    if elo_only and (half_life_only or odds_only):
+        raise typer.BadParameter(
+            "--elo-only cannot be combined with --half-life-only or --odds-only"
+        )
     if half_life_only and odds_only:
         raise typer.BadParameter("--odds-only cannot be combined with --half-life-only")
     project = _project(ctx)
     min_train_races = project.backtest.min_train_races
+    if elo_only:
+        # Only reads the raw data; the tuning checkpoints of the other stages are left alone.
+        try:
+            elo_summary = run_elo_tuning(min_train_races=min_train_races)
+        except FileNotFoundError as error:
+            _fail(f"{error}. {MISSING_DATA_HINT}")
+        _check_elo_config(ctx.obj, project, elo_summary)
+        return
     preset_workers, preset_threads = POWER_PRESETS[power]
     settings = {
         "workers": preset_workers if workers is None else workers,
@@ -328,6 +354,34 @@ def _check_odds_config(
     )
 
 
+def _check_elo_config(config_path: Path, project: ProjectConfig, elo_summary: pd.DataFrame) -> None:
+    """Warn when the Elo numbers in `features` differ from what the rule picks from the stage."""
+    chosen = select_elo(elo_summary)
+    if chosen == project.features.elo_params:
+        log.info("The Elo configuration follows the selection rule")
+        return
+    current = project.features.elo_params
+    log.warning(
+        "The Elo rule chooses k_driver %g, k_team %g, reversion_driver %g, reversion_team %g, "
+        "but %s has %g, %g, %g, %g. Copy that choice into the features section if you want to "
+        "use it:\n  elo_k_driver: %g\n  elo_k_team: %g\n  elo_reversion_driver: %g\n  "
+        "elo_reversion_team: %g",
+        chosen.k_driver,
+        chosen.k_team,
+        chosen.reversion_driver,
+        chosen.reversion_team,
+        config_path,
+        current.k_driver,
+        current.k_team,
+        current.reversion_driver,
+        current.reversion_team,
+        chosen.k_driver,
+        chosen.k_team,
+        chosen.reversion_driver,
+        chosen.reversion_team,
+    )
+
+
 @app.command()
 def train(ctx: typer.Context) -> None:
     """Train the final model on all races; writes the model, metadata and feature importance."""
@@ -412,3 +466,20 @@ def evaluate(ctx: typer.Context) -> None:
     if payload["races"]:
         typer.echo("")
         typer.echo(format_race(payload["races"][-1]))
+
+
+@app.command()
+def elo(ctx: typer.Context) -> None:
+    """Driver and team Elo ratings after the latest race; writes output/elo_ratings.json."""
+    project = _project(ctx)
+    try:
+        results = load_all_results()
+        payload = elo_ratings_payload(
+            results, project.features.elo_params, run=run_metadata(project)
+        )
+    except FileNotFoundError as error:
+        _fail(f"{error}. {MISSING_DATA_HINT}")
+    except ValueError as error:
+        _fail(str(error))
+    write_elo_ratings(payload)
+    typer.echo(format_elo_ratings(payload))

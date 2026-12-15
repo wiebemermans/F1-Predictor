@@ -45,7 +45,7 @@ def test_workflows_only_call_existing_cli_commands_and_options():
                 for flag in re.findall(r"(?<!\S)(--?[\w-]+)", match["args"]):
                     assert flag in options, f"{path.name}: unknown option {flag} in {match[0]}"
 
-    assert {"fetch", "predict", "backtest", "evaluate", "readme", "tune"} <= set(calls)
+    assert {"fetch", "predict", "backtest", "elo", "evaluate", "readme", "tune"} <= set(calls)
 
 
 @pytest.mark.parametrize("name", AUTOMATION)
@@ -94,6 +94,7 @@ def test_tune_workflow_is_manual_and_only_commits_to_a_feature_branch():
         "output/backtests/model_tuning.csv",
         "output/backtests/model_tuning_half_life.csv",
         "output/backtests/odds_tuning.csv",
+        "output/backtests/elo_tuning.csv",
     ]
     assert added == tuning_csvs
     artifact = next(step for step in steps if step.get("uses", "").startswith("actions/upload"))
@@ -110,22 +111,34 @@ def test_tune_workflow_is_manual_and_only_commits_to_a_feature_branch():
 def test_tune_workflow_runs_exactly_one_tuning_step_per_input_combination():
     workflow = _workflow("tune.yml")
     inputs = _triggers(workflow)["workflow_dispatch"]["inputs"]
-    assert set(inputs) == {"half_life_only", "odds_only"}
+    assert set(inputs) == {"half_life_only", "odds_only", "elo_only"}
     assert all(item["type"] == "boolean" and item["default"] is False for item in inputs.values())
     tune_steps = {
         step["run"]: step["if"] for step in _steps(workflow) if "f1 tune" in step.get("run", "")
     }
-    # Exactly one step runs for every combination of the inputs; with both set, only the odds
-    # stage (`f1 tune` refuses `--odds-only` together with `--half-life-only`).
+    # Exactly one step runs for every combination of the inputs; with several set, the Elo stage
+    # wins over the odds stage, which wins over the half-life stage (`f1 tune` refuses to combine
+    # `--elo-only`, `--odds-only` and `--half-life-only`). A plain run has no Elo stage.
     assert tune_steps == {
         'uv run f1 tune --workers "$(nproc)" --threads 1': (
-            "${{ !inputs.half_life_only && !inputs.odds_only }}"
+            "${{ !inputs.half_life_only && !inputs.odds_only && !inputs.elo_only }}"
         ),
         'uv run f1 tune --half-life-only --workers "$(nproc)" --threads 1': (
-            "${{ inputs.half_life_only && !inputs.odds_only }}"
+            "${{ inputs.half_life_only && !inputs.odds_only && !inputs.elo_only }}"
         ),
-        "uv run f1 tune --odds-only --threads 1": "${{ inputs.odds_only }}",
+        "uv run f1 tune --odds-only --threads 1": "${{ inputs.odds_only && !inputs.elo_only }}",
+        "uv run f1 tune --elo-only": "${{ inputs.elo_only }}",
     }
+
+
+def test_post_race_workflow_updates_the_elo_ratings_after_the_backtests_and_before_the_commit():
+    runs = [step.get("run", "") for step in _steps(_workflow("post-race.yml"))]
+    backtests = max(i for i, run in enumerate(runs) if "f1 backtest" in run)
+    elo = next(i for i, run in enumerate(runs) if "f1 elo" in run)
+    commit = next(i for i, run in enumerate(runs) if "git push" in run)
+
+    assert backtests < elo < commit
+    assert "git add output/" in runs[commit]
 
 
 @pytest.mark.parametrize(

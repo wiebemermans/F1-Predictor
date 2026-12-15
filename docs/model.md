@@ -31,6 +31,10 @@ holdout of 2022 and later.
 - **Odds:** a prediction can carry each driver's chance of a win, podium and top 10
   ([Odds](#odds-monte-carlo)); on the holdout they beat a qualifying-position lookup on mean Brier
   score (0.0805 against 0.0861) and do not change the predicted order.
+- **Elo:** a combined driver + team Elo rating is a third baseline and a feature group
+  ([Elo rating](#elo-rating)). On its own it is worse than the qualifying order. As a feature it
+  helped every family a little in a re-tune, but not the final model, so by the rule fixed in
+  advance no configured model uses it.
 
 These are historical backtest scores, not a guarantee. All races through 2026 round 23 are in the
 holdout, so the next independent test is the 2027 season.
@@ -524,6 +528,62 @@ mean predicted and observed frequency; the other events and periods are in
 - **The validation numbers are in-sample** for `T` and the retirement option (two numbers chosen
   from 42 candidates on 140 races). The holdout does not have that problem, but the strongest
   favourites are few in its 115 races. The 2027 season is the next independent test.
+
+## Elo rating
+
+A combined driver + team Elo rating ([features.md](features.md#elo)) serves three purposes:
+
+- the feature group `elo`;
+- the third baseline `elo` (`EloPredictor` in [models/elo.py](../src/f1_predictor/models/elo.py),
+  the order by strength `D + T`, which ignores the qualifying);
+- the ratings file `output/elo_ratings.json` for a website ([usage.md](usage.md)).
+
+**Choosing the four numbers.** `f1 tune --elo-only` (`run_elo_tuning` in
+[elo_tuning.py](../src/f1_predictor/evaluation/elo_tuning.py)) scores 225 sets on the 140
+validation races, as the Elo baseline:
+
+- `K` for drivers and for teams ∈ {8, 16, 32, 64, 128}, reversion for drivers and for teams ∈
+  {0, 0.25, 0.5};
+- the data is filtered to 2021 first, and the folds are those of `walk_forward_folds`;
+- the rule, fixed in advance: the lowest mean MAE, then the smaller numbers;
+- the stage writes `output/backtests/elo_tuning.csv`. The choice is copied by hand into
+  `features`, and `test_configured_elo_follows_from_the_selection_rules` checks it.
+
+The stage has no XGBoost, so the Linux run gave a byte-identical CSV to the local run. It takes
+about 4 minutes. It is not part of a plain `f1 tune`: run it before the grid, whose feature
+table uses the configured values.
+
+**Result.** `k_driver` 16, `k_team` 64, `reversion_driver` 0.25, `reversion_team` 0.5. The team
+reversion is at the edge of the grid. The surface is flat there (the best MAE is 3.781, 3.772 and
+3.768 at a team reversion of 0, 0.25 and 0.5), so the grid stayed as fixed in advance. The car
+rating is largely rebuilt every winter; the driver rating carries over.
+
+**The baseline** on the same races as the other baselines (computed locally; the Elo baseline has
+no XGBoost):
+
+| Period | Baseline | MAE | Spearman | Winner correct | Podium overlap | Position score | ΔMAE (SE) vs. qualifying |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Validation (140) | `elo` | 3.768 | 0.608 | 50.0% | 1.957 | 58.0 | +0.147 (0.066) |
+| Holdout (115) | `elo` | 3.830 | 0.600 | 44.3% | 1.513 | 52.7 | +0.458 (0.089) |
+| Holdout (115) | championship points | 3.945 | 0.577 | 44.3% | 1.635 | 49.9 | +0.573 (0.103) |
+
+The rating alone is clearly worse than the qualifying order and somewhat better than the
+championship points on MAE. On the holdout it is worse on the podium (1.51 places a race), probably
+because the strong team reversion is slow to catch up with the order of the 2022 and 2026
+regulation resets.
+
+**As a feature: not adopted.** The adoption rule was fixed before any result
+([archive](history/feature-experiments.md#elo-ratings-elo-2026-12-15)).
+
+- **The feature backtest.** On the validation races Ridge gains 0.030 MAE (SE 0.011).
+- **The re-tune.** The Linux re-tune with the feature sets `all_elo` and `upto_championship_elo`
+  (480 configurations) chose an Elo set in every family, each with a 0.008–0.028 lower MAE.
+- **The final model it would give** is `xgb_ranker_ndcg_d1_n300_classified_all_elo`: equal podium
+  overlap, more correct winners. It has a validation MAE of 3.554 against 3.516 for the current
+  final model.
+- **The rule** asked for a lower MAE by more than one standard error. So the final model, the
+  grid (320) and the configured models stay as they are. The group is still built, and the
+  baseline is in every backtest.
 
 ## Interpretation of the final model
 

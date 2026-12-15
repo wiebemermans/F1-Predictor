@@ -26,7 +26,7 @@ Personal project to predict the outcome of F1 races. Check off the tasks (`- [x]
 | 10 | Automation | 1 weekend | done |
 | 11 | Cleanup and reorganization | 1 weekend (in two parts) | done |
 | 12 | Model quality | 1-2 weekends | done |
-| 13 | Extensions: odds and Elo | 2-3 weekends | partly (odds done, Elo open) |
+| 13 | Extensions: odds and Elo | 2-3 weekends | done |
 | 14 | Website (portable F1 page) | 1-2 weekends | open |
 | 15 | Polish and release | 1 weekend | open |
 | – | Backlog (optional ideas) | – | partly |
@@ -65,18 +65,32 @@ Odds (Monte Carlo), position score per race and the README Result column: done (
 
 **Elo rating for drivers and teams**
 
-- [ ] Elo ratings updated after every race (pairwise within the field), with strictly the rating from before the race as a feature
-- [ ] Choose the K-factor and the reversion to the mean between seasons on the validation seasons
-- [ ] As a feature group (switchable via `FeatureConfig`, covered by the leakage tests) and as a separate `RacePredictor` that passes the contract test
-- [ ] Measure with `run_backtest` and the feature backtest; conclusion in the experiment log, also if it yields nothing
+- [x] Elo ratings updated after every race (pairwise within the field), with strictly the rating from before the race as a feature. One combined rating, driver + team lineage, from duels between the classified drivers ([features.md](docs/features.md#elo))
+- [x] Choose the K-factor and the reversion to the mean between seasons on the validation seasons: `f1 tune --elo-only` chose `k_driver` 16, `k_team` 64 and reversions 0.25 / 0.5
+- [x] As a feature group (switchable via `FeatureConfig`, covered by the leakage tests) and as a separate `RacePredictor` that passes the contract test (the third baseline `elo`)
+- [x] Measure with `run_backtest` and the feature backtest; conclusion in the experiment log, also if it yields nothing. The rule was fixed in advance; not adopted, because the re-tuned final model was 0.038 worse in validation MAE ([archive](docs/history/feature-experiments.md#elo-ratings-elo-2026-12-15))
+- [x] Automation: `post-race.yml` runs `f1 elo`, which writes `output/elo_ratings.json` for the website
 
 **Prediction history**
 
-- [ ] Check whether `output/prediction_history.json` contains enough after the last races of 2026 to show (number of races, average scores vs. the qualifying baseline); if needed add fields the website needs
+- [x] Check whether `output/prediction_history.json` contains enough after the last races of 2026 to show (number of races, average scores vs. the qualifying baseline); if needed add fields the website needs
+  - Checked on 2026-12-15. The history has only 2 genuine pre-race predictions, 2026 rounds 22 and 23
+    (model `xgb_ranker_d2_n50_all`). Over those 2 races the model averages a position score of 80.0
+    against 75.8 for the qualifying order, and an MAE of 2.27 against 2.45. That is too few races
+    to mean anything (ΔMAE −0.18, SE 0.18). The structure is enough for a website: per-race
+    scores for the prediction and the qualifying reference, and the result per driver.
+  - Added: the odds of a prediction are now copied into the history rows. The 2027 season fills
+    the history.
+  - Left for phase 14 (website side):
+    - a list of the saved predictions (a static page cannot list a folder);
+    - a flag for whether `latest.json` is still upcoming;
+    - display names for drivers and teams;
+    - optionally a per-race backtest series in JSON for charts (now only in
+      `backtest_models.csv`).
 
 **Documentation**
 
-- [ ] **Documentation updated** for Elo (the odds docs are done): definition, parameters and results of Elo in [`docs/model.md`](docs/model.md) and [`docs/features.md`](docs/features.md); new JSON fields in [`docs/usage.md`](docs/usage.md); new tests in [`docs/testing.md`](docs/testing.md).
+- [x] **Documentation updated** for Elo (the odds docs are done): definition, parameters and results of Elo in [`docs/model.md`](docs/model.md) and [`docs/features.md`](docs/features.md); new JSON fields in [`docs/usage.md`](docs/usage.md); new tests in [`docs/testing.md`](docs/testing.md).
 
 **Done when:** the prediction for the next race contains calibrated odds, Elo has been fairly
 compared with the existing model, and the automation delivers both without manual work.

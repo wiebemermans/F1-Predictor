@@ -5,7 +5,11 @@ import pytest
 from typer.testing import CliRunner
 
 from f1_predictor import cli
-from f1_predictor.evaluation.backtest import feature_experiments, run_feature_backtest
+from f1_predictor.evaluation.backtest import (
+    BASELINE_FACTORIES,
+    feature_experiments,
+    run_feature_backtest,
+)
 from f1_predictor.features.build import (
     FEATURE_GROUPS,
     FeatureConfig,
@@ -86,7 +90,11 @@ def _value(features: pd.DataFrame, season: int, round_: int, driver: str, column
 
 
 def _sample_data() -> pd.DataFrame:
-    """Two seasons, two circuits, varying statuses and a sprint in round 2."""
+    """Two seasons, two circuits, varying statuses and a sprint in round 2.
+
+    Retirements are not classified (`position_text` "R"), and one driver is disqualified with
+    a number as `position_text`: every race has a mix of classified and not classified drivers.
+    """
     finishes = [[1, 2, 3, 4], [2, 1, 4, 3], [3, 4, 1, 2], [1, 3, 2, 4], [4, 2, 3, 1], [2, 4, 1, 3]]
     statuses = ["Finished", "+1 Lap", "Lapped", "Engine", "Retired"]
     races = []
@@ -103,7 +111,11 @@ def _sample_data() -> pd.DataFrame:
                 sprint=[3.0, 2.0, 1.0, 0.0] if round_ == 2 else None,
             )
         )
-    return _data(*races)
+    data = _data(*races)
+    data.loc[data["status"].isin(["Engine", "Retired"]), "position_text"] = "R"
+    disqualified = data["season"].eq(2023) & data["round"].eq(3) & data["driver_id"].eq("d3")
+    data.loc[disqualified, "status"] = "Disqualified"
+    return data
 
 
 # --- Basics and config ---
@@ -196,6 +208,17 @@ def test_feature_config_accepts_lists_and_uses_fixed_group_order():
         {"rate_window": 0},
         {"circuit_shrinkage": -1.0},
         {"circuit_shrinkage": math.nan},
+        {"elo_k_driver": 0},
+        {"elo_k_driver": -1.0},
+        {"elo_k_driver": True},
+        {"elo_k_team": math.nan},
+        {"elo_k_team": math.inf},
+        {"elo_k_team": "32"},
+        {"elo_reversion_driver": -0.1},
+        {"elo_reversion_driver": 1.5},
+        {"elo_reversion_driver": False},
+        {"elo_reversion_team": math.nan},
+        {"elo_reversion_team": None},
     ],
 )
 def test_feature_config_rejects_invalid_values(kwargs):
@@ -617,9 +640,9 @@ def test_run_feature_backtest_scores_all_models_on_same_races(tmp_path):
     results = run_feature_backtest(raw_dir, output_path, min_train_races=2)
 
     saved = pd.read_csv(output_path)
-    assert len(saved) == len(results) == 4 * (2 + len(FEATURE_GROUPS))
+    assert len(saved) == len(results) == 4 * (len(BASELINE_FACTORIES) + len(FEATURE_GROUPS))
     races_per_model = saved.groupby("model")[["season", "round"]].apply(
         lambda frame: tuple(map(tuple, frame.to_numpy()))
     )
     assert races_per_model.nunique() == 1
-    assert {"qualifying_position", "championship_points"}.issubset(saved["model"])
+    assert set(BASELINE_FACTORIES).issubset(saved["model"])

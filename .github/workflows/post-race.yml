@@ -1,8 +1,9 @@
 name: After the race
 
-# Fetches the result, updates the three backtests, compares the pre-race predictions with
-# the result (output/prediction_history.json) and puts the position score and the result of
-# the predicted top 3 in README.md; commits the changes in output/ and README.md to main.
+# Fetches the result, updates the three backtests and the Elo ratings (output/elo_ratings.json),
+# compares the pre-race predictions with the result (output/prediction_history.json) and puts
+# the position score and the result of the predicted top 3 in README.md; commits the changes in
+# output/ and README.md to main.
 # Without a new race nothing changes and no commit follows. See docs/automation.md.
 on:
   schedule:
@@ -74,6 +75,9 @@ jobs:
           uv run f1 backtest --suite baselines
           uv run f1 backtest --suite features
           uv run f1 backtest
+
+      - name: Elo ratings
+        run: uv run f1 elo
 
       - name: Pre-race predictions against the result
         run: uv run f1 evaluate

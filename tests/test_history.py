@@ -118,6 +118,35 @@ def test_score_prediction_uses_only_drivers_in_prediction_and_result():
     assert [row["driver_id"] for row in scored["drivers"]] == ["b", "a", "c"]
 
 
+def test_score_prediction_keeps_the_odds_of_a_prediction_with_odds():
+    prediction = _prediction(2026, 1, ["a", "b"], QUALI)
+    odds = {
+        "a": (0.6, 0.9, 1.0, 0.1),
+        "b": (0.4, 0.8, 1.0, 0.1),
+    }
+    for row in prediction["predictions"]:
+        win, podium, top10, not_classified = odds[row["driver_id"]]
+        row.update(
+            win_probability=win,
+            podium_probability=podium,
+            top10_probability=top10,
+            not_classified_probability=not_classified,
+        )
+
+    with_odds = score_prediction(prediction, _result(2026, 1, ["b", "a"]))
+    without_odds = score_prediction(
+        _prediction(2026, 1, ["a", "b"], QUALI), _result(2026, 1, ["b", "a"])
+    )
+
+    rows = {row["driver_id"]: row for row in with_odds["drivers"]}
+    assert rows["a"]["win_probability"] == pytest.approx(0.6)
+    assert rows["b"]["podium_probability"] == pytest.approx(0.8)
+    assert rows["b"]["not_classified_probability"] == pytest.approx(0.1)
+    # A prediction from before the odds gets no odds fields, not empty ones.
+    assert all("win_probability" not in row for row in without_odds["drivers"])
+    assert with_odds["scores"] == without_odds["scores"]
+
+
 def test_score_prediction_scores_only_classified_finishers():
     # Predicted a, c, b, d (qualifying a, b, c, d); a retired and is last in the
     # result ("R"). The position score counts only b, c and d: result b, c, d.

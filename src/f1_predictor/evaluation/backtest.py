@@ -16,6 +16,7 @@ from f1_predictor.models.baselines import (
     QualifyingPositionBaseline,
     RacePredictor,
 )
+from f1_predictor.models.elo import EloPredictor
 from f1_predictor.models.linear import RidgeFeaturePredictor
 from f1_predictor.paths import BACKTESTS_DIR, RAW_DIR
 
@@ -26,6 +27,7 @@ BACKTEST_COLUMNS = ["model", "season", "round", "race_name", *METRIC_COLUMNS]
 BASELINE_FACTORIES: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,
     "championship_points": ChampionshipPointsBaseline,
+    "elo": EloPredictor,
 }
 
 
@@ -120,7 +122,7 @@ def run_baseline_backtest(
     output_path: Path = BACKTESTS_DIR / "backtest_baselines.csv",
     min_train_races: int = 20,
 ) -> pd.DataFrame:
-    """Load the season parquets, run both baselines and write the race scores."""
+    """Load the season parquets, run the baselines and write the race scores."""
     data = load_all_results(data_dir)
     results = run_backtest(data, BASELINE_FACTORIES, min_train_races=min_train_races)
     _write_csv(results, output_path)

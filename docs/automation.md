@@ -2,9 +2,9 @@
 
 Two scheduled workflows let the project run itself: after qualifying `predict.yml` predicts the race
 and puts the top 3 in the README; after the race weekend `post-race.yml` fetches the result, updates
-the backtests, scores the pre-race prediction and adds the position score and the result of the
-top 3 to the README. All computation happens in GitHub Actions; the result is JSON and CSV files in
-`output/` on `main` that a website or your own server only needs to read
+the backtests and the Elo ratings, scores the pre-race prediction and adds the position score and
+the result of the top 3 to the README. All computation happens in GitHub Actions; the result is
+JSON and CSV files in `output/` on `main` that a website or your own server only needs to read
 ([usage.md](usage.md#json-format-contract-for-a-website)).
 
 ## Overview
@@ -12,8 +12,8 @@ top 3 to the README. All computation happens in GitHub Actions; the result is JS
 | Workflow | When | What | Commits to `main` |
 |---|---|---|---|
 | [`predict.yml`](../.github/workflows/predict.yml) | every 90 minutes Friday to Sunday (:17 and :47 UTC); manually; on a PR that changes it | `f1 fetch`, `f1 predict --next`, `f1 readme` | prediction JSONs and `latest.json`, the README top 3 |
-| [`post-race.yml`](../.github/workflows/post-race.yml) | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes it | `f1 fetch`, the three backtest suites, `f1 evaluate`, `f1 readme` | backtest, odds and model-comparison files, `prediction_history.json`, the README blocks |
-| [`tune.yml`](../.github/workflows/tune.yml) | only manually, on a branch you choose | `f1 fetch`, `f1 tune` ([below](#tuning-on-linux-tuneyml)) | never; the three tuning CSVs go to the branch it ran on |
+| [`post-race.yml`](../.github/workflows/post-race.yml) | Monday and Tuesday every 3 hours (:41 UTC); manually; on a PR that changes it | `f1 fetch`, the three backtest suites, `f1 elo`, `f1 evaluate`, `f1 readme` | backtest, odds and model-comparison files, `elo_ratings.json`, `prediction_history.json`, the README blocks |
+| [`tune.yml`](../.github/workflows/tune.yml) | only manually, on a branch you choose | `f1 fetch`, `f1 tune` ([below](#tuning-on-linux-tuneyml)) | never; the four tuning CSVs go to the branch it ran on |
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every PR | lint and tests ([testing.md](testing.md#ci)) | never |
 
 The files and their formats are in [usage.md](usage.md#output-files). If nothing new arrives, no
@@ -59,8 +59,9 @@ data goes back into the cache immediately, even if a later step fails).
 Then `predict.yml` runs `f1 predict --next` (or `f1 predict --season S --round R` for a manual run
 with those inputs) and `f1 readme`, which always follows, even without a prediction.
 `post-race.yml` runs `f1 backtest --suite baselines`, `--suite features`, `f1 backtest` (which also
-scores the odds), `f1 evaluate` and `f1 readme`. `f1 readme` always updates both README blocks; a
-block only changes when its source has changed ([usage.md](usage.md#readme-blocks-f1-readme)).
+scores the odds), `f1 elo` (the ratings in `output/elo_ratings.json`), `f1 evaluate` and
+`f1 readme`. `f1 readme` always updates both README blocks; a block only changes when its source
+has changed ([usage.md](usage.md#readme-blocks-f1-readme)).
 
 Finally the commit, only on `main`: `git add output/ README.md`; no change, no commit. Otherwise a
 commit by `github-actions[bot]`, a `git pull --rebase` and a push. On another branch or a PR nothing
@@ -144,19 +145,21 @@ trigger; run it after a change to the features or the tuning grid.
   gh workflow run tune.yml --ref <branch>                          # grid, half-life stage, odds stage
   gh workflow run tune.yml --ref <branch> -f half_life_only=true   # half-life stage and odds stage
   gh workflow run tune.yml --ref <branch> -f odds_only=true        # only the odds stage
+  gh workflow run tune.yml --ref <branch> -f elo_only=true         # only the Elo stage
   ```
 
   `half_life_only` and `odds_only` run `f1 tune --half-life-only` / `--odds-only` on the CSVs that
-  are already on that branch ([usage.md](usage.md#commands)).
+  are already on that branch ([usage.md](usage.md#commands)). `elo_only` runs `f1 tune --elo-only`
+  alone and is not part of the full run.
 - **What it does.** The usual start (checkout, `uv sync --locked`, data from the cache, `f1 fetch`),
   then `f1 tune --workers "$(nproc)" --threads 1`. The outcome does not depend on those settings
   ([usage.md](usage.md#parallel-tuning-f1-tune)); durations are in
   [model.md](model.md#reproducing). The data cache is only restored, never saved. The job times out
   after 180 minutes; a failed run starts again from zero (no `--resume` checkpoints).
-- **What it commits.** Only `output/backtests/model_tuning.csv`, `model_tuning_half_life.csv` and
-  `odds_tuning.csv`, as `github-actions[bot]`, to the branch the run was started on (after a
-  `git pull --rebase`); nothing if they did not change. The same files are the artifact `tuning`,
-  the fallback if the push fails. Run `git pull` on the branch afterwards.
+- **What it commits.** Only `output/backtests/model_tuning.csv`, `model_tuning_half_life.csv`,
+  `odds_tuning.csv` and `elo_tuning.csv`, as `github-actions[bot]`, to the branch the run was
+  started on (after a `git pull --rebase`); nothing if they did not change. The same files are the
+  artifact `tuning`, the fallback if the push fails. Run `git pull` on the branch afterwards.
 - **Never `main`.** The first step fails on `main` or a tag, and the commit step only runs on a
   feature branch. The concurrency group is `tune-<ref>`, not `output-commit`, so a long run does
   not block the predictions.
@@ -164,7 +167,8 @@ trigger; run it after a change to the features or the tuning grid.
   guard tests check it against the CSVs ([model.md](model.md#tuning-result),
   [model.md](model.md#odds-monte-carlo)). The odds stage always tunes the final model of the
   selection rules, so after a re-tune that changes the final model, copy its temperature together
-  with the model choice.
+  with the model choice. The Elo stage feeds the feature table of the grid, so after `elo_only`
+  copy its four numbers into `features` in the config by hand, before a full run.
 
 ## Points of attention
 
