@@ -2,9 +2,10 @@
 
 This page archives the detailed feature experiments behind [features.md](../features.md): the
 conclusions of the first experiment series and the later experiments on the gap to pole, team
-lineage and more history. The text is kept as it was written at the time. The short verdicts and
-the first table are in the [experiment log](../features.md#experiment-log); the model side of these
-experiments is in [model.md](../model.md) and [model-experiments.md](model-experiments.md).
+lineage, more history and Elo ratings. The text is kept as it was written at the time. The short
+verdicts and the first table are in the [experiment log](../features.md#experiment-log); the model
+side of these experiments is in [model.md](../model.md) and
+[model-experiments.md](model-experiments.md).
 
 ## Conclusions of the first experiment series (2026-11-24)
 
@@ -169,3 +170,45 @@ from `team_form` on are 0.000 to 0.025 better, and every difference is within ab
 errors. The largest gains are in the rows with the most features (`teammate`, `quali_pace`), which
 matches the pattern of the tuned models: more history helps the larger configurations a little, not
 the best ones ([model.md](../model.md#more-history-20102013)). The data keeps starting in 2014.
+
+## Elo ratings (`elo`), 2026-12-15
+
+Question: does an Elo rating of drivers and teams add information on top of the existing groups,
+and is it worth showing as a ranking? The group definition is in [features.md](../features.md).
+
+**Design** (decided on 2026-12-15, before any result)
+
+- **One combined rating.** A driver's strength in a race is the driver rating plus the team rating
+  (team = lineage, as in `team_form`).
+  - Every pair of classified drivers in a race is one duel, and a duel updates both ratings with
+    the same surprise.
+  - The team rating moves by the sum of the surprises of its drivers, so a duel between teammates
+    cancels out for the team and only moves the driver ratings. The driver rating therefore means
+    "better or worse than the car".
+  - Not-classified drivers (retirement, non-starter, disqualification) keep their ratings, as with
+    `label: classified`.
+  - At the start of each season every rating is pulled back towards 1500 by a reversion factor,
+    one for drivers and one for teams.
+- **Parameters on the validation races.** `K` for drivers and for teams ∈ {8, 16, 32, 64, 128},
+  reversion for drivers and for teams ∈ {0, 0.25, 0.5}: 225 combinations.
+  - Each combination is scored as the Elo predictor (the order by strength alone) on the 140
+    validation races (2015 round 2 through 2021), with the same folds as every backtest.
+  - The rule: the lowest mean MAE. On a tie, the smaller driver `K`, then the smaller team `K`,
+    then less reversion. The choice is fixed in the `features` section of `config/config.yaml`
+    before the group is measured.
+- **Measuring, a diagnostic.**
+  - The Ridge feature backtest gets the cumulative row `+ elo`.
+  - A one-off Ridge check: `upto_championship` + `elo` against `upto_championship`.
+  - A preview of the four tuned models with the Elo group added, paired per race on the
+    validation races.
+- **Adoption rule, fixed in advance.** Two feature sets with the group, `all_elo` and
+  `upto_championship_elo`, join the tuning grid (320 → 480 configurations), and the Linux Tuning
+  workflow always re-tunes on an experiment branch.
+  - The final model switches only if the one that the selection rules give after that re-tune has
+    a lower validation MAE than the current final model (`xgb_ranker_d2_n50_classified_all`) by
+    more than one standard error of the paired per-race difference (ΔMAE + SE < 0).
+  - Otherwise the grid stays at 320 and the experiment branch is not merged. The `elo` group, the
+    Elo predictor (a third baseline) and the ratings file stay either way.
+  - The holdout is only reported, after the decision.
+- **Known limitation in advance.** The data starts in 2014, so the ratings have one season to
+  settle before the first validation race.
