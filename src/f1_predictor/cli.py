@@ -19,6 +19,8 @@ from f1_predictor.config import ConfigError, ProjectConfig, load_config
 from f1_predictor.data.calendar import race_to_predict
 from f1_predictor.data.fetch import QualifyingNotAvailableError, fetch_seasons
 from f1_predictor.data.jolpica import JolpicaError
+from f1_predictor.data.load import load_all_results
+from f1_predictor.elo_ratings import elo_ratings_payload, format_elo_ratings, write_elo_ratings
 from f1_predictor.evaluation.backtest import run_baseline_backtest, run_feature_backtest
 from f1_predictor.evaluation.history import (
     evaluate_predictions,
@@ -412,3 +414,20 @@ def evaluate(ctx: typer.Context) -> None:
     if payload["races"]:
         typer.echo("")
         typer.echo(format_race(payload["races"][-1]))
+
+
+@app.command()
+def elo(ctx: typer.Context) -> None:
+    """Driver and team Elo ratings after the latest race; writes output/elo_ratings.json."""
+    project = _project(ctx)
+    try:
+        results = load_all_results()
+        payload = elo_ratings_payload(
+            results, project.features.elo_params, run=run_metadata(project)
+        )
+    except FileNotFoundError as error:
+        _fail(f"{error}. {MISSING_DATA_HINT}")
+    except ValueError as error:
+        _fail(str(error))
+    write_elo_ratings(payload)
+    typer.echo(format_elo_ratings(payload))
