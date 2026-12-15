@@ -72,7 +72,20 @@ Odds (Monte Carlo), position score per race and the README Result column: done (
 
 **Prediction history**
 
-- [ ] Check whether `output/prediction_history.json` contains enough after the last races of 2026 to show (number of races, average scores vs. the qualifying baseline); if needed add fields the website needs
+- [x] Check whether `output/prediction_history.json` contains enough after the last races of 2026 to show (number of races, average scores vs. the qualifying baseline); if needed add fields the website needs
+  - Checked on 2026-12-15. The history has only 2 genuine pre-race predictions, 2026 rounds 22 and 23
+    (model `xgb_ranker_d2_n50_all`). Over those 2 races the model averages a position score of 80.0
+    against 75.8 for the qualifying order, and an MAE of 2.27 against 2.45. That is too few races
+    to mean anything (ΔMAE −0.18, SE 0.18). The structure is enough for a website: per-race
+    scores for the prediction and the qualifying reference, and the result per driver.
+  - Added: the odds of a prediction are now copied into the history rows. The 2027 season fills
+    the history.
+  - Left for phase 14 (website side):
+    - a list of the saved predictions (a static page cannot list a folder);
+    - a flag for whether `latest.json` is still upcoming;
+    - display names for drivers and teams;
+    - optionally a per-race backtest series in JSON for charts (now only in
+      `backtest_models.csv`).
 
 **Documentation**
 

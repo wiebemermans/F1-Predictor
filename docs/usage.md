@@ -382,7 +382,7 @@ later, `all`) one row per model.
 {
   "schema_version": 1,
   "generated_at": "2026-12-07T08:58:36+00:00",
-  "final_model": "xgb_ranker_d2_n50_all",
+  "final_model": "xgb_ranker_d2_n50_classified_all",
   "reference": "qualifying_position",
   "periods": {
     "holdout": [
@@ -486,6 +486,7 @@ example (the figures are invented):
 | `drivers` | per scored driver, in predicted order: the predicted and the official position, `position_text` and `status` from the result |
 | `classified_predicted_rank` / `classified_finish_rank` | predicted and actual place among the classified drivers (1..k); `null` if the driver is not classified |
 | `classified_error` | `classified_finish_rank − classified_predicted_rank`: positive means further back than predicted; the average of the absolute values is the MAE behind `position_score` |
+| `win_probability`, `podium_probability`, `top10_probability`, `not_classified_probability` | only for a prediction that had odds: the probabilities copied from the prediction file, so the odds can be set against the result. Predictions from before the odds (2026 rounds 22 and 23) have none of these fields |
 
 The scores only count the drivers in both lists; within that group, the predicted and the official
 order are both renumbered to 1..k. Usually both lists are the same and nothing changes. `drivers`
@@ -496,8 +497,8 @@ position, as in the backtest. `position_score` only counts the classified driver
 that group; those are the `classified_*` fields. Without scored races, the file still exists, with
 an empty `summary` and `races`.
 
-The history stayed `schema_version` 1: `position_score`, `not_classified`, `status` and the
-`classified_*` fields were added, nothing was renamed. A history that was written before the
+The history stayed `schema_version` 1: `position_score`, `not_classified`, `status`, the
+`classified_*` fields and the odds fields were added, nothing was renamed. A history that was written before the
 position score does not have those fields yet; the next `f1 evaluate` rewrites it completely.
 
 ## Provenance and reproducibility

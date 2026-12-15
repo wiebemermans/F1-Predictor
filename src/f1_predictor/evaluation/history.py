@@ -20,6 +20,7 @@ import pandas as pd
 from f1_predictor.data.load import load_all_results
 from f1_predictor.models.baselines import QualifyingPositionBaseline
 from f1_predictor.models.common import classified_mask
+from f1_predictor.models.odds import PROBABILITY_COLUMNS
 from f1_predictor.models.predict import saved_predictions
 from f1_predictor.output import json_ready, read_json, write_json_if_changed
 from f1_predictor.paths import HISTORY_PATH, PREDICTIONS_DIR, RAW_DIR
@@ -48,6 +49,8 @@ DRIVER_COLUMNS = [
     "classified_finish_rank",
     "classified_error",
 ]
+# Copied after `DRIVER_COLUMNS` when the prediction has odds; older predictions have none.
+ODDS_COLUMNS = PROBABILITY_COLUMNS
 
 
 def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[str, Any] | None:
@@ -62,7 +65,8 @@ def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[
     Within that, the position score counts only the classified drivers. Their rank within that
     group is stored per driver in `classified_predicted_rank` and `classified_finish_rank`, with
     `classified_error` = result − predicted (positive: further back than predicted); for
-    unclassified drivers those three are empty.
+    unclassified drivers those three are empty. A prediction with odds keeps the four
+    probabilities per driver (`ODDS_COLUMNS`), so the odds can be set against the result.
     """
     predicted = pd.DataFrame(prediction["predictions"])
     result = race[["driver_id", "finish_position", "position_text", "status"]]
@@ -89,13 +93,15 @@ def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[
         classified_finish_rank=ranks["finish_rank"],
         classified_error=ranks["finish_rank"] - ranks["predicted_rank"],
     )
+    with_odds = all(column in drivers for column in ODDS_COLUMNS)
+    columns = [*DRIVER_COLUMNS, *(ODDS_COLUMNS if with_odds else [])]
     return {
         "drivers_scored": len(merged),
         "not_in_result": not_in_result,
         "not_in_prediction": not_in_prediction,
         "not_classified": sorted(merged.loc[~classified_mask(scored), "driver_id"]),
         "scores": scores,
-        "drivers": drivers[DRIVER_COLUMNS].to_dict(orient="records"),
+        "drivers": drivers[columns].to_dict(orient="records"),
     }
 
 
