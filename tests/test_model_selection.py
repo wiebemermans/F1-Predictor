@@ -288,13 +288,17 @@ def test_model_spec_builds_named_predictor_with_feature_set():
 
 def test_feature_sets_use_known_groups_and_all_keeps_its_meaning():
     # `all` stays the six groups of the earlier tuning runs, so model names in the history keep
-    # their meaning. A built group may be measured without being in a feature set (`elo`).
+    # their meaning. A built group may be measured without being in a feature set.
     used = {group for groups in FEATURE_SETS.values() for group in groups}
     assert used <= set(FEATURE_GROUPS)
     assert "quali_pace" not in FEATURE_SETS["all"]
+    assert "elo" not in FEATURE_SETS["all"]
     assert FEATURE_SETS["all_quali_pace"] == (*BASE_GROUPS, "quali_pace")
+    assert FEATURE_SETS["all_elo"] == (*BASE_GROUPS, "elo")
     columns = ModelSpec("ridge", "upto_championship_quali_pace").feature_columns(FeatureConfig())
     assert columns[-1] == "quali_gap_pct"
+    columns = ModelSpec("ridge", "upto_championship_elo").feature_columns(FeatureConfig())
+    assert columns[-3:] == ["elo_driver", "elo_team", "elo_expected_share"]
 
 
 def test_model_spec_name_puts_half_life_last_in_any_order():
@@ -379,12 +383,12 @@ def test_tuning_candidates_cover_the_grid_once():
     candidates = tuning_candidates()
     names = [spec.name for spec in candidates]
 
-    # 4 feature sets × (4 Ridge alphas + 3 XGBoost families × 4 depths × 3 numbers of trees),
+    # 6 feature sets × (4 Ridge alphas + 3 XGBoost families × 4 depths × 3 numbers of trees),
     # each once with the official finish position and once with `label="classified"`
-    assert len(candidates) == 2 * 4 * (4 + 3 * 4 * 3) == 320
+    assert len(candidates) == 2 * 6 * (4 + 3 * 4 * 3) == 480
     assert len(set(names)) == len(names)
-    assert sum(spec.family == "ridge" for spec in candidates) == 32
-    assert sum(spec.params.get("label") == CLASSIFIED for spec in candidates) == 160
+    assert sum(spec.family == "ridge" for spec in candidates) == 48
+    assert sum(spec.params.get("label") == CLASSIFIED for spec in candidates) == 240
     # Per configuration first the official one, then the classified one.
     assert names[:2] == ["ridge_a0.1_all", "ridge_a0.1_classified_all"]
     assert {
@@ -396,6 +400,8 @@ def test_tuning_candidates_cover_the_grid_once():
         "xgb_ranker_d2_n50_classified_all",
         "xgb_regressor_d3_n100_classified_all_quali_pace",
         "ridge_a100_classified_upto_championship",
+        "xgb_ranker_d2_n50_classified_all_elo",
+        "ridge_a10_upto_championship_elo",
     }.issubset(names)
 
 
@@ -479,9 +485,9 @@ def test_a_summary_of_the_older_grid_is_rejected_by_the_selection_rules():
     older = _grid_summary(GRID_WINNERS)
     older = older[~older["model"].str.contains(CLASSIFIED)]
 
-    assert len(older) == len(BASELINE_FACTORIES) + 160
+    assert len(older) == len(BASELINE_FACTORIES) + 240
     for select in (stage_one_winners, select_configured_models):
-        with pytest.raises(ValueError, match=r"lacks 160 of 320 configurations.*f1 tune"):
+        with pytest.raises(ValueError, match=r"lacks 240 of 480 configurations.*f1 tune"):
             select(older)
 
 
@@ -1326,7 +1332,7 @@ def test_cli_tune_odds_only_rejects_a_grid_recorded_before_the_grid_changed(
     result = CliRunner().invoke(cli.app, ["tune", "--odds-only"])
 
     assert result.exit_code == 1
-    assert "lacks 160 of 320 configurations" in caplog.text
+    assert "lacks 240 of 480 configurations" in caplog.text
     assert odds_stages.tuning == []
 
 
@@ -1421,7 +1427,7 @@ def test_cli_tune_half_life_only_rejects_a_grid_recorded_before_the_grid_changed
     result = CliRunner().invoke(cli.app, ["tune", "--half-life-only"])
 
     assert result.exit_code == 1
-    assert "lacks 160 of 320 configurations" in caplog.text
+    assert "lacks 240 of 480 configurations" in caplog.text
     assert "rerun `f1 tune`" in caplog.text
 
 

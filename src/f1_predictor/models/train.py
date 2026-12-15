@@ -51,12 +51,15 @@ BASE_GROUPS = (
 # The groups that improved the Ridge backtest in the feature backtest (see docs/features.md).
 UPTO_CHAMPIONSHIP = ("starting_position", "driver_form", "team_form", "championship")
 
-# Feature sets that are compared in the tuning: both sets above, also with the gap to pole.
+# Feature sets that are compared in the tuning: both sets above, also with the gap to pole and
+# with the Elo rating.
 FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "all": BASE_GROUPS,
     "upto_championship": UPTO_CHAMPIONSHIP,
     "all_quali_pace": (*BASE_GROUPS, "quali_pace"),
     "upto_championship_quali_pace": (*UPTO_CHAMPIONSHIP, "quali_pace"),
+    "all_elo": (*BASE_GROUPS, "elo"),
+    "upto_championship_elo": (*UPTO_CHAMPIONSHIP, "elo"),
 }
 
 _NAME_ABBREVIATIONS = {"alpha": "a", "half_life": "h", "max_depth": "d", "n_estimators": "n"}
