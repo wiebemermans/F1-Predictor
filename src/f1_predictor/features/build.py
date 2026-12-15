@@ -14,6 +14,7 @@ from f1_predictor.data.load import load_all_results
 from f1_predictor.data.parse import QUALI_TIME_COLUMNS
 from f1_predictor.paths import PROCESSED_DIR, RAW_DIR
 
+from .elo import ELO_COLUMNS, EloParams, check_k_factor, check_reversion, elo
 from .groups import (
     championship,
     circuit_history,
@@ -37,6 +38,7 @@ FEATURE_GROUPS: dict[str, Callable[[pd.DataFrame, FeatureConfig], pd.DataFrame]]
     "circuit_history": circuit_history,
     "teammate": teammate,
     "quali_pace": quali_pace,
+    "elo": elo,
 }
 
 REQUIRED_COLUMNS = frozenset(
@@ -57,6 +59,7 @@ REQUIRED_COLUMNS = frozenset(
 # Raw columns that only one group needs, checked only when that group is enabled.
 GROUP_REQUIRED_COLUMNS: dict[str, frozenset[str]] = {
     "quali_pace": frozenset(QUALI_TIME_COLUMNS),
+    "elo": frozenset({"position_text"}),
 }
 
 
@@ -76,6 +79,10 @@ class FeatureConfig:
     form_windows: tuple[int, ...] = (3, 5)
     rate_window: int = 10
     circuit_shrinkage: float = 3.0
+    elo_k_driver: float = 32.0
+    elo_k_team: float = 32.0
+    elo_reversion_driver: float = 0.25
+    elo_reversion_team: float = 0.25
 
     def __post_init__(self) -> None:
         # Lists (e.g. from YAML) become tuples, so the config stays immutable.
@@ -105,11 +112,25 @@ class FeatureConfig:
             or shrinkage < 0
         ):
             raise ValueError("circuit_shrinkage must be a finite, non-negative number")
+        check_k_factor(self.elo_k_driver, "elo_k_driver")
+        check_k_factor(self.elo_k_team, "elo_k_team")
+        check_reversion(self.elo_reversion_driver, "elo_reversion_driver")
+        check_reversion(self.elo_reversion_team, "elo_reversion_team")
 
     @property
     def enabled_groups(self) -> list[str]:
         """Enabled groups in the fixed order of `FEATURE_GROUPS`."""
         return [group for group in FEATURE_GROUPS if group in self.groups]
+
+    @property
+    def elo_params(self) -> EloParams:
+        """The four Elo numbers as `EloParams` (used by the `elo` group and `EloPredictor`)."""
+        return EloParams(
+            self.elo_k_driver,
+            self.elo_k_team,
+            self.elo_reversion_driver,
+            self.elo_reversion_team,
+        )
 
 
 def group_columns(group: str, config: FeatureConfig) -> list[str]:
@@ -131,6 +152,7 @@ def group_columns(group: str, config: FeatureConfig) -> list[str]:
         "circuit_history": ["circuit_prior_races", "circuit_delta_shrunk"],
         "teammate": ["teammate_quali_gap", f"teammate_beat_rate_{rate}"],
         "quali_pace": ["quali_gap_pct"],
+        "elo": list(ELO_COLUMNS),
     }
     if group not in columns:
         raise ValueError(f"Unknown feature group: {group}")

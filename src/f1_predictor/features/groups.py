@@ -126,6 +126,25 @@ def driver_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     return pd.DataFrame(columns, index=ordered.index).reindex(df.index)
 
 
+def team_lineage(constructor_id: pd.Series, race_index: pd.Series) -> pd.Series:
+    """The lineage (`TEAM_LINEAGE` root) of every `constructor_id`, with the same index.
+
+    An id that is not in the map is its own lineage. Two ids of one lineage in the same race
+    would silently merge two teams, so that is a `ValueError`: a wrong map entry. `race_index`
+    only identifies the race (any number that is equal within a race) and is used in the message.
+    """
+    lineage = constructor_id.map(TEAM_LINEAGE).fillna(constructor_id)
+    ids_per_team_race = constructor_id.groupby([lineage, race_index]).nunique()
+    merged = ids_per_team_race[ids_per_team_race > 1]
+    if not merged.empty:
+        lineage_id, race = merged.index[0]
+        raise ValueError(
+            f"TEAM_LINEAGE links teams that race in the same race: lineage {lineage_id!r} "
+            f"in race_index {race}"
+        )
+    return lineage
+
+
 def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     """Recent form of the team, as a measure of the strength of the car.
 
@@ -136,16 +155,7 @@ def team_form(df: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     in between instead of from its own stale races. A team without an entry starts
     without history. `constructor_id` itself is left untouched.
     """
-    lineage = df["constructor_id"].map(TEAM_LINEAGE).fillna(df["constructor_id"])
-    # Two ids of one lineage in the same race would silently merge two teams: a wrong map entry.
-    ids_per_team_race = df.groupby([lineage, df["race_index"]])["constructor_id"].nunique()
-    merged = ids_per_team_race[ids_per_team_race > 1]
-    if not merged.empty:
-        lineage_id, race_index = merged.index[0]
-        raise ValueError(
-            f"TEAM_LINEAGE links teams that race in the same race: lineage {lineage_id!r} "
-            f"in race_index {race_index}"
-        )
+    lineage = team_lineage(df["constructor_id"], df["race_index"])
     per_team_race = (
         df.assign(
             _lineage=lineage,

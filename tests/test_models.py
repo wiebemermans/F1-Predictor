@@ -25,6 +25,7 @@ from f1_predictor.models.common import (
     recency_weights,
     training_rows,
 )
+from f1_predictor.models.elo import EloPredictor
 from f1_predictor.models.linear import RidgeFeaturePredictor
 from f1_predictor.models.train import MODEL_FAMILIES
 
@@ -39,7 +40,7 @@ FAST = {"n_estimators": 30, "max_depth": 3, "learning_rate": 0.3}
 def _table(n_races: int = 8, n_drivers: int = 6, seed: int = 0) -> pd.DataFrame:
     """Synthetic feature table in which the finish exactly follows the start position.
 
-    With qualifying position and points, so the baselines can also run on it.
+    With qualifying position, points and teams, so the baselines can also run on it.
     """
     rng = np.random.default_rng(seed)
     frames = []
@@ -52,6 +53,7 @@ def _table(n_races: int = 8, n_drivers: int = 6, seed: int = 0) -> pd.DataFrame:
                     "round": number % 4 + 1,
                     "race_name": f"Race {number}",
                     "driver_id": [f"d{index}" for index in range(n_drivers)],
+                    "constructor_id": [f"team_{index // 2}" for index in range(n_drivers)],
                     "quali_position": pd.array(start, dtype="Int64"),
                     "start_position": start.astype(float),
                     "noise": rng.normal(size=n_drivers),
@@ -80,11 +82,12 @@ def _model_factory(family: str, **extra) -> Callable[[], RacePredictor]:
     return partial(MODEL_FAMILIES[family], FEATURES, **params, **extra)
 
 
-# Both baselines plus every family from MODEL_FAMILIES: a new model automatically falls under
+# The baselines plus every family from MODEL_FAMILIES: a new model automatically falls under
 # this contract (see `RacePredictor` in models/baselines.py).
 ALL_PREDICTORS: dict[str, Callable[[], RacePredictor]] = {
     "qualifying_position": QualifyingPositionBaseline,
     "championship_points": ChampionshipPointsBaseline,
+    "elo": EloPredictor,
     **{family: _model_factory(family) for family in MODEL_FAMILIES},
     **{f"{family}_half_life": _model_factory(family, half_life=3) for family in MODEL_FAMILIES},
     **{
@@ -117,7 +120,8 @@ def test_every_predictor_returns_unique_ranks_without_race_labels(make_predictor
     pd.testing.assert_frame_equal(race, race_before)
 
 
-# The baselines have no `score`; every model family does (the odds simulation uses it).
+# The position and points baselines have no `score`; every model family and Elo do (the odds
+# simulation uses it).
 MODEL_PREDICTORS = {
     name: make
     for name, make in ALL_PREDICTORS.items()

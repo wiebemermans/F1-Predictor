@@ -127,6 +127,10 @@ class ProjectConfig:
                 "form_windows": list(self.features.form_windows),
                 "rate_window": self.features.rate_window,
                 "circuit_shrinkage": self.features.circuit_shrinkage,
+                "elo_k_driver": self.features.elo_k_driver,
+                "elo_k_team": self.features.elo_k_team,
+                "elo_reversion_driver": self.features.elo_reversion_driver,
+                "elo_reversion_team": self.features.elo_reversion_team,
             },
             "model": {
                 "final": self.model.final,

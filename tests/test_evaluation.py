@@ -25,6 +25,7 @@ def _race(season: int, round_: int, positions: list[int]) -> pd.DataFrame:
             "round": round_,
             "race_name": f"Race {round_}",
             "driver_id": drivers,
+            "constructor_id": [f"team_{index // 2}" for index in range(len(positions))],
             "quali_position": positions,
             "finish_position": positions,
             "points": [25.0 if position == 1 else 0.0 for position in positions],
@@ -447,10 +448,10 @@ def test_run_baseline_backtest_writes_csv(tmp_path):
 
     results = run_baseline_backtest(data_dir, output_path, min_train_races=1)
 
-    assert len(results) == 2
+    assert len(results) == 3
     saved = pd.read_csv(output_path)
-    assert saved["model"].tolist() == ["qualifying_position", "championship_points"]
-    assert saved["round"].tolist() == [2, 2]
+    assert saved["model"].tolist() == ["qualifying_position", "championship_points", "elo"]
+    assert saved["round"].tolist() == [2, 2, 2]
     assert saved.columns[-1] == "position_score"
     # Qualifying is the result in these synthetic races: perfect.
     assert saved.loc[0, "position_score"] == pytest.approx(100.0)

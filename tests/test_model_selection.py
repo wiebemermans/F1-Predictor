@@ -44,7 +44,7 @@ from f1_predictor.features.build import (
 from f1_predictor.models.boosting import DEFAULT_XGB_THREADS
 from f1_predictor.models.common import CLASSIFIED
 from f1_predictor.models.odds import OddsConfig
-from f1_predictor.models.train import FEATURE_SETS, ModelSpec, train_final_model
+from f1_predictor.models.train import BASE_GROUPS, FEATURE_SETS, ModelSpec, train_final_model
 from f1_predictor.paths import BACKTESTS_DIR, CONFIG_PATH
 
 SMALL_XGB = {"max_depth": 2, "n_estimators": 5}
@@ -287,11 +287,11 @@ def test_model_spec_builds_named_predictor_with_feature_set():
 
 def test_feature_sets_use_known_groups_and_all_keeps_its_meaning():
     # `all` stays the six groups of the earlier tuning runs, so model names in the history keep
-    # their meaning; every built group is in at least one feature set.
+    # their meaning. A built group may be measured without being in a feature set (`elo`).
     used = {group for groups in FEATURE_SETS.values() for group in groups}
-    assert used == set(FEATURE_GROUPS)
+    assert used <= set(FEATURE_GROUPS)
     assert "quali_pace" not in FEATURE_SETS["all"]
-    assert FEATURE_SETS["all_quali_pace"] == tuple(FEATURE_GROUPS)
+    assert FEATURE_SETS["all_quali_pace"] == (*BASE_GROUPS, "quali_pace")
     columns = ModelSpec("ridge", "upto_championship_quali_pace").feature_columns(FeatureConfig())
     assert columns[-1] == "quali_gap_pct"
 
@@ -661,7 +661,7 @@ def test_run_model_tuning_scores_only_validation_seasons(tmp_path):
     )
 
     saved = pd.read_csv(output_path)
-    assert len(saved) == len(summary) == 2 + len(SMALL_SPECS)
+    assert len(saved) == len(summary) == len(BASELINE_FACTORIES) + len(SMALL_SPECS)
     # Seasons 2020-2021 have 6 races; after 2 training races 4 test races remain.
     assert (saved["races"] == 4).all()
     families = saved.set_index("model")["family"]
@@ -811,7 +811,7 @@ def test_run_half_life_tuning_scores_the_winners_on_validation_seasons(tmp_path)
     summary = run_half_life_tuning(grid, raw_dir, output_path, min_train_races=2, last_season=2021)
 
     saved = pd.read_csv(output_path)
-    assert len(saved) == len(summary) == 2 + 4 * 5
+    assert len(saved) == len(summary) == len(BASELINE_FACTORIES) + 4 * 5
     assert (saved["races"] == 4).all()
     rows = saved.set_index("model")
     assert rows.loc["ridge_a100_h24_upto_championship", "family"] == "ridge"

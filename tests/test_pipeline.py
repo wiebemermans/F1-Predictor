@@ -329,7 +329,7 @@ def test_backtests_score_every_model_on_the_same_races(pipeline):
             assert races == TEST_RACES, f"{name}: {model}"
 
     tuned = {spec.name for spec in pipeline.project.model.tuned.values()}
-    expected_models = {"qualifying_position", "championship_points", *tuned}
+    expected_models = {"qualifying_position", "championship_points", "elo", *tuned}
     models = pd.read_csv(backtests_dir / "backtest_models.csv")
     assert set(models["model"]) == expected_models
 

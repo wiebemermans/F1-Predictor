@@ -152,6 +152,8 @@ def test_end_season_defaults_to_current_year():
         (_raw(data={"start_season": 1900}), "start_season"),
         (_raw(backtest={"min_train_races": -1}), "min_train_races"),
         (_raw(features={"groups": ["unknown"]}), "Unknown feature groups"),
+        (_raw(features={"elo_k_driver": 0}), "features.*elo_k_driver"),
+        (_raw(features={"elo_reversion_team": 1.5}), "features.*elo_reversion_team"),
         (_raw(features={"groups": ["starting_position"]}), "features.groups lacks"),
         ({"model": {"tuned": MODEL["tuned"]}}, "required key: final"),
         ({"model": {"final": "lasso", "tuned": MODEL["tuned"]}}, "final .*lasso"),
