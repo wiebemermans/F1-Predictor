@@ -295,6 +295,10 @@ Verdicts, one line each:
   feature backtest is within the noise (at most 0.005 MAE).
 - More history (2010–2013, 2026-12-10): no clear gain, the data keeps starting in 2014; the team
   lineage also covers the renames of that era.
+- `elo` (driver + team Elo rating, 2026-12-15): in the Ridge feature backtest −0.017 MAE (SE
+  0.010) on all races and −0.030 (0.011) on the validation races. In a re-tune with Elo feature
+  sets every family chose one, but the final model they would give is 0.038 worse in validation
+  MAE than the current one, so by the rule fixed in advance no configured model uses it.
 
 The full conclusions, tables and one-off checks are in
 [history/feature-experiments.md](history/feature-experiments.md).
