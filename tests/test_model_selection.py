@@ -17,6 +17,7 @@ from f1_predictor.config import ProjectConfig, load_config
 from f1_predictor.data.load import load_all_results
 from f1_predictor.evaluation import model_selection
 from f1_predictor.evaluation.backtest import BASELINE_FACTORIES, run_backtest
+from f1_predictor.evaluation.elo_tuning import select_elo
 from f1_predictor.evaluation.model_selection import (
     HALF_LIVES,
     SUMMARY_COLUMNS,
@@ -592,6 +593,14 @@ def test_configured_odds_follow_from_the_selection_rules():
     tuning = pd.read_csv(BACKTESTS_DIR / "odds_tuning.csv")
 
     check_configured_odds(tuning, load_config())
+
+
+def test_configured_elo_follows_from_the_selection_rules():
+    # The four Elo numbers in config/config.yaml must follow from the rule, applied to the recorded
+    # Elo tuning (output/backtests/elo_tuning.csv, validation races 2015-2021).
+    tuning = pd.read_csv(BACKTESTS_DIR / "elo_tuning.csv")
+
+    assert select_elo(tuning) == load_config().features.elo_params
 
 
 def test_the_configured_odds_check_accepts_what_follows_from_the_rule_and_rejects_the_rest():
@@ -1219,6 +1228,17 @@ def test_cli_tune_reports_whether_the_odds_follow_the_rule(
         assert expected in caplog.text
         assert "odds:\n  temperature: 0.15\n  retirement: recent" in caplog.text
         assert "The odds configuration follows" not in caplog.text
+
+
+def test_cli_tune_without_flags_does_not_run_the_elo_stage(monkeypatch, recorded_grid, odds_stages):
+    # The Elo stage is separate (`--elo-only`): its numbers feed the feature table of the grid.
+    monkeypatch.setattr(cli, "run_elo_tuning", lambda **kw: pytest.fail("no Elo stage"))
+    _stub_model_stages(monkeypatch, recorded_grid, _configured_half_life_summary(recorded_grid))
+
+    result = CliRunner().invoke(cli.app, ["tune"])
+
+    assert result.exit_code == 0, result.output
+    assert len(odds_stages.tuning) == 1
 
 
 def _record_half_life(folder, grid):
