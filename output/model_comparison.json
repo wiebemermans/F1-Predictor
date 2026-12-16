@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T11:47:47+00:00",
+  "generated_at": "2026-12-16T06:10:16+00:00",
   "final_model": "xgb_ranker_d2_n50_classified_all",
   "reference": "qualifying_position",
   "periods": {
@@ -34,6 +34,21 @@
         "delta_mae_se": 0.08722247864369405,
         "better_share": 0.3357142857142857,
         "worse_share": 0.6285714285714286
+      },
+      {
+        "model": "elo",
+        "family": "baseline",
+        "races": 140,
+        "mae_positions": 3.768441558441558,
+        "spearman": 0.6083553321474211,
+        "winner_hit": 0.5,
+        "podium_overlap": 1.957142857142857,
+        "top10_overlap": 7.442857142857143,
+        "position_score": 58.045013546776666,
+        "delta_mae": 0.14707792207792209,
+        "delta_mae_se": 0.06577887582793336,
+        "better_share": 0.45714285714285713,
+        "worse_share": 0.4857142857142857
       },
       {
         "model": "ridge_a10_classified_h48_upto_championship",
@@ -128,6 +143,21 @@
         "worse_share": 0.6869565217391305
       },
       {
+        "model": "elo",
+        "family": "baseline",
+        "races": 115,
+        "mae_positions": 3.8298023715415015,
+        "spearman": 0.6001340608782655,
+        "winner_hit": 0.4434782608695652,
+        "podium_overlap": 1.5130434782608695,
+        "top10_overlap": 7.521739130434782,
+        "position_score": 52.67177793490218,
+        "delta_mae": 0.45806116080715614,
+        "delta_mae_se": 0.08870349329317728,
+        "better_share": 0.25217391304347825,
+        "worse_share": 0.7043478260869566
+      },
+      {
         "model": "ridge_a10_classified_h48_upto_championship",
         "family": "ridge",
         "races": 115,
@@ -218,6 +248,21 @@
         "delta_mae_se": 0.06679970285670453,
         "better_share": 0.3058823529411765,
         "worse_share": 0.6549019607843137
+      },
+      {
+        "model": "elo",
+        "family": "baseline",
+        "races": 255,
+        "mae_positions": 3.7961140819964347,
+        "spearman": 0.6046477000064293,
+        "winner_hit": 0.4745098039215686,
+        "podium_overlap": 1.7568627450980392,
+        "top10_overlap": 7.47843137254902,
+        "position_score": 55.62178964338229,
+        "delta_mae": 0.2873252650342434,
+        "delta_mae_se": 0.054652365526398655,
+        "better_share": 0.36470588235294116,
+        "worse_share": 0.5843137254901961
       },
       {
         "model": "ridge_a10_classified_h48_upto_championship",
@@ -2344,7 +2389,7 @@
     }
   },
   "run": {
-    "git_commit": "6efb71e78c76fb7feaf96fe605976ae4939efbf6",
+    "git_commit": "b08eb1c44b21c4eb94f51d394fa9a8fe3ddb3ba5",
     "git_dirty": true,
     "package_version": "0.1.0",
     "versions": {
@@ -2366,14 +2411,19 @@
           "championship",
           "circuit_history",
           "teammate",
-          "quali_pace"
+          "quali_pace",
+          "elo"
         ],
         "form_windows": [
           3,
           5
         ],
         "rate_window": 10,
-        "circuit_shrinkage": 3.0
+        "circuit_shrinkage": 3.0,
+        "elo_k_driver": 16.0,
+        "elo_k_team": 64.0,
+        "elo_reversion_driver": 0.25,
+        "elo_reversion_team": 0.5
       },
       "model": {
         "final": "xgb_ranker",

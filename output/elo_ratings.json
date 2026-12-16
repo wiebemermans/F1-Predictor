@@ -1,0 +1,3702 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-16T06:10:18+00:00",
+  "after_race": {
+    "season": 2026,
+    "round": 23,
+    "race_name": "Abu Dhabi Grand Prix",
+    "date": "2026-12-06"
+  },
+  "params": {
+    "k_driver": 16.0,
+    "k_team": 64.0,
+    "reversion_driver": 0.25,
+    "reversion_team": 0.5,
+    "initial": 1500.0,
+    "scale": 400.0
+  },
+  "drivers": [
+    {
+      "driver_id": "max_verstappen",
+      "driver_code": "VER",
+      "constructor_id": "red_bull",
+      "driver_rating": 1651.1,
+      "team_rating": 1703.4,
+      "strength": 3354.6,
+      "rank": 1,
+      "change": 11.5,
+      "races": 222
+    },
+    {
+      "driver_id": "russell",
+      "driver_code": "RUS",
+      "constructor_id": "mercedes",
+      "driver_rating": 1544.6,
+      "team_rating": 1785.5,
+      "strength": 3330.1,
+      "rank": 2,
+      "change": 11.3,
+      "races": 156
+    },
+    {
+      "driver_id": "antonelli",
+      "driver_code": "ANT",
+      "constructor_id": "mercedes",
+      "driver_rating": 1538.5,
+      "team_rating": 1785.5,
+      "strength": 3324.1,
+      "rank": 3,
+      "change": 12.3,
+      "races": 43
+    },
+    {
+      "driver_id": "norris",
+      "driver_code": "NOR",
+      "constructor_id": "mclaren",
+      "driver_rating": 1575.0,
+      "team_rating": 1739.6,
+      "strength": 3314.6,
+      "rank": 4,
+      "change": 15.1,
+      "races": 161
+    },
+    {
+      "driver_id": "piastri",
+      "driver_code": "PIA",
+      "constructor_id": "mclaren",
+      "driver_rating": 1532.8,
+      "team_rating": 1739.6,
+      "strength": 3272.4,
+      "rank": 5,
+      "change": 18.5,
+      "races": 85
+    },
+    {
+      "driver_id": "leclerc",
+      "driver_code": "LEC",
+      "constructor_id": "ferrari",
+      "driver_rating": 1558.0,
+      "team_rating": 1704.8,
+      "strength": 3262.8,
+      "rank": 6,
+      "change": -5.9,
+      "races": 168
+    },
+    {
+      "driver_id": "hamilton",
+      "driver_code": "HAM",
+      "constructor_id": "ferrari",
+      "driver_rating": 1547.3,
+      "team_rating": 1704.8,
+      "strength": 3252.1,
+      "rank": 7,
+      "change": -4.9,
+      "races": 257
+    },
+    {
+      "driver_id": "hadjar",
+      "driver_code": "HAD",
+      "constructor_id": "red_bull",
+      "driver_rating": 1510.0,
+      "team_rating": 1703.4,
+      "strength": 3213.5,
+      "rank": 8,
+      "change": 7.3,
+      "races": 40
+    },
+    {
+      "driver_id": "lawson",
+      "driver_code": "LAW",
+      "constructor_id": "rb",
+      "driver_rating": 1508.5,
+      "team_rating": 1518.8,
+      "strength": 3027.3,
+      "rank": 9,
+      "change": -13.8,
+      "races": 52
+    },
+    {
+      "driver_id": "arvid_lindblad",
+      "driver_code": "LIN",
+      "constructor_id": "rb",
+      "driver_rating": 1499.6,
+      "team_rating": 1518.8,
+      "strength": 3018.3,
+      "rank": 10,
+      "change": -11.1,
+      "races": 18
+    },
+    {
+      "driver_id": "gasly",
+      "driver_code": "GAS",
+      "constructor_id": "alpine",
+      "driver_rating": 1511.9,
+      "team_rating": 1465.8,
+      "strength": 2977.7,
+      "rank": 11,
+      "change": 13.3,
+      "races": 176
+    },
+    {
+      "driver_id": "tsunoda",
+      "driver_code": "TSU",
+      "constructor_id": "rb",
+      "driver_rating": 1440.2,
+      "team_rating": 1518.8,
+      "strength": 2959.0,
+      "rank": 12,
+      "change": 0.0,
+      "races": 100
+    },
+    {
+      "driver_id": "hulkenberg",
+      "driver_code": "HUL",
+      "constructor_id": "audi",
+      "driver_rating": 1519.2,
+      "team_rating": 1437.2,
+      "strength": 2956.4,
+      "rank": 13,
+      "change": -2.4,
+      "races": 177
+    },
+    {
+      "driver_id": "colapinto",
+      "driver_code": "COL",
+      "constructor_id": "alpine",
+      "driver_rating": 1487.0,
+      "team_rating": 1465.8,
+      "strength": 2952.8,
+      "rank": 14,
+      "change": 11.9,
+      "races": 43
+    },
+    {
+      "driver_id": "bortoleto",
+      "driver_code": "BOR",
+      "constructor_id": "audi",
+      "driver_rating": 1491.9,
+      "team_rating": 1437.2,
+      "strength": 2929.1,
+      "rank": 15,
+      "change": -1.9,
+      "races": 39
+    },
+    {
+      "driver_id": "ryo_hirakawa",
+      "driver_code": "HIR",
+      "constructor_id": "haas",
+      "driver_rating": 1502.2,
+      "team_rating": 1359.3,
+      "strength": 2861.5,
+      "rank": 16,
+      "change": 0.0,
+      "races": 1
+    },
+    {
+      "driver_id": "bearman",
+      "driver_code": "BEA",
+      "constructor_id": "haas",
+      "driver_rating": 1500.4,
+      "team_rating": 1359.3,
+      "strength": 2859.7,
+      "rank": 17,
+      "change": 10.6,
+      "races": 42
+    },
+    {
+      "driver_id": "rafael_camara",
+      "driver_code": "CAM",
+      "constructor_id": "haas",
+      "driver_rating": 1489.2,
+      "team_rating": 1359.3,
+      "strength": 2848.5,
+      "rank": 18,
+      "change": 6.3,
+      "races": 4
+    },
+    {
+      "driver_id": "ocon",
+      "driver_code": "OCO",
+      "constructor_id": "haas",
+      "driver_rating": 1467.9,
+      "team_rating": 1359.3,
+      "strength": 2827.2,
+      "rank": 19,
+      "change": 0.0,
+      "races": 172
+    },
+    {
+      "driver_id": "alonso",
+      "driver_code": "ALO",
+      "constructor_id": "aston_martin",
+      "driver_rating": 1499.8,
+      "team_rating": 1308.3,
+      "strength": 2808.1,
+      "rank": 20,
+      "change": -21.0,
+      "races": 185
+    },
+    {
+      "driver_id": "sainz",
+      "driver_code": "SAI",
+      "constructor_id": "williams",
+      "driver_rating": 1499.3,
+      "team_rating": 1285.3,
+      "strength": 2784.6,
+      "rank": 21,
+      "change": -6.3,
+      "races": 211
+    },
+    {
+      "driver_id": "albon",
+      "driver_code": "ALB",
+      "constructor_id": "williams",
+      "driver_rating": 1490.9,
+      "team_rating": 1285.3,
+      "strength": 2776.1,
+      "rank": 22,
+      "change": -8.9,
+      "races": 124
+    },
+    {
+      "driver_id": "stroll",
+      "driver_code": "STR",
+      "constructor_id": "aston_martin",
+      "driver_rating": 1442.8,
+      "team_rating": 1308.3,
+      "strength": 2751.1,
+      "rank": 23,
+      "change": -21.9,
+      "races": 173
+    },
+    {
+      "driver_id": "perez",
+      "driver_code": "PER",
+      "constructor_id": "cadillac",
+      "driver_rating": 1448.8,
+      "team_rating": 1192.4,
+      "strength": 2641.3,
+      "rank": 24,
+      "change": -11.0,
+      "races": 222
+    },
+    {
+      "driver_id": "bottas",
+      "driver_code": "BOT",
+      "constructor_id": "cadillac",
+      "driver_rating": 1446.7,
+      "team_rating": 1192.4,
+      "strength": 2639.2,
+      "rank": 25,
+      "change": -8.8,
+      "races": 215
+    }
+  ],
+  "teams": [
+    {
+      "team": "mercedes",
+      "constructor_id": "mercedes",
+      "rating": 1785.5,
+      "rank": 1,
+      "change": 10.5
+    },
+    {
+      "team": "mclaren",
+      "constructor_id": "mclaren",
+      "rating": 1739.6,
+      "rank": 2,
+      "change": 14.9
+    },
+    {
+      "team": "ferrari",
+      "constructor_id": "ferrari",
+      "rating": 1704.8,
+      "rank": 3,
+      "change": -4.8
+    },
+    {
+      "team": "red_bull",
+      "constructor_id": "red_bull",
+      "rating": 1703.4,
+      "rank": 4,
+      "change": 8.4
+    },
+    {
+      "team": "toro_rosso",
+      "constructor_id": "rb",
+      "rating": 1518.8,
+      "rank": 5,
+      "change": -11.1
+    },
+    {
+      "team": "lotus_f1",
+      "constructor_id": "alpine",
+      "rating": 1465.8,
+      "rank": 6,
+      "change": 11.2
+    },
+    {
+      "team": "sauber",
+      "constructor_id": "audi",
+      "rating": 1437.2,
+      "rank": 7,
+      "change": -1.9
+    },
+    {
+      "team": "haas",
+      "constructor_id": "haas",
+      "rating": 1359.3,
+      "rank": 8,
+      "change": 7.5
+    },
+    {
+      "team": "force_india",
+      "constructor_id": "aston_martin",
+      "rating": 1308.3,
+      "rank": 9,
+      "change": -19.1
+    },
+    {
+      "team": "williams",
+      "constructor_id": "williams",
+      "rating": 1285.3,
+      "rank": 10,
+      "change": -6.8
+    },
+    {
+      "team": "cadillac",
+      "constructor_id": "cadillac",
+      "rating": 1192.4,
+      "rank": 11,
+      "change": -8.8
+    }
+  ],
+  "history": [
+    {
+      "season": 2026,
+      "round": 1,
+      "race_name": "Australian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "norris",
+          "strength": 3195.1
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3184.9
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3174.9
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3160.0
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3141.7
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3117.3
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3108.6
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3041.3
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2991.4
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2990.1
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2979.9
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2961.6
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2955.6
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2955.3
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2949.7
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2944.4
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2942.4
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2937.4
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2930.3
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2919.5
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2848.7
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2831.4
+        }
+      ],
+      "teams": [
+        {
+          "team": "mclaren",
+          "rating": 1647.6
+        },
+        {
+          "team": "mercedes",
+          "rating": 1624.7
+        },
+        {
+          "team": "ferrari",
+          "rating": 1587.2
+        },
+        {
+          "team": "red_bull",
+          "rating": 1542.1
+        },
+        {
+          "team": "haas",
+          "rating": 1480.8
+        },
+        {
+          "team": "cadillac",
+          "rating": 1470.0
+        },
+        {
+          "team": "force_india",
+          "rating": 1464.6
+        },
+        {
+          "team": "sauber",
+          "rating": 1459.4
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1442.4
+        },
+        {
+          "team": "williams",
+          "rating": 1427.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1354.5
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 2,
+      "race_name": "Chinese Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3210.9
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3195.1
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3184.9
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3161.1
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3155.6
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3155.6
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3129.7
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3035.8
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2991.4
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2983.1
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2964.3
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2944.9
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2943.1
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2942.9
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2938.0
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2937.4
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2929.3
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2919.5
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2903.0
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2895.3
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2880.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2859.4
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1657.7
+        },
+        {
+          "team": "mclaren",
+          "rating": 1647.6
+        },
+        {
+          "team": "ferrari",
+          "rating": 1605.2
+        },
+        {
+          "team": "red_bull",
+          "rating": 1537.7
+        },
+        {
+          "team": "haas",
+          "rating": 1470.3
+        },
+        {
+          "team": "force_india",
+          "rating": 1464.6
+        },
+        {
+          "team": "sauber",
+          "rating": 1446.9
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1438.9
+        },
+        {
+          "team": "williams",
+          "rating": 1427.6
+        },
+        {
+          "team": "cadillac",
+          "rating": 1422.6
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1381.2
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 3,
+      "race_name": "Japanese Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3239.1
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3214.9
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3207.4
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3187.3
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3183.2
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3149.9
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3144.9
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3024.2
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2990.9
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2965.7
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2962.5
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2954.7
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2943.6
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2943.3
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2940.0
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2904.4
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2902.3
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2901.8
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2896.4
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2875.7
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2867.6
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2861.7
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1684.3
+        },
+        {
+          "team": "mclaren",
+          "rating": 1666.4
+        },
+        {
+          "team": "ferrari",
+          "rating": 1624.0
+        },
+        {
+          "team": "red_bull",
+          "rating": 1527.8
+        },
+        {
+          "team": "haas",
+          "rating": 1478.1
+        },
+        {
+          "team": "sauber",
+          "rating": 1447.6
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1446.4
+        },
+        {
+          "team": "force_india",
+          "rating": 1441.5
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1399.0
+        },
+        {
+          "team": "williams",
+          "rating": 1393.4
+        },
+        {
+          "team": "cadillac",
+          "rating": 1392.0
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 4,
+      "race_name": "Miami Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3262.7
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3240.9
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3232.7
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3214.6
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3176.7
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3153.4
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3146.0
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3031.0
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2979.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2962.8
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2942.1
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2939.7
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2930.6
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2929.5
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2925.7
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2924.8
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2924.4
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2924.0
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2902.4
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2858.2
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2831.8
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2827.9
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1706.9
+        },
+        {
+          "team": "mclaren",
+          "rating": 1689.2
+        },
+        {
+          "team": "ferrari",
+          "rating": 1619.4
+        },
+        {
+          "team": "red_bull",
+          "rating": 1534.6
+        },
+        {
+          "team": "haas",
+          "rating": 1467.4
+        },
+        {
+          "team": "sauber",
+          "rating": 1444.7
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1436.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1420.3
+        },
+        {
+          "team": "williams",
+          "rating": 1413.1
+        },
+        {
+          "team": "force_india",
+          "rating": 1407.8
+        },
+        {
+          "team": "cadillac",
+          "rating": 1361.0
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 5,
+      "race_name": "Canadian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3278.1
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3233.9
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3212.5
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3199.5
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3197.2
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3180.4
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3171.4
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3058.3
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2956.7
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2956.5
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2945.8
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2943.6
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2936.0
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2935.5
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2930.6
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2929.0
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2915.7
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2911.8
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2909.6
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2839.1
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2810.4
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2809.9
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1722.4
+        },
+        {
+          "team": "mclaren",
+          "rating": 1660.8
+        },
+        {
+          "team": "ferrari",
+          "rating": 1640.8
+        },
+        {
+          "team": "red_bull",
+          "rating": 1558.7
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1449.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1449.0
+        },
+        {
+          "team": "haas",
+          "rating": 1445.5
+        },
+        {
+          "team": "sauber",
+          "rating": 1420.2
+        },
+        {
+          "team": "williams",
+          "rating": 1418.1
+        },
+        {
+          "team": "force_india",
+          "rating": 1392.6
+        },
+        {
+          "team": "cadillac",
+          "rating": 1343.5
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 6,
+      "race_name": "Monaco Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3247.5
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3216.0
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3215.7
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3213.3
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3201.5
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3198.7
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3188.7
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3081.3
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 2985.6
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2982.4
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2961.5
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2951.2
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2923.4
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2922.0
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2915.1
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2913.0
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2911.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2906.1
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2894.0
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2840.4
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2797.6
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2795.0
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1700.7
+        },
+        {
+          "team": "mclaren",
+          "rating": 1664.3
+        },
+        {
+          "team": "ferrari",
+          "rating": 1654.6
+        },
+        {
+          "team": "red_bull",
+          "rating": 1577.1
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1483.9
+        },
+        {
+          "team": "haas",
+          "rating": 1450.5
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1441.0
+        },
+        {
+          "team": "sauber",
+          "rating": 1403.2
+        },
+        {
+          "team": "williams",
+          "rating": 1400.1
+        },
+        {
+          "team": "force_india",
+          "rating": 1393.8
+        },
+        {
+          "team": "cadillac",
+          "rating": 1331.2
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 7,
+      "race_name": "Barcelona Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "norris",
+          "strength": 3233.6
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3222.3
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3218.5
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3217.4
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3188.1
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3178.0
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3177.1
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3101.4
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3003.3
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 2999.1
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2978.0
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2947.8
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2925.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2919.7
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2912.8
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2911.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2905.8
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2899.9
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2890.6
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2840.4
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2796.9
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2794.2
+        }
+      ],
+      "teams": [
+        {
+          "team": "mclaren",
+          "rating": 1679.2
+        },
+        {
+          "team": "mercedes",
+          "rating": 1672.3
+        },
+        {
+          "team": "ferrari",
+          "rating": 1638.7
+        },
+        {
+          "team": "red_bull",
+          "rating": 1594.8
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1499.2
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1463.7
+        },
+        {
+          "team": "haas",
+          "rating": 1420.5
+        },
+        {
+          "team": "sauber",
+          "rating": 1407.9
+        },
+        {
+          "team": "williams",
+          "rating": 1399.9
+        },
+        {
+          "team": "force_india",
+          "rating": 1393.8
+        },
+        {
+          "team": "cadillac",
+          "rating": 1330.5
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 8,
+      "race_name": "Austrian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3259.0
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3245.7
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3234.3
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3221.2
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3212.7
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3187.4
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3180.3
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3127.1
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3013.0
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3008.0
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2957.0
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2928.2
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2925.5
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2909.6
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2905.7
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2891.7
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2888.9
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2885.5
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2869.7
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2819.8
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2796.9
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2794.2
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1704.4
+        },
+        {
+          "team": "mclaren",
+          "rating": 1681.1
+        },
+        {
+          "team": "ferrari",
+          "rating": 1639.4
+        },
+        {
+          "team": "red_bull",
+          "rating": 1618.3
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1507.5
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1444.5
+        },
+        {
+          "team": "sauber",
+          "rating": 1416.0
+        },
+        {
+          "team": "haas",
+          "rating": 1402.4
+        },
+        {
+          "team": "williams",
+          "rating": 1383.0
+        },
+        {
+          "team": "force_india",
+          "rating": 1373.3
+        },
+        {
+          "team": "cadillac",
+          "rating": 1330.5
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 9,
+      "race_name": "British Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3243.5
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3225.2
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3224.6
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3216.0
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3206.4
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3195.2
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3187.0
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3091.3
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3045.4
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3039.7
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2977.8
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2947.8
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2945.2
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2930.9
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2913.8
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2880.0
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2877.6
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2874.3
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2853.5
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2799.6
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2798.5
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2788.1
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1686.1
+        },
+        {
+          "team": "ferrari",
+          "rating": 1671.8
+        },
+        {
+          "team": "mclaren",
+          "rating": 1670.5
+        },
+        {
+          "team": "red_bull",
+          "rating": 1580.0
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1536.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1463.6
+        },
+        {
+          "team": "sauber",
+          "rating": 1433.0
+        },
+        {
+          "team": "haas",
+          "rating": 1409.5
+        },
+        {
+          "team": "williams",
+          "rating": 1371.3
+        },
+        {
+          "team": "force_india",
+          "rating": 1345.0
+        },
+        {
+          "team": "cadillac",
+          "rating": 1333.6
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 10,
+      "race_name": "Belgian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3262.3
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3246.7
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3236.4
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3222.1
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3217.6
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3210.6
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3205.4
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3113.1
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3036.0
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3033.0
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2983.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2955.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2954.2
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2944.7
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2893.6
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2862.5
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2856.0
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2855.5
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2830.2
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2787.2
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2785.4
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2769.5
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1705.0
+        },
+        {
+          "team": "ferrari",
+          "rating": 1690.7
+        },
+        {
+          "team": "mclaren",
+          "rating": 1668.7
+        },
+        {
+          "team": "red_bull",
+          "rating": 1599.6
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1528.8
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1469.7
+        },
+        {
+          "team": "sauber",
+          "rating": 1443.2
+        },
+        {
+          "team": "haas",
+          "rating": 1390.8
+        },
+        {
+          "team": "williams",
+          "rating": 1355.4
+        },
+        {
+          "team": "force_india",
+          "rating": 1326.3
+        },
+        {
+          "team": "cadillac",
+          "rating": 1322.3
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 11,
+      "race_name": "Hungarian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3264.5
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3254.6
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3243.5
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3243.4
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3242.0
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3222.4
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3217.1
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3135.8
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3042.9
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3038.2
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2968.3
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2966.6
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2957.2
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2936.0
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2858.1
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2838.9
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2831.6
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2824.3
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2823.4
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2787.2
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2785.4
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2780.1
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1708.8
+        },
+        {
+          "team": "ferrari",
+          "rating": 1697.3
+        },
+        {
+          "team": "mclaren",
+          "rating": 1685.7
+        },
+        {
+          "team": "red_bull",
+          "rating": 1620.5
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1534.2
+        },
+        {
+          "team": "sauber",
+          "rating": 1455.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1453.4
+        },
+        {
+          "team": "haas",
+          "rating": 1360.7
+        },
+        {
+          "team": "force_india",
+          "rating": 1334.9
+        },
+        {
+          "team": "williams",
+          "rating": 1327.6
+        },
+        {
+          "team": "cadillac",
+          "rating": 1322.3
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 12,
+      "race_name": "Dutch Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3288.4
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3262.6
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3259.5
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3249.6
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3243.0
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3242.8
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3237.0
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3130.5
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3020.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2971.0
+        },
+        {
+          "driver_id": "tsunoda",
+          "strength": 2961.7
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2957.1
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2955.1
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2923.1
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2858.1
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2857.9
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2823.4
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2799.3
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2795.3
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2793.2
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2780.3
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2779.9
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1730.9
+        },
+        {
+          "team": "ferrari",
+          "rating": 1702.2
+        },
+        {
+          "team": "mclaren",
+          "rating": 1700.8
+        },
+        {
+          "team": "red_bull",
+          "rating": 1621.6
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1519.4
+        },
+        {
+          "team": "sauber",
+          "rating": 1455.3
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1443.5
+        },
+        {
+          "team": "haas",
+          "rating": 1360.7
+        },
+        {
+          "team": "force_india",
+          "rating": 1350.1
+        },
+        {
+          "team": "cadillac",
+          "rating": 1316.8
+        },
+        {
+          "team": "williams",
+          "rating": 1299.4
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 13,
+      "race_name": "Italian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3315.9
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3271.8
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3269.2
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3256.9
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3246.5
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3243.1
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3230.6
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3110.2
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3032.1
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2985.8
+        },
+        {
+          "driver_id": "tsunoda",
+          "strength": 2972.8
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2966.6
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2951.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2950.6
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2857.9
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2842.6
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2807.6
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2795.3
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2792.6
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2790.2
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2750.2
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2748.9
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1756.0
+        },
+        {
+          "team": "mclaren",
+          "rating": 1706.4
+        },
+        {
+          "team": "ferrari",
+          "rating": 1699.7
+        },
+        {
+          "team": "red_bull",
+          "rating": 1607.0
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1529.5
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1468.4
+        },
+        {
+          "team": "sauber",
+          "rating": 1451.8
+        },
+        {
+          "team": "force_india",
+          "rating": 1350.1
+        },
+        {
+          "team": "haas",
+          "rating": 1346.8
+        },
+        {
+          "team": "williams",
+          "rating": 1295.1
+        },
+        {
+          "team": "cadillac",
+          "rating": 1289.6
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 14,
+      "race_name": "Spanish Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3327.6
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3288.0
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3269.2
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3262.7
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3255.1
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3251.1
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3238.8
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3133.0
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3021.9
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2993.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2964.2
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2963.3
+        },
+        {
+          "driver_id": "tsunoda",
+          "strength": 2959.0
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2946.0
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2840.0
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2838.7
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2810.3
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2788.2
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2786.6
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2779.9
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2737.9
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2733.6
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1768.4
+        },
+        {
+          "team": "mclaren",
+          "rating": 1704.5
+        },
+        {
+          "team": "ferrari",
+          "rating": 1704.3
+        },
+        {
+          "team": "red_bull",
+          "rating": 1628.1
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1518.8
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1478.0
+        },
+        {
+          "team": "sauber",
+          "rating": 1447.8
+        },
+        {
+          "team": "haas",
+          "rating": 1346.8
+        },
+        {
+          "team": "force_india",
+          "rating": 1334.8
+        },
+        {
+          "team": "williams",
+          "rating": 1291.5
+        },
+        {
+          "team": "cadillac",
+          "rating": 1277.4
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 15,
+      "race_name": "Azerbaijan Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "russell",
+          "strength": 3341.6
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3298.2
+        },
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3287.3
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3263.5
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3250.0
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3236.2
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3197.5
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3176.3
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3018.0
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3014.5
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2993.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2964.2
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2936.1
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2914.8
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2872.8
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2844.5
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2838.7
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2800.2
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2799.0
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2779.9
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2721.8
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2715.3
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1779.2
+        },
+        {
+          "team": "ferrari",
+          "rating": 1704.2
+        },
+        {
+          "team": "mclaren",
+          "rating": 1671.4
+        },
+        {
+          "team": "red_bull",
+          "rating": 1657.0
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1513.0
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1478.0
+        },
+        {
+          "team": "sauber",
+          "rating": 1421.8
+        },
+        {
+          "team": "haas",
+          "rating": 1376.6
+        },
+        {
+          "team": "force_india",
+          "rating": 1334.8
+        },
+        {
+          "team": "williams",
+          "rating": 1302.4
+        },
+        {
+          "team": "cadillac",
+          "rating": 1262.0
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 16,
+      "race_name": "Bahrain Grand Prix in Malaysia",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3314.1
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3287.0
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3281.4
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3268.9
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3259.5
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3228.4
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3201.6
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3192.9
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3035.1
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3034.2
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2971.5
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2944.8
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2926.7
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2899.9
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2879.4
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2871.2
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2842.7
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2818.2
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2793.6
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2793.4
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2712.1
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2707.6
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1737.7
+        },
+        {
+          "team": "ferrari",
+          "rating": 1720.6
+        },
+        {
+          "team": "red_bull",
+          "rating": 1680.2
+        },
+        {
+          "team": "mclaren",
+          "rating": 1666.0
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1529.3
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1459.5
+        },
+        {
+          "team": "sauber",
+          "rating": 1411.0
+        },
+        {
+          "team": "haas",
+          "rating": 1375.1
+        },
+        {
+          "team": "force_india",
+          "rating": 1369.9
+        },
+        {
+          "team": "williams",
+          "rating": 1297.0
+        },
+        {
+          "team": "cadillac",
+          "rating": 1254.3
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 17,
+      "race_name": "Singapore Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3319.0
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3294.2
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3279.5
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3278.3
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3257.7
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3244.8
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3209.0
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3200.2
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3029.5
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3023.2
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2972.5
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2945.6
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2945.0
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2914.5
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2878.9
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2866.2
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2849.9
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2807.6
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2783.5
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2780.2
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2695.8
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2689.5
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1733.5
+        },
+        {
+          "team": "ferrari",
+          "rating": 1730.4
+        },
+        {
+          "team": "red_bull",
+          "rating": 1681.7
+        },
+        {
+          "team": "mclaren",
+          "rating": 1680.4
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1521.9
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1460.3
+        },
+        {
+          "team": "sauber",
+          "rating": 1425.6
+        },
+        {
+          "team": "haas",
+          "rating": 1381.7
+        },
+        {
+          "team": "force_india",
+          "rating": 1359.3
+        },
+        {
+          "team": "williams",
+          "rating": 1286.6
+        },
+        {
+          "team": "cadillac",
+          "rating": 1239.0
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 18,
+      "race_name": "United States Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3329.8
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3313.3
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3295.9
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3285.0
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3269.7
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3248.1
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3211.1
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3210.2
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3029.0
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3020.2
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2978.5
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2950.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2947.2
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2915.6
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2877.9
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2852.8
+        },
+        {
+          "driver_id": "ocon",
+          "strength": 2848.6
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2796.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2762.3
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2759.9
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2683.3
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2679.5
+        }
+      ],
+      "teams": [
+        {
+          "team": "ferrari",
+          "rating": 1746.7
+        },
+        {
+          "team": "mercedes",
+          "rating": 1741.3
+        },
+        {
+          "team": "red_bull",
+          "rating": 1691.0
+        },
+        {
+          "team": "mclaren",
+          "rating": 1682.8
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1520.3
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1465.1
+        },
+        {
+          "team": "sauber",
+          "rating": 1427.1
+        },
+        {
+          "team": "haas",
+          "rating": 1380.7
+        },
+        {
+          "team": "force_india",
+          "rating": 1348.2
+        },
+        {
+          "team": "williams",
+          "rating": 1268.1
+        },
+        {
+          "team": "cadillac",
+          "rating": 1229.0
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 19,
+      "race_name": "Mexico City Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3337.5
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3329.6
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3314.4
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3291.1
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3279.1
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3226.2
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3211.8
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3181.8
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3042.5
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3031.0
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2947.4
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2930.7
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2922.3
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2905.1
+        },
+        {
+          "driver_id": "ryo_hirakawa",
+          "strength": 2891.8
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2886.7
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2852.8
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2796.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2783.8
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2782.4
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2677.6
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2675.0
+        }
+      ],
+      "teams": [
+        {
+          "team": "ferrari",
+          "rating": 1762.2
+        },
+        {
+          "team": "mercedes",
+          "rating": 1748.2
+        },
+        {
+          "team": "red_bull",
+          "rating": 1695.1
+        },
+        {
+          "team": "mclaren",
+          "rating": 1660.0
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1531.1
+        },
+        {
+          "team": "sauber",
+          "rating": 1430.2
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1423.7
+        },
+        {
+          "team": "haas",
+          "rating": 1389.5
+        },
+        {
+          "team": "force_india",
+          "rating": 1348.2
+        },
+        {
+          "team": "williams",
+          "rating": 1287.7
+        },
+        {
+          "team": "cadillac",
+          "rating": 1224.5
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 20,
+      "race_name": "Brazilian Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3362.1
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3303.1
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3299.6
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3287.3
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3287.0
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3255.1
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3237.5
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3207.3
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3055.8
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3041.1
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2947.6
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2926.8
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2917.9
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2902.5
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2862.9
+        },
+        {
+          "driver_id": "rafael_camara",
+          "strength": 2851.8
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2851.5
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2804.1
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2774.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2772.0
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2674.7
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2672.6
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1755.5
+        },
+        {
+          "team": "ferrari",
+          "rating": 1738.3
+        },
+        {
+          "team": "red_bull",
+          "rating": 1717.5
+        },
+        {
+          "team": "mclaren",
+          "rating": 1684.2
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1541.6
+        },
+        {
+          "team": "sauber",
+          "rating": 1428.3
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1420.8
+        },
+        {
+          "team": "haas",
+          "rating": 1357.1
+        },
+        {
+          "team": "force_india",
+          "rating": 1356.2
+        },
+        {
+          "team": "williams",
+          "rating": 1278.7
+        },
+        {
+          "team": "cadillac",
+          "rating": 1222.2
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 21,
+      "race_name": "Las Vegas Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3345.7
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3288.0
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3286.4
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3279.9
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3276.0
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3263.1
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3238.4
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3210.3
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3036.6
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3025.8
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2982.7
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2957.9
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2952.6
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2922.5
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2845.9
+        },
+        {
+          "driver_id": "rafael_camara",
+          "strength": 2843.5
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2829.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2803.1
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2798.9
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2773.0
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2669.1
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2665.7
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1747.2
+        },
+        {
+          "team": "ferrari",
+          "rating": 1715.6
+        },
+        {
+          "team": "mclaren",
+          "rating": 1711.9
+        },
+        {
+          "team": "red_bull",
+          "rating": 1698.1
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1526.3
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1470.2
+        },
+        {
+          "team": "sauber",
+          "rating": 1432.6
+        },
+        {
+          "team": "haas",
+          "rating": 1350.9
+        },
+        {
+          "team": "force_india",
+          "rating": 1327.4
+        },
+        {
+          "team": "williams",
+          "rating": 1303.6
+        },
+        {
+          "team": "cadillac",
+          "rating": 1216.6
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 22,
+      "race_name": "Qatar Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3343.0
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3318.8
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3311.8
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3299.4
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3268.8
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3256.9
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3253.9
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3206.1
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3041.1
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3029.4
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2964.4
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2958.8
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2940.9
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2931.0
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2849.1
+        },
+        {
+          "driver_id": "rafael_camara",
+          "strength": 2842.3
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2829.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2791.0
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2785.1
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2773.0
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2652.3
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2648.0
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1775.1
+        },
+        {
+          "team": "mclaren",
+          "rating": 1724.6
+        },
+        {
+          "team": "ferrari",
+          "rating": 1709.6
+        },
+        {
+          "team": "red_bull",
+          "rating": 1695.1
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1529.8
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1454.6
+        },
+        {
+          "team": "sauber",
+          "rating": 1439.1
+        },
+        {
+          "team": "haas",
+          "rating": 1351.8
+        },
+        {
+          "team": "force_india",
+          "rating": 1327.4
+        },
+        {
+          "team": "williams",
+          "rating": 1292.1
+        },
+        {
+          "team": "cadillac",
+          "rating": 1201.2
+        }
+      ]
+    },
+    {
+      "season": 2026,
+      "round": 23,
+      "race_name": "Abu Dhabi Grand Prix",
+      "drivers": [
+        {
+          "driver_id": "max_verstappen",
+          "strength": 3354.6
+        },
+        {
+          "driver_id": "russell",
+          "strength": 3330.1
+        },
+        {
+          "driver_id": "antonelli",
+          "strength": 3324.1
+        },
+        {
+          "driver_id": "norris",
+          "strength": 3314.6
+        },
+        {
+          "driver_id": "piastri",
+          "strength": 3272.4
+        },
+        {
+          "driver_id": "leclerc",
+          "strength": 3262.8
+        },
+        {
+          "driver_id": "hamilton",
+          "strength": 3252.1
+        },
+        {
+          "driver_id": "hadjar",
+          "strength": 3213.5
+        },
+        {
+          "driver_id": "lawson",
+          "strength": 3027.3
+        },
+        {
+          "driver_id": "arvid_lindblad",
+          "strength": 3018.3
+        },
+        {
+          "driver_id": "gasly",
+          "strength": 2977.7
+        },
+        {
+          "driver_id": "hulkenberg",
+          "strength": 2956.4
+        },
+        {
+          "driver_id": "colapinto",
+          "strength": 2952.8
+        },
+        {
+          "driver_id": "bortoleto",
+          "strength": 2929.1
+        },
+        {
+          "driver_id": "bearman",
+          "strength": 2859.7
+        },
+        {
+          "driver_id": "rafael_camara",
+          "strength": 2848.5
+        },
+        {
+          "driver_id": "alonso",
+          "strength": 2808.1
+        },
+        {
+          "driver_id": "sainz",
+          "strength": 2784.6
+        },
+        {
+          "driver_id": "albon",
+          "strength": 2776.1
+        },
+        {
+          "driver_id": "stroll",
+          "strength": 2751.1
+        },
+        {
+          "driver_id": "perez",
+          "strength": 2641.3
+        },
+        {
+          "driver_id": "bottas",
+          "strength": 2639.2
+        }
+      ],
+      "teams": [
+        {
+          "team": "mercedes",
+          "rating": 1785.5
+        },
+        {
+          "team": "mclaren",
+          "rating": 1739.6
+        },
+        {
+          "team": "ferrari",
+          "rating": 1704.8
+        },
+        {
+          "team": "red_bull",
+          "rating": 1703.4
+        },
+        {
+          "team": "toro_rosso",
+          "rating": 1518.8
+        },
+        {
+          "team": "lotus_f1",
+          "rating": 1465.8
+        },
+        {
+          "team": "sauber",
+          "rating": 1437.2
+        },
+        {
+          "team": "haas",
+          "rating": 1359.3
+        },
+        {
+          "team": "force_india",
+          "rating": 1308.3
+        },
+        {
+          "team": "williams",
+          "rating": 1285.3
+        },
+        {
+          "team": "cadillac",
+          "rating": 1192.4
+        }
+      ]
+    }
+  ],
+  "run": {
+    "git_commit": "b08eb1c44b21c4eb94f51d394fa9a8fe3ddb3ba5",
+    "git_dirty": true,
+    "package_version": "0.1.0",
+    "versions": {
+      "python": "3.13.18",
+      "xgboost": "3.4.1",
+      "scikit-learn": "1.9.1",
+      "pandas": "3.0.6"
+    },
+    "config": {
+      "data": {
+        "start_season": 2014,
+        "end_season": null
+      },
+      "features": {
+        "groups": [
+          "starting_position",
+          "driver_form",
+          "team_form",
+          "championship",
+          "circuit_history",
+          "teammate",
+          "quali_pace",
+          "elo"
+        ],
+        "form_windows": [
+          3,
+          5
+        ],
+        "rate_window": 10,
+        "circuit_shrinkage": 3.0,
+        "elo_k_driver": 16.0,
+        "elo_k_team": 64.0,
+        "elo_reversion_driver": 0.25,
+        "elo_reversion_team": 0.5
+      },
+      "model": {
+        "final": "xgb_ranker",
+        "tuned": {
+          "ridge": {
+            "feature_set": "upto_championship",
+            "params": {
+              "alpha": 10.0,
+              "label": "classified",
+              "half_life": 48
+            }
+          },
+          "xgb_regressor": {
+            "feature_set": "upto_championship",
+            "params": {
+              "max_depth": 2,
+              "n_estimators": 100,
+              "label": "classified"
+            }
+          },
+          "xgb_ranker": {
+            "feature_set": "all",
+            "params": {
+              "max_depth": 2,
+              "n_estimators": 50,
+              "label": "classified"
+            }
+          },
+          "xgb_ranker_ndcg": {
+            "feature_set": "all",
+            "params": {
+              "max_depth": 3,
+              "n_estimators": 100,
+              "label": "classified"
+            }
+          }
+        }
+      },
+      "backtest": {
+        "min_train_races": 20
+      },
+      "odds": {
+        "temperature": 0.1507,
+        "retirement": "recent"
+      }
+    }
+  }
+}
