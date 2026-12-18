@@ -30,3 +30,4 @@ output/models/
 
 # VSCode settings
 .vscode/
+.progress/
