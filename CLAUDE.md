@@ -29,6 +29,8 @@ uv run ruff check .
 uv run ruff format --check .     # CI runs these last three
 ```
 
+Run the tests after every change.
+
 All `f1` commands (`fetch`, `features`, `backtest`, `tune`, `train`, `predict`, `evaluate`,
 `readme`) are in `docs/usage.md`. `f1 tune` is heavy (320 configurations, ~15–30 min). Don't run
 it unless asked. Every `f1` command reads `config/config.yaml`. Library functions take explicit
@@ -80,6 +82,7 @@ arguments; only the CLI reads the config. Python ≥ 3.13, Ruff line length 100,
 - Work on a branch prefixed `feat/`, `docs/`, `chore/` or `fix/`, merged into `main` via a pull
   request. Never silently rename or abandon a branch; ask before switching if it could move
   changes. Push only when asked, never to `main` unless explicitly asked.
+- Commit per logical change with clear messages, unless the user says otherwise.
 - Commit only files of the agreed change. No secrets, caches or generated files, except the
   deliberately versioned `output/`.
 - Co-author line under every commit, literally: Claude
@@ -87,3 +90,21 @@ arguments; only the CLI reads the config. Python ≥ 3.13, Ruff line length 100,
   `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
 - `github-actions[bot]` pushes `output/` and two README blocks straight to `main` on race weekends
   (the user's choice, not a rule for agents). Run `git pull` before working on those locally.
+
+## How to work with me
+
+- Reply in the language of my message (English or Dutch).
+- Balanced answers: the answer plus a brief explanation of the why.
+- Feedback on my code and ideas: direct but constructive. Point out flaws and better approaches.
+- Coding: plan first, then implement after I agree, with a compact explanation as you go.
+- Ask before adding dependencies.
+
+## Orchestrating subagents
+
+A top model orchestrates; cheaper models are subagents that do the work.
+
+- Give each subagent a numbered plan up front.
+- Each subagent appends one line per milestone to `.progress/<name>.log` (step number plus what
+  just finished), so I can follow along with `tail -f`.
+- Report the current step (e.g. 3/7), not a guessed percentage.
+- I also check `/tasks` to see what's running.
