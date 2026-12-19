@@ -5,9 +5,15 @@ import pytest
 from f1_predictor.models.odds import (
     EVENTS,
     PROBABILITY_COLUMNS,
+    QUALI_BANDS,
+    RETIREMENT_PRIOR,
     RETIREMENT_WINDOW,
+    RETIREMENTS,
     SEED,
     OddsConfig,
+    not_classified_rates,
+    odds_from_rates,
+    position_not_classified_rates,
     race_odds,
     recent_not_classified_rate,
     simulate_odds,
@@ -421,6 +427,11 @@ def test_odds_config_defaults_to_the_recent_retirement_rate():
     assert OddsConfig(1, retirement="none").temperature == 1
 
 
+def test_odds_config_accepts_the_position_retirement():
+    assert RETIREMENTS == ("recent", "none", "position")
+    assert OddsConfig(0.2, retirement="position").retirement == "position"
+
+
 @pytest.mark.parametrize("temperature", [True, False, float("inf"), float("nan"), 0, -0.5, "0.1"])
 def test_odds_config_rejects_an_invalid_temperature(temperature):
     with pytest.raises(ValueError, match="temperature"):
@@ -428,5 +439,294 @@ def test_odds_config_rejects_an_invalid_temperature(temperature):
 
 
 def test_odds_config_rejects_an_unknown_retirement():
-    with pytest.raises(ValueError, match="retirement"):
+    with pytest.raises(ValueError, match="retirement.*position"):
         OddsConfig(0.1, retirement="all")
+
+
+# --- position_not_classified_rates ---
+
+PRIOR_ROWS = 20.0
+_QUALI = [1, 3, 4, 10, 11, 20]  # two drivers per band, bands (1-3), (4-10) and (11+)
+
+
+def _quali_history(flags: list[list[bool]], quali=None) -> pd.DataFrame:
+    """One race per list of retired flags; the drivers qualify at `quali` (None = no time set)."""
+    quali = _QUALI if quali is None else quali
+    rows = []
+    for number, race in enumerate(flags):
+        for driver, retired in enumerate(race):
+            rows.append(
+                {
+                    "season": 2020,
+                    "round": number + 1,
+                    "driver_id": f"d{driver}",
+                    "quali_position": quali[driver],
+                    "position_text": "R" if retired else str(driver + 1),
+                    "status": "Engine" if retired else "Finished",
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+_T, _F = True, False
+# Failures: none from P1-3, two from P4-10, four from P11+ (8 rows per band), 6 of 24 in all.
+_BAND_FLAGS = [
+    [_F, _F, _T, _F, _T, _F],
+    [_F, _F, _F, _T, _T, _F],
+    [_F, _F, _F, _F, _T, _F],
+    [_F, _F, _F, _F, _T, _F],
+]
+
+
+def _quali_race(quali=None) -> pd.DataFrame:
+    quali = _QUALI if quali is None else quali
+    return pd.DataFrame(
+        {"season": 2021, "round": 1, "driver_id": _ids(len(quali)), "quali_position": quali},
+        index=pd.Index(range(50, 50 + len(quali))),
+    )
+
+
+def test_the_bands_and_the_prior_are_fixed():
+    assert QUALI_BANDS == ((1, 3), (4, 10), (11, None))
+    assert RETIREMENT_PRIOR == PRIOR_ROWS
+
+
+def test_band_rates_are_shrunk_towards_the_overall_rate():
+    train = _quali_history(_BAND_FLAGS)
+    race = _quali_race()
+
+    rates = position_not_classified_rates(train, race)
+
+    # The level (window covers all races) equals the overall rate 6/24, so p is the band rate
+    # (k + 20 * 0.25) / (n + 20) with n = 8: 5/28, 7/28 and 9/28.
+    expected = [5 / 28, 5 / 28, 7 / 28, 7 / 28, 9 / 28, 9 / 28]
+    assert rates.index.equals(race.index)
+    assert rates.dtype == "float64"
+    np.testing.assert_allclose(rates.to_numpy(), expected)
+
+
+def test_the_level_is_recent_and_the_shape_uses_all_races():
+    train = _quali_history(_BAND_FLAGS)
+
+    rates = position_not_classified_rates(train, _quali_race(), window=1)
+
+    # The last race has one failure in 6 (level 1/6); the relative risks are those of all rows.
+    overall = 0.25
+    relative_risk = np.array([5 / 28, 7 / 28, 9 / 28]) / overall
+    np.testing.assert_allclose(rates.to_numpy(), np.repeat(relative_risk, 2) / 6)
+
+
+def test_a_missing_qualifying_position_is_a_bucket_of_its_own():
+    flags = [[*race, retired] for race, retired in zip(_BAND_FLAGS, [_T, _T, _F, _F], strict=True)]
+    train = _quali_history(flags, quali=[*_QUALI, None])  # 8 failures of 28 rows, level 2/7
+    race = _quali_race([*_QUALI, None])
+
+    rates = position_not_classified_rates(train, race)
+
+    # With level = overall = 2/7, p is the band rate (k + 20 * 2/7) / (n + 20).
+    expected = [10 / 49, 10 / 49, 27 / 98, 27 / 98, 17 / 49, 17 / 49, 9 / 28]
+    np.testing.assert_allclose(rates.to_numpy(), expected)
+
+
+def test_a_bucket_without_train_rows_gets_the_level():
+    train = _quali_history(
+        _BAND_FLAGS
+    )  # every driver qualified, so nobody is in the missing bucket
+
+    rates = position_not_classified_rates(train, _quali_race([1, None, 15]))
+
+    assert rates.iloc[1] == pytest.approx(0.25)
+    assert rates.iloc[0] < 0.25 < rates.iloc[2]
+
+
+def test_without_any_failure_in_train_every_chance_is_zero():
+    train = _quali_history([[_F] * 6] * 3)
+
+    rates = position_not_classified_rates(train, _quali_race([1, 5, 15, None]))
+
+    assert rates.tolist() == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_the_chance_is_clipped_at_one():
+    # A level of 1 (the last race: all retired) times a relative risk above 1 must stay at 1.
+    flags = [[_F, _F, _F, _F, _T, _T], [_T] * 6]
+    train = _quali_history(flags)
+
+    rates = position_not_classified_rates(train, _quali_race(), window=1)
+
+    assert rates.iloc[4] == 1.0
+    assert rates.iloc[5] == 1.0
+    assert 0.9 < rates.iloc[0] < 1.0  # P1-3: relative risk below 1
+
+
+def test_a_front_runner_is_less_likely_to_retire_than_a_back_marker():
+    rng = np.random.default_rng(3)
+    chance = {0: 0.09, 1: 0.15, 2: 0.21}
+    rows = []
+    for number in range(60):
+        for slot in range(1, 21):
+            band = 0 if slot <= 3 else 1 if slot <= 10 else 2
+            retired = rng.random() < chance[band]
+            rows.append(
+                {
+                    "season": 2020 + number // 20,
+                    "round": number % 20 + 1,
+                    "driver_id": f"d{slot}",
+                    "quali_position": slot,
+                    "position_text": "R" if retired else str(slot),
+                    "status": "Engine" if retired else "Finished",
+                }
+            )
+    train = pd.DataFrame(rows)
+    race = _quali_race(list(range(1, 21)))
+
+    rates = position_not_classified_rates(train, race)
+
+    assert rates.iloc[0] < rates.iloc[7] < rates.iloc[19]
+    assert rates.iloc[:3].nunique() == 1  # the same band, the same chance
+    # The relative risks average to about 1 over the rows of train, so the mean chance of a
+    # full grid stays close to the level of the last 40 races.
+    level = recent_not_classified_rate(train)
+    assert rates.mean() == pytest.approx(level, rel=0.1)
+    # And it is the right shape: roughly 9%, 15% and 21% scaled to that level.
+    assert rates.iloc[19] / rates.iloc[0] == pytest.approx(0.21 / 0.09, rel=0.35)
+
+
+def test_the_rates_do_not_read_the_labels_of_the_race():
+    train = _quali_history(_BAND_FLAGS)
+    race = _quali_race()
+    plain = position_not_classified_rates(train, race)
+    labelled = race.assign(
+        finish_position=[1, 2, 3, 4, 5, 6], position_text="R", status="Disqualified"
+    )
+    changed = labelled.assign(
+        finish_position=[6, 5, 4, 3, 2, 1], position_text="1", status="Finished"
+    )
+
+    pd.testing.assert_series_equal(position_not_classified_rates(train, labelled), plain)
+    pd.testing.assert_series_equal(position_not_classified_rates(train, changed), plain)
+
+
+def test_the_rates_do_not_depend_on_the_row_order():
+    train = _quali_history(_BAND_FLAGS)
+    race = _quali_race()
+
+    shuffled = position_not_classified_rates(train.sample(frac=1.0, random_state=2), race)
+
+    pd.testing.assert_series_equal(shuffled, position_not_classified_rates(train, race))
+
+
+def test_the_position_rates_take_a_quali_position_as_text_or_float():
+    train = _quali_history(_BAND_FLAGS)
+    race = _quali_race()
+    as_text = race.assign(quali_position=race["quali_position"].astype(str))
+
+    pd.testing.assert_series_equal(
+        position_not_classified_rates(train.astype({"quali_position": "float"}), as_text),
+        position_not_classified_rates(train, race),
+    )
+
+
+@pytest.mark.parametrize(
+    "missing", ["season", "round", "position_text", "status", "quali_position"]
+)
+def test_the_position_rates_need_their_train_columns(missing):
+    train = _quali_history(_BAND_FLAGS).drop(columns=missing)
+
+    with pytest.raises(ValueError, match=missing):
+        position_not_classified_rates(train, _quali_race())
+
+
+def test_the_position_rates_need_quali_position_in_the_race():
+    with pytest.raises(ValueError, match="quali_position"):
+        position_not_classified_rates(
+            _quali_history(_BAND_FLAGS), _quali_race().drop(columns="quali_position")
+        )
+
+
+def test_the_position_rates_reject_an_empty_history_and_bad_positions():
+    train = _quali_history(_BAND_FLAGS)
+
+    with pytest.raises(ValueError, match="empty"):
+        position_not_classified_rates(train.iloc[0:0], _quali_race())
+    for bad in (0, -1):
+        with pytest.raises(ValueError, match="Race quali_position"):
+            position_not_classified_rates(train, _quali_race([1, bad]))
+        with pytest.raises(ValueError, match="Training data quali_position"):
+            position_not_classified_rates(train.assign(quali_position=bad), _quali_race())
+    with pytest.raises(ValueError):
+        position_not_classified_rates(train, _quali_race().assign(quali_position="p1"))
+    with pytest.raises(ValueError, match="window"):
+        position_not_classified_rates(train, _quali_race(), window=0)
+
+
+# --- race_odds with the position retirement ---
+
+
+def _position_race(n: int = 12) -> pd.DataFrame:
+    return _race(n=n).assign(quali_position=range(1, n + 1))
+
+
+def _position_train() -> pd.DataFrame:
+    return _quali_history(_BAND_FLAGS * 3, quali=[1, 3, 4, 10, 11, 20])
+
+
+def test_race_odds_with_the_position_retirement_uses_a_chance_per_driver():
+    race = _position_race()
+    scores = pd.Series(np.linspace(2, 0, 12), index=race.index)
+    odds_config = OddsConfig(0.5, retirement="position")
+
+    odds = race_odds(scores, _position_train(), race, odds_config)
+
+    rates = position_not_classified_rates(_position_train(), race)
+    np.testing.assert_array_equal(odds["not_classified_probability"], rates)
+    assert rates.nunique() == 3
+    assert odds.index.equals(race.index)
+    assert list(odds.columns) == PROBABILITY_COLUMNS
+    assert odds["win_probability"].sum() == pytest.approx(1.0)
+    assert odds["podium_probability"].sum() == pytest.approx(3.0)
+    assert odds["top10_probability"].sum() == pytest.approx(10.0)
+    # The same race gives the same odds again.
+    pd.testing.assert_frame_equal(odds, race_odds(scores, _position_train(), race, odds_config))
+
+
+def test_race_odds_with_the_position_retirement_is_the_simulation_with_those_rates():
+    race = _position_race()
+    scores = pd.Series(np.linspace(2, 0, 12), index=race.index)
+    rates = position_not_classified_rates(_position_train(), race)
+
+    odds = race_odds(scores, _position_train(), race, OddsConfig(0.5, "position"))
+
+    expected = simulate_odds(_ids(12), scores.to_numpy(), rates.to_numpy(), 0.5, (SEED, 2024, 5))
+    np.testing.assert_array_equal(odds["win_probability"], expected["win_probability"])
+    np.testing.assert_array_equal(odds["top10_probability"], expected["top10_probability"])
+
+
+def test_the_existing_options_are_the_simulation_with_one_rate_for_all():
+    race = _position_race()
+    scores = pd.Series(np.linspace(2, 0, 12), index=race.index)
+    train = _position_train()
+
+    for retirement, rate in (("recent", recent_not_classified_rate(train)), ("none", 0.0)):
+        config = OddsConfig(0.5, retirement)
+        rates = not_classified_rates(train, race, config)
+        assert (rates == rate).all()
+        assert rates.index.equals(race.index)
+        odds = race_odds(scores, train, race, config)
+        expected = simulate_odds(_ids(12), scores.to_numpy(), [rate] * 12, 0.5, (SEED, 2024, 5))
+        np.testing.assert_array_equal(odds["win_probability"], expected["win_probability"])
+        assert (odds["not_classified_probability"] == rate).all()
+
+
+def test_odds_from_rates_is_race_odds_after_the_rates():
+    race = _position_race()
+    scores = pd.Series(np.linspace(2, 0, 12), index=race.index)
+    config = OddsConfig(0.5, "position")
+    rates = not_classified_rates(_position_train(), race, config)
+
+    pd.testing.assert_frame_equal(
+        odds_from_rates(scores, race, rates, 0.5),
+        race_odds(scores, _position_train(), race, config),
+    )
+    with pytest.raises(ValueError, match="same index"):
+        odds_from_rates(scores, race, rates.reset_index(drop=True), 0.5)
