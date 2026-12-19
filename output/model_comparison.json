@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T06:10:16+00:00",
+  "generated_at": "2026-12-19T14:59:17+00:00",
   "final_model": "xgb_ranker_d2_n50_classified_all",
   "reference": "qualifying_position",
   "periods": {
@@ -329,8 +329,8 @@
   "odds": {
     "model": "xgb_ranker_d2_n50_classified_all",
     "reference": "qualifying_lookup",
-    "temperature": 0.1507,
-    "retirement": "recent",
+    "temperature": 0.1691,
+    "retirement": "position",
     "simulations": 20000,
     "seed": 0,
     "periods": {
@@ -339,17 +339,17 @@
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "races": 140,
-            "brier_win": 0.03141913731331169,
-            "brier_podium": 0.06378949959285714,
-            "brier_top10": 0.1584906180928571,
-            "brier_mean": 0.08456641833300865,
-            "log_loss_win": 1.357112500878123,
-            "winner_probability": 0.34736928571428566,
-            "calibration_error_win": 0.01184324419422942,
-            "calibration_error_podium": 0.01080950035186488,
-            "calibration_error_top10": 0.011819880365939476,
-            "delta_brier_mean": -0.004806433503853166,
-            "delta_brier_mean_se": 0.0008802430628414252
+            "brier_win": 0.031459544679870124,
+            "brier_podium": 0.06421273812581169,
+            "brier_top10": 0.15791214740795456,
+            "brier_mean": 0.08452814340454547,
+            "log_loss_win": 1.3571029008657194,
+            "winner_probability": 0.34171464285714287,
+            "calibration_error_win": 0.012338318085855032,
+            "calibration_error_podium": 0.0213338142153413,
+            "calibration_error_top10": 0.02773173821252639,
+            "delta_brier_mean": -0.004844708432316366,
+            "delta_brier_mean_se": 0.0008703942127833489
           },
           {
             "forecast": "qualifying_lookup",
@@ -373,81 +373,81 @@
             "event": "win",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 2187,
-            "mean_probability": 0.002847073616826703,
-            "observed_frequency": 0.003200731595793324
+            "forecasts": 2157,
+            "mean_probability": 0.003299884098284655,
+            "observed_frequency": 0.003245248029670839
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 148,
-            "mean_probability": 0.0329152027027027,
-            "observed_frequency": 0.02702702702702703
+            "forecasts": 170,
+            "mean_probability": 0.03172441176470588,
+            "observed_frequency": 0.023529411764705882
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 125,
-            "mean_probability": 0.0714272,
-            "observed_frequency": 0.032
+            "forecasts": 139,
+            "mean_probability": 0.07197697841726618,
+            "observed_frequency": 0.02877697841726619
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 113,
-            "mean_probability": 0.13573628318584072,
-            "observed_frequency": 0.17699115044247787
+            "forecasts": 108,
+            "mean_probability": 0.1384041666666667,
+            "observed_frequency": 0.18518518518518517
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 52,
-            "mean_probability": 0.2528115384615385,
-            "observed_frequency": 0.15384615384615385
+            "forecasts": 55,
+            "mean_probability": 0.2523509090909091,
+            "observed_frequency": 0.16363636363636364
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 104,
-            "mean_probability": 0.3546461538461539,
-            "observed_frequency": 0.2980769230769231
+            "forecasts": 103,
+            "mean_probability": 0.3508509708737864,
+            "observed_frequency": 0.30097087378640774
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 70,
-            "mean_probability": 0.44589928571428566,
-            "observed_frequency": 0.5571428571428572
+            "forecasts": 72,
+            "mean_probability": 0.4437020833333334,
+            "observed_frequency": 0.5694444444444444
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 38,
-            "mean_probability": 0.5360065789473684,
-            "observed_frequency": 0.6052631578947368
+            "forecasts": 36,
+            "mean_probability": 0.5373041666666666,
+            "observed_frequency": 0.6111111111111112
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 5,
-            "mean_probability": 0.6049599999999999,
-            "observed_frequency": 0.8
+            "forecasts": 2,
+            "mean_probability": 0.61505,
+            "observed_frequency": 1.0
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
@@ -481,216 +481,216 @@
             "event": "podium",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 1397,
-            "mean_probability": 0.0059680744452398,
-            "observed_frequency": 0.00572655690765927
+            "forecasts": 1396,
+            "mean_probability": 0.006349713467048711,
+            "observed_frequency": 0.00501432664756447
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 461,
-            "mean_probability": 0.03143785249457701,
-            "observed_frequency": 0.021691973969631236
+            "forecasts": 483,
+            "mean_probability": 0.03144844720496894,
+            "observed_frequency": 0.024844720496894408
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 186,
-            "mean_probability": 0.07086370967741935,
-            "observed_frequency": 0.06989247311827956
+            "forecasts": 197,
+            "mean_probability": 0.07147969543147208,
+            "observed_frequency": 0.07106598984771574
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 180,
-            "mean_probability": 0.14297694444444445,
-            "observed_frequency": 0.16666666666666666
+            "forecasts": 179,
+            "mean_probability": 0.14039469273743016,
+            "observed_frequency": 0.20670391061452514
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 91,
-            "mean_probability": 0.2454653846153846,
-            "observed_frequency": 0.25274725274725274
+            "forecasts": 87,
+            "mean_probability": 0.24453965517241383,
+            "observed_frequency": 0.28735632183908044
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 66,
-            "mean_probability": 0.3454227272727272,
-            "observed_frequency": 0.3333333333333333
+            "forecasts": 75,
+            "mean_probability": 0.3497166666666666,
+            "observed_frequency": 0.30666666666666664
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 74,
-            "mean_probability": 0.4458466216216216,
-            "observed_frequency": 0.47297297297297297
+            "forecasts": 56,
+            "mean_probability": 0.45087589285714286,
+            "observed_frequency": 0.625
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 64,
-            "mean_probability": 0.54425,
-            "observed_frequency": 0.640625
+            "forecasts": 53,
+            "mean_probability": 0.5477358490566038,
+            "observed_frequency": 0.6415094339622641
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 63,
-            "mean_probability": 0.6505579365079364,
-            "observed_frequency": 0.5873015873015873
+            "forecasts": 48,
+            "mean_probability": 0.6482604166666667,
+            "observed_frequency": 0.5625
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
+            "forecasts": 57,
+            "mean_probability": 0.7570877192982457,
+            "observed_frequency": 0.5964912280701754
+          },
+          {
+            "forecast": "xgb_ranker_d2_n50_classified_all",
+            "event": "podium",
+            "bin_lower": 0.8,
+            "bin_upper": 0.9,
             "forecasts": 192,
-            "mean_probability": 0.7694888020833334,
-            "observed_frequency": 0.78125
-          },
-          {
-            "forecast": "xgb_ranker_d2_n50_classified_all",
-            "event": "podium",
-            "bin_lower": 0.8,
-            "bin_upper": 0.9,
-            "forecasts": 68,
-            "mean_probability": 0.8318580882352942,
-            "observed_frequency": 0.75
+            "mean_probability": 0.8507992187499999,
+            "observed_frequency": 0.8125
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
-            "forecasts": 0,
-            "mean_probability": null,
-            "observed_frequency": null
+            "forecasts": 19,
+            "mean_probability": 0.9119657894736841,
+            "observed_frequency": 0.8421052631578947
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 6,
-            "mean_probability": 0.01845833333333333,
-            "observed_frequency": 0.0
+            "forecasts": 0,
+            "mean_probability": null,
+            "observed_frequency": null
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 195,
-            "mean_probability": 0.03735692307692308,
-            "observed_frequency": 0.02564102564102564
+            "forecasts": 192,
+            "mean_probability": 0.03989635416666667,
+            "observed_frequency": 0.026041666666666668
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 237,
-            "mean_probability": 0.07236666666666666,
-            "observed_frequency": 0.05907172995780591
+            "forecasts": 260,
+            "mean_probability": 0.07358769230769231,
+            "observed_frequency": 0.06538461538461539
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 286,
-            "mean_probability": 0.14442447552447552,
-            "observed_frequency": 0.14335664335664336
+            "forecasts": 322,
+            "mean_probability": 0.14527624223602484,
+            "observed_frequency": 0.15217391304347827
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 236,
-            "mean_probability": 0.2475209745762712,
-            "observed_frequency": 0.2627118644067797
+            "forecasts": 270,
+            "mean_probability": 0.24705333333333332,
+            "observed_frequency": 0.2962962962962963
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 184,
-            "mean_probability": 0.3469407608695652,
-            "observed_frequency": 0.32065217391304346
+            "forecasts": 178,
+            "mean_probability": 0.34971713483146066,
+            "observed_frequency": 0.3202247191011236
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 167,
-            "mean_probability": 0.45051616766467073,
-            "observed_frequency": 0.4311377245508982
+            "forecasts": 187,
+            "mean_probability": 0.4496307486631016,
+            "observed_frequency": 0.48663101604278075
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 244,
-            "mean_probability": 0.5527504098360656,
-            "observed_frequency": 0.5409836065573771
+            "forecasts": 219,
+            "mean_probability": 0.5485200913242009,
+            "observed_frequency": 0.593607305936073
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 226,
-            "mean_probability": 0.646312610619469,
-            "observed_frequency": 0.6548672566371682
+            "forecasts": 195,
+            "mean_probability": 0.6456564102564102,
+            "observed_frequency": 0.6820512820512821
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 383,
-            "mean_probability": 0.7666353785900784,
-            "observed_frequency": 0.7702349869451697
+            "forecasts": 224,
+            "mean_probability": 0.7484763392857143,
+            "observed_frequency": 0.7276785714285714
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.8,
             "bin_upper": 0.9,
-            "forecasts": 678,
-            "mean_probability": 0.8290575221238938,
-            "observed_frequency": 0.8436578171091446
+            "forecasts": 447,
+            "mean_probability": 0.8511157718120804,
+            "observed_frequency": 0.825503355704698
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
-            "forecasts": 0,
-            "mean_probability": null,
-            "observed_frequency": null
+            "forecasts": 348,
+            "mean_probability": 0.9174045977011495,
+            "observed_frequency": 0.8793103448275862
           },
           {
             "forecast": "qualifying_lookup",
@@ -1023,17 +1023,17 @@
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "races": 115,
-            "brier_win": 0.0283899215034949,
-            "brier_podium": 0.06691096585114417,
-            "brier_top10": 0.1461214863528812,
-            "brier_mean": 0.08047412456917341,
-            "log_loss_win": 1.182617781246187,
-            "winner_probability": 0.3819865217391304,
-            "calibration_error_win": 0.009166808873720138,
-            "calibration_error_podium": 0.015155802047781573,
-            "calibration_error_top10": 0.0193284129692833,
-            "delta_brier_mean": -0.0056503983286147665,
-            "delta_brier_mean_se": 0.0013664712608407613
+            "brier_win": 0.028606790571562304,
+            "brier_podium": 0.06742086845695859,
+            "brier_top10": 0.1454149747313709,
+            "brier_mean": 0.08048087791996394,
+            "log_loss_win": 1.2034990103172123,
+            "winner_probability": 0.36866652173913045,
+            "calibration_error_win": 0.009982636518771333,
+            "calibration_error_podium": 0.019562329351535825,
+            "calibration_error_top10": 0.024472141638225267,
+            "delta_brier_mean": -0.005643644977824251,
+            "delta_brier_mean_se": 0.001352296408994939
           },
           {
             "forecast": "qualifying_lookup",
@@ -1057,89 +1057,89 @@
             "event": "win",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 1723,
-            "mean_probability": 0.0027986941381311662,
-            "observed_frequency": 0.0011607661056297156
+            "forecasts": 1692,
+            "mean_probability": 0.0033882978723404258,
+            "observed_frequency": 0.000591016548463357
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 187,
-            "mean_probability": 0.03276657754010695,
-            "observed_frequency": 0.0106951871657754
+            "forecasts": 202,
+            "mean_probability": 0.03325,
+            "observed_frequency": 0.01485148514851485
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 121,
-            "mean_probability": 0.06936404958677686,
-            "observed_frequency": 0.049586776859504134
+            "forecasts": 133,
+            "mean_probability": 0.06955,
+            "observed_frequency": 0.045112781954887216
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 119,
-            "mean_probability": 0.14171008403361346,
-            "observed_frequency": 0.15126050420168066
+            "forecasts": 125,
+            "mean_probability": 0.1424448,
+            "observed_frequency": 0.144
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 59,
-            "mean_probability": 0.24683728813559325,
-            "observed_frequency": 0.2711864406779661
+            "forecasts": 65,
+            "mean_probability": 0.24999076923076924,
+            "observed_frequency": 0.27692307692307694
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 44,
-            "mean_probability": 0.34424204545454545,
-            "observed_frequency": 0.3181818181818182
+            "forecasts": 41,
+            "mean_probability": 0.3462219512195122,
+            "observed_frequency": 0.36585365853658536
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 33,
-            "mean_probability": 0.4622515151515152,
-            "observed_frequency": 0.45454545454545453
+            "forecasts": 34,
+            "mean_probability": 0.45662647058823524,
+            "observed_frequency": 0.5
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 39,
-            "mean_probability": 0.5521333333333333,
-            "observed_frequency": 0.6410256410256411
+            "forecasts": 41,
+            "mean_probability": 0.5449256097560975,
+            "observed_frequency": 0.6585365853658537
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 16,
-            "mean_probability": 0.63348125,
-            "observed_frequency": 0.875
+            "forecasts": 9,
+            "mean_probability": 0.6389388888888887,
+            "observed_frequency": 0.8888888888888888
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 3,
-            "mean_probability": 0.7202333333333334,
+            "forecasts": 2,
+            "mean_probability": 0.716275,
             "observed_frequency": 1.0
           },
           {
@@ -1165,45 +1165,45 @@
             "event": "podium",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 1276,
-            "mean_probability": 0.005268887147335423,
-            "observed_frequency": 0.0023510971786833857
+            "forecasts": 1213,
+            "mean_probability": 0.0061075845012366035,
+            "observed_frequency": 0.00247320692497939
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 214,
-            "mean_probability": 0.03215420560747664,
-            "observed_frequency": 0.009345794392523364
+            "forecasts": 260,
+            "mean_probability": 0.031703846153846145,
+            "observed_frequency": 0.007692307692307693
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 151,
-            "mean_probability": 0.07283145695364239,
-            "observed_frequency": 0.10596026490066225
+            "forecasts": 170,
+            "mean_probability": 0.07339705882352941,
+            "observed_frequency": 0.08823529411764706
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 174,
-            "mean_probability": 0.14174568965517242,
-            "observed_frequency": 0.14942528735632185
+            "forecasts": 182,
+            "mean_probability": 0.14233296703296705,
+            "observed_frequency": 0.17582417582417584
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 93,
-            "mean_probability": 0.2502177419354839,
-            "observed_frequency": 0.3655913978494624
+            "forecasts": 95,
+            "mean_probability": 0.24753210526315791,
+            "observed_frequency": 0.35789473684210527
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
@@ -1211,7 +1211,7 @@
             "bin_lower": 0.3,
             "bin_upper": 0.4,
             "forecasts": 77,
-            "mean_probability": 0.34722857142857144,
+            "mean_probability": 0.342462987012987,
             "observed_frequency": 0.33766233766233766
           },
           {
@@ -1219,54 +1219,54 @@
             "event": "podium",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 58,
-            "mean_probability": 0.45810689655172415,
-            "observed_frequency": 0.4482758620689655
+            "forecasts": 60,
+            "mean_probability": 0.4529216666666667,
+            "observed_frequency": 0.5166666666666667
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 62,
-            "mean_probability": 0.5533201612903227,
-            "observed_frequency": 0.5645161290322581
+            "forecasts": 57,
+            "mean_probability": 0.5496982456140351,
+            "observed_frequency": 0.5263157894736842
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 55,
-            "mean_probability": 0.6478190909090911,
-            "observed_frequency": 0.6181818181818182
+            "forecasts": 54,
+            "mean_probability": 0.654287962962963,
+            "observed_frequency": 0.6481481481481481
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 69,
-            "mean_probability": 0.75421884057971,
-            "observed_frequency": 0.7246376811594203
+            "forecasts": 53,
+            "mean_probability": 0.7575358490566036,
+            "observed_frequency": 0.7358490566037735
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.8,
             "bin_upper": 0.9,
-            "forecasts": 115,
-            "mean_probability": 0.8450482608695653,
-            "observed_frequency": 0.808695652173913
+            "forecasts": 94,
+            "mean_probability": 0.8582984042553189,
+            "observed_frequency": 0.776595744680851
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
-            "forecasts": 0,
-            "mean_probability": null,
-            "observed_frequency": null
+            "forecasts": 29,
+            "mean_probability": 0.9107620689655171,
+            "observed_frequency": 0.8620689655172413
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
@@ -1282,99 +1282,99 @@
             "event": "top10",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 150,
-            "mean_probability": 0.04045166666666667,
-            "observed_frequency": 0.03333333333333333
+            "forecasts": 108,
+            "mean_probability": 0.042688888888888894,
+            "observed_frequency": 0.027777777777777776
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 257,
-            "mean_probability": 0.07521964980544747,
-            "observed_frequency": 0.10116731517509728
+            "forecasts": 278,
+            "mean_probability": 0.07423633093525181,
+            "observed_frequency": 0.07913669064748201
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 350,
-            "mean_probability": 0.14535042857142857,
-            "observed_frequency": 0.16285714285714287
+            "forecasts": 388,
+            "mean_probability": 0.14442216494845359,
+            "observed_frequency": 0.17010309278350516
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 192,
-            "mean_probability": 0.24837968749999997,
-            "observed_frequency": 0.2760416666666667
+            "forecasts": 200,
+            "mean_probability": 0.24542775,
+            "observed_frequency": 0.3
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 120,
-            "mean_probability": 0.34460625,
-            "observed_frequency": 0.35
+            "forecasts": 122,
+            "mean_probability": 0.34452499999999997,
+            "observed_frequency": 0.3442622950819672
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 105,
-            "mean_probability": 0.4549109523809524,
-            "observed_frequency": 0.4666666666666667
+            "forecasts": 125,
+            "mean_probability": 0.4531224,
+            "observed_frequency": 0.488
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 113,
-            "mean_probability": 0.548529646017699,
-            "observed_frequency": 0.46017699115044247
+            "forecasts": 120,
+            "mean_probability": 0.55219125,
+            "observed_frequency": 0.475
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 114,
-            "mean_probability": 0.646684649122807,
-            "observed_frequency": 0.5526315789473685
+            "forecasts": 101,
+            "mean_probability": 0.6531059405940592,
+            "observed_frequency": 0.6435643564356436
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 130,
-            "mean_probability": 0.7529173076923077,
-            "observed_frequency": 0.7461538461538462
+            "forecasts": 135,
+            "mean_probability": 0.7549577777777777,
+            "observed_frequency": 0.7703703703703704
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.8,
             "bin_upper": 0.9,
-            "forecasts": 805,
-            "mean_probability": 0.8647524223602484,
-            "observed_frequency": 0.867080745341615
+            "forecasts": 385,
+            "mean_probability": 0.8644614285714286,
+            "observed_frequency": 0.8415584415584415
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
-            "forecasts": 8,
-            "mean_probability": 0.9012499999999999,
-            "observed_frequency": 1.0
+            "forecasts": 382,
+            "mean_probability": 0.9266874345549738,
+            "observed_frequency": 0.9057591623036649
           },
           {
             "forecast": "qualifying_lookup",
@@ -1707,17 +1707,17 @@
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "races": 255,
-            "brier_win": 0.030053020379472745,
-            "brier_podium": 0.06519721967012385,
-            "brier_top10": 0.1529123822101229,
-            "brier_mean": 0.08272087408657315,
-            "log_loss_win": 1.278418803789211,
-            "winner_probability": 0.36298098039215687,
-            "calibration_error_win": 0.009683146934053215,
-            "calibration_error_podium": 0.011697242576166611,
-            "calibration_error_top10": 0.012070362514462033,
-            "delta_brier_mean": -0.005187045091490751,
-            "delta_brier_mean_se": 0.0007819434992061286
+            "brier_win": 0.030173008513378365,
+            "brier_podium": 0.06565954200064265,
+            "brier_top10": 0.15227616757341683,
+            "brier_mean": 0.08270290602914594,
+            "log_loss_win": 1.2878305580693339,
+            "winner_probability": 0.35386941176470593,
+            "calibration_error_win": 0.010288044735827229,
+            "calibration_error_podium": 0.01998769764751253,
+            "calibration_error_top10": 0.020986694947936754,
+            "delta_brier_mean": -0.005205013148917962,
+            "delta_brier_mean_se": 0.000773552085530436
           },
           {
             "forecast": "qualifying_lookup",
@@ -1741,63 +1741,63 @@
             "event": "win",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 3910,
-            "mean_probability": 0.002825754475703325,
-            "observed_frequency": 0.002301790281329923
+            "forecasts": 3849,
+            "mean_probability": 0.003338750324759678,
+            "observed_frequency": 0.0020784619381657575
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 335,
-            "mean_probability": 0.032832238805970144,
-            "observed_frequency": 0.01791044776119403
+            "forecasts": 372,
+            "mean_probability": 0.03255282258064516,
+            "observed_frequency": 0.01881720430107527
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 246,
-            "mean_probability": 0.07041239837398373,
-            "observed_frequency": 0.04065040650406504
+            "forecasts": 272,
+            "mean_probability": 0.07079025735294119,
+            "observed_frequency": 0.03676470588235294
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 232,
-            "mean_probability": 0.13880043103448278,
-            "observed_frequency": 0.16379310344827586
+            "forecasts": 233,
+            "mean_probability": 0.14057188841201718,
+            "observed_frequency": 0.1630901287553648
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 111,
-            "mean_probability": 0.249636036036036,
-            "observed_frequency": 0.21621621621621623
+            "forecasts": 120,
+            "mean_probability": 0.2510725,
+            "observed_frequency": 0.225
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 148,
-            "mean_probability": 0.35155304054054054,
-            "observed_frequency": 0.30405405405405406
+            "forecasts": 144,
+            "mean_probability": 0.34953298611111117,
+            "observed_frequency": 0.3194444444444444
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 103,
-            "mean_probability": 0.4511383495145631,
-            "observed_frequency": 0.5242718446601942
+            "forecasts": 106,
+            "mean_probability": 0.4478476415094339,
+            "observed_frequency": 0.5471698113207547
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
@@ -1805,25 +1805,25 @@
             "bin_lower": 0.5,
             "bin_upper": 0.6,
             "forecasts": 77,
-            "mean_probability": 0.5441746753246753,
-            "observed_frequency": 0.6233766233766234
+            "mean_probability": 0.5413623376623377,
+            "observed_frequency": 0.6363636363636364
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 21,
-            "mean_probability": 0.6266904761904761,
-            "observed_frequency": 0.8571428571428571
+            "forecasts": 11,
+            "mean_probability": 0.6345954545454545,
+            "observed_frequency": 0.9090909090909091
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "win",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 3,
-            "mean_probability": 0.7202333333333334,
+            "forecasts": 2,
+            "mean_probability": 0.716275,
             "observed_frequency": 1.0
           },
           {
@@ -1849,105 +1849,114 @@
             "event": "podium",
             "bin_lower": 0.0,
             "bin_upper": 0.02,
-            "forecasts": 2673,
-            "mean_probability": 0.005634306023194912,
-            "observed_frequency": 0.00411522633744856
+            "forecasts": 2609,
+            "mean_probability": 0.006237140666922192,
+            "observed_frequency": 0.0038328861632809506
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 675,
-            "mean_probability": 0.031664962962962964,
-            "observed_frequency": 0.017777777777777778
+            "forecasts": 743,
+            "mean_probability": 0.03153781965006729,
+            "observed_frequency": 0.018842530282637954
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 337,
-            "mean_probability": 0.07174540059347181,
-            "observed_frequency": 0.08605341246290801
+            "forecasts": 367,
+            "mean_probability": 0.07236784741144416,
+            "observed_frequency": 0.07901907356948229
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 354,
-            "mean_probability": 0.1423717514124294,
-            "observed_frequency": 0.15819209039548024
+            "forecasts": 361,
+            "mean_probability": 0.14137188365650968,
+            "observed_frequency": 0.19113573407202217
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 184,
-            "mean_probability": 0.24786739130434782,
-            "observed_frequency": 0.30978260869565216
+            "forecasts": 182,
+            "mean_probability": 0.24610164835164836,
+            "observed_frequency": 0.3241758241758242
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 143,
-            "mean_probability": 0.34639510489510483,
-            "observed_frequency": 0.3356643356643357
+            "forecasts": 152,
+            "mean_probability": 0.3460421052631579,
+            "observed_frequency": 0.3223684210526316
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 132,
-            "mean_probability": 0.4512337121212121,
-            "observed_frequency": 0.4621212121212121
+            "forecasts": 116,
+            "mean_probability": 0.451934051724138,
+            "observed_frequency": 0.5689655172413793
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 126,
-            "mean_probability": 0.5487130952380951,
-            "observed_frequency": 0.6031746031746031
+            "forecasts": 110,
+            "mean_probability": 0.5487527272727274,
+            "observed_frequency": 0.5818181818181818
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 118,
-            "mean_probability": 0.6492813559322034,
-            "observed_frequency": 0.6016949152542372
+            "forecasts": 102,
+            "mean_probability": 0.6514514705882353,
+            "observed_frequency": 0.6078431372549019
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 261,
-            "mean_probability": 0.7654519157088121,
-            "observed_frequency": 0.7662835249042146
+            "forecasts": 110,
+            "mean_probability": 0.7573036363636365,
+            "observed_frequency": 0.6636363636363637
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.8,
             "bin_upper": 0.9,
-            "forecasts": 183,
-            "mean_probability": 0.840146994535519,
-            "observed_frequency": 0.7868852459016393
+            "forecasts": 286,
+            "mean_probability": 0.853263986013986,
+            "observed_frequency": 0.8006993006993007
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "podium",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
+            "forecasts": 48,
+            "mean_probability": 0.9112385416666667,
+            "observed_frequency": 0.8541666666666666
+          },
+          {
+            "forecast": "xgb_ranker_d2_n50_classified_all",
+            "event": "top10",
+            "bin_lower": 0.0,
+            "bin_upper": 0.02,
             "forecasts": 0,
             "mean_probability": null,
             "observed_frequency": null
@@ -1955,110 +1964,101 @@
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
-            "bin_lower": 0.0,
-            "bin_upper": 0.02,
-            "forecasts": 6,
-            "mean_probability": 0.01845833333333333,
-            "observed_frequency": 0.0
-          },
-          {
-            "forecast": "xgb_ranker_d2_n50_classified_all",
-            "event": "top10",
             "bin_lower": 0.02,
             "bin_upper": 0.05,
-            "forecasts": 345,
-            "mean_probability": 0.038702463768115945,
-            "observed_frequency": 0.028985507246376812
+            "forecasts": 300,
+            "mean_probability": 0.04090166666666667,
+            "observed_frequency": 0.02666666666666667
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.05,
             "bin_upper": 0.1,
-            "forecasts": 494,
-            "mean_probability": 0.07385091093117409,
-            "observed_frequency": 0.08097165991902834
+            "forecasts": 538,
+            "mean_probability": 0.0739228624535316,
+            "observed_frequency": 0.0724907063197026
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.1,
             "bin_upper": 0.2,
-            "forecasts": 636,
-            "mean_probability": 0.14493404088050316,
-            "observed_frequency": 0.1540880503144654
+            "forecasts": 710,
+            "mean_probability": 0.14480950704225354,
+            "observed_frequency": 0.1619718309859155
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.2,
             "bin_upper": 0.3,
-            "forecasts": 428,
-            "mean_probability": 0.24790619158878505,
-            "observed_frequency": 0.26869158878504673
+            "forecasts": 470,
+            "mean_probability": 0.24636159574468086,
+            "observed_frequency": 0.2978723404255319
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.3,
             "bin_upper": 0.4,
-            "forecasts": 304,
-            "mean_probability": 0.34601924342105267,
-            "observed_frequency": 0.33223684210526316
+            "forecasts": 300,
+            "mean_probability": 0.34760566666666665,
+            "observed_frequency": 0.33
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.4,
             "bin_upper": 0.5,
-            "forecasts": 272,
-            "mean_probability": 0.45221268382352936,
-            "observed_frequency": 0.44485294117647056
+            "forecasts": 312,
+            "mean_probability": 0.4510296474358974,
+            "observed_frequency": 0.48717948717948717
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.5,
             "bin_upper": 0.6,
-            "forecasts": 357,
-            "mean_probability": 0.5514144257703081,
-            "observed_frequency": 0.5154061624649859
+            "forecasts": 339,
+            "mean_probability": 0.549819616519174,
+            "observed_frequency": 0.551622418879056
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.6,
             "bin_upper": 0.7,
-            "forecasts": 340,
-            "mean_probability": 0.6464373529411764,
-            "observed_frequency": 0.6205882352941177
+            "forecasts": 296,
+            "mean_probability": 0.6481983108108108,
+            "observed_frequency": 0.668918918918919
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.7,
             "bin_upper": 0.8,
-            "forecasts": 513,
-            "mean_probability": 0.7631590643274853,
-            "observed_frequency": 0.7641325536062378
+            "forecasts": 359,
+            "mean_probability": 0.7509136490250695,
+            "observed_frequency": 0.7437325905292479
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.8,
             "bin_upper": 0.9,
-            "forecasts": 1483,
-            "mean_probability": 0.8484333782872555,
-            "observed_frequency": 0.856372218476062
+            "forecasts": 832,
+            "mean_probability": 0.8572913461538462,
+            "observed_frequency": 0.8329326923076923
           },
           {
             "forecast": "xgb_ranker_d2_n50_classified_all",
             "event": "top10",
             "bin_lower": 0.9,
             "bin_upper": 1.0,
-            "forecasts": 8,
-            "mean_probability": 0.9012499999999999,
-            "observed_frequency": 1.0
+            "forecasts": 730,
+            "mean_probability": 0.9222621917808219,
+            "observed_frequency": 0.8931506849315068
           },
           {
             "forecast": "qualifying_lookup",
@@ -2389,7 +2389,7 @@
     }
   },
   "run": {
-    "git_commit": "b08eb1c44b21c4eb94f51d394fa9a8fe3ddb3ba5",
+    "git_commit": "590d752e0e86147e5b43fbdb2266757f0a33a2d6",
     "git_dirty": true,
     "package_version": "0.1.0",
     "versions": {
@@ -2466,8 +2466,8 @@
         "min_train_races": 20
       },
       "odds": {
-        "temperature": 0.1507,
-        "retirement": "recent"
+        "temperature": 0.1691,
+        "retirement": "position"
       }
     }
   }
