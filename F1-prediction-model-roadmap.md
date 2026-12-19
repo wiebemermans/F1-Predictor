@@ -27,11 +27,12 @@ Personal project to predict the outcome of F1 races. Check off the tasks (`- [x]
 | 11 | Cleanup and reorganization | 1 weekend (in two parts) | done |
 | 12 | Model quality | 1-2 weekends | done |
 | 13 | Extensions: odds and Elo | 2-3 weekends | done |
+| 16 | Retirement-aware odds | 1 weekend | done |
 | 14 | Website (portable F1 page) | 1-2 weekends | open |
 | 15 | Polish and release | 1 weekend | open |
 | – | Backlog (optional ideas) | – | partly |
 
-**Why this order:** the website comes deliberately late, when there is enough content and the output paths are fixed.
+**Why this order:** the website comes deliberately late, when there is enough content and the output paths are fixed. Phase 16 was done before phase 14 because the website was postponed; it keeps its number and sits in the table after phase 13.
 
 ## Finished phases
 
@@ -97,6 +98,20 @@ compared with the existing model, and the automation delivers both without manua
 
 ---
 
+## Phase 16: Retirement-aware odds (±1 weekend)
+
+**Goal:** the odds of phase 13 gave every driver the same chance of not being classified. Give each driver a chance based on the qualifying band, and score the live odds in the prediction history, so the 2027 season can judge them. The rules of phase 13 apply: the choice is made on the validation seasons (≤ 2021), the holdout (≥ 2022) is only for reporting.
+
+- [x] A `position` retirement option: the chance per driver is the recent 40-race level times the relative risk of the driver's qualifying band (P1–3, P4–10, P11+, or no qualifying position), estimated from all earlier races with shrinkage (20 pseudo-rows). `recent` and `none` stay as options ([model.md](docs/model.md#odds-monte-carlo))
+- [x] Chosen in the odds stage with the unchanged rule (lowest mean Brier score on the validation races, 63 candidates: 21 temperatures × 3 options). Linux run `tune.yml` 50500902067 chose `position` with temperature 0.1691 (mean Brier 0.084528 against 0.084566 for `recent`, a gain at noise level); `config/config.yaml` is set to it
+- [x] Holdout reported, not used to choose ([model.md](docs/model.md#odds-monte-carlo))
+- [x] Live odds scored in `output/prediction_history.json` next to the `qualifying_lookup` (`odds_scores` per race, `odds_summary` overall); the first prediction with odds is that of the 2027 season opener
+- [x] **Documentation updated** for the `position` option, the odds tuning and the history fields: [`docs/model.md`](docs/model.md), [`docs/evaluation.md`](docs/evaluation.md), [`docs/usage.md`](docs/usage.md) and [`docs/testing.md`](docs/testing.md)
+
+**Done when:** the odds use a per-driver retirement chance chosen by the validation rule, and the live odds are scored in the history, so the first 2027 races can be checked against the lookup.
+
+---
+
 ## Phase 14: Website: portable F1 page (±1-2 weekends)
 
 **Goal:** a static page that explains the F1 predictor and shows the results, independent of where
@@ -152,7 +167,7 @@ items (quali pace, recency weights, history before 2014, platform choice, thread
 tuning) are in the [archive](docs/history/roadmap-done.md#backlog-finished-items).
 
 - [ ] Predict qualifying with practice data (FP1-FP3)
-- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 13 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. The odds from phase 13 do not change the predicted winner (the favourite is the predicted P1, up to the Monte Carlo noise), so this item stays open ([model.md](docs/model.md#limitations-of-the-odds)). Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/history/feature-experiments.md#gap-to-pole-quali_pace-2026-12-08))
+- [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 13 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. The odds from phase 13 do not change the predicted winner (the favourite is the predicted P1, up to the Monte Carlo noise), and neither does the `position` retirement chance of phase 16 (the favourite is still the predicted P1), so this item stays open ([model.md](docs/model.md#limitations-of-the-odds)). Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/history/feature-experiments.md#gap-to-pole-quali_pace-2026-12-08))
 - [ ] Run the heavy commands (`f1 tune` and the backtests after it) on another machine, so the laptop stays free. The GitHub Actions part is done (manual workflow `tune.yml`, [automation.md](docs/automation.md#tuning-on-linux-tuneyml)); still ideas:
   - Low priority on the laptop: `cmd /c start "" /low /b /wait uv run f1 tune --power high`; Windows passes the priority on to the worker processes (check "Base priority" in Task Manager).
   - Home server: same CLI, `uv run f1 tune --workers <physical cores> --threads 1 --resume` inside `tmux`; commit the two tuning CSVs on a branch and `git push`. Only needed for jobs longer than GitHub's 6 hours.
