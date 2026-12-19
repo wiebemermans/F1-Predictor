@@ -166,14 +166,19 @@ Ideas for later. Whatever of this is picked up gets its own phase with the same 
 items (quali pace, recency weights, history before 2014, platform choice, thread cap, parallel
 tuning) are in the [archive](docs/history/roadmap-done.md#backlog-finished-items).
 
-- [ ] Predict qualifying with practice data (FP1-FP3)
+- [ ] Predict qualifying with practice data (FP1-FP3). Blocked by the same data problem as the FP2 long runs below.
 - [ ] A separate winner prediction (e.g. a classifier on "wins this race"), if the odds from phase 13 do not improve the winner enough; the model currently gets fewer winners than the pole sitter. The odds from phase 13 do not change the predicted winner (the favourite is the predicted P1, up to the Monte Carlo noise), and neither does the `position` retirement chance of phase 16 (the favourite is still the predicted P1), so this item stays open ([model.md](docs/model.md#limitations-of-the-odds)). Candidate features: the pole margin (gap P1–P2) or the gap to the car ahead; the gap to pole gave the rankers only 2–3 extra podium places per 140 validation races and no extra winners ([features.md](docs/history/feature-experiments.md#gap-to-pole-quali_pace-2026-12-08))
 - [ ] Run the heavy commands (`f1 tune` and the backtests after it) on another machine, so the laptop stays free. The GitHub Actions part is done (manual workflow `tune.yml`, [automation.md](docs/automation.md#tuning-on-linux-tuneyml)); still ideas:
   - Low priority on the laptop: `cmd /c start "" /low /b /wait uv run f1 tune --power high`; Windows passes the priority on to the worker processes (check "Base priority" in Task Manager).
   - Home server: same CLI, `uv run f1 tune --workers <physical cores> --threads 1 --resume` inside `tmux`; commit the two tuning CSVs on a branch and `git push`. Only needed for jobs longer than GitHub's 6 hours.
   - Self-hosted runner for `tune.yml`: GitHub advises against it for public repositories (a fork pull request could run code on the server); if used, trigger only via `workflow_dispatch` and require approval for outside contributors.
 - [ ] Weather data (e.g. Open-Meteo, free) and rain chance as a feature
-- [ ] Tire strategy and lap times from practice (FP2 long runs), e.g. via FastF1
+- [ ] Tire strategy and lap times from practice (FP2 long runs), e.g. via FastF1. **Blocked (checked 2026-12-19).** Since about 15 October 2026 the F1 live-timing archive (`livetiming.formula1.com/static`), which FastF1 reads, returns HTTP 401 without an F1 TV login, and FastF1's mirror has no data ([FastF1 #978](https://github.com/theOehrly/Fast-F1/issues/978)). A pilot on the validation races 2018–2021 therefore stopped before any data came in, so there is no result, positive or negative. Alternatives that do not fit the rules:
+  - OpenF1 has laps only from 2023, which is all holdout.
+  - An F1 TV login token would make the live predictions depend on a personal account.
+  - Recording FP2 from the live feed starts at zero and needs several seasons before a validation test.
+
+  Pick this up only when a public source for 2018–2021 is back.
 - [ ] Model comparison: LightGBM, CatBoost
 - [ ] Docker for a reproducible environment
 - [ ] **Update documentation (with each extension picked up):** data sources, configuration, usage, validation and new limitations; update README and relevant docs.
