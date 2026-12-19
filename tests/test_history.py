@@ -18,6 +18,13 @@ from f1_predictor.evaluation.history import (
     write_prediction_history,
 )
 from f1_predictor.evaluation.metrics import position_score
+from f1_predictor.evaluation.odds import (
+    PROBABILITY,
+    RACE_SCORE_COLUMNS,
+    event_outcomes,
+    odds_race_scores,
+    qualifying_lookup_odds,
+)
 from f1_predictor.output import write_json
 
 RUN = {"git_commit": "abc"}
@@ -147,6 +154,14 @@ def test_score_prediction_keeps_the_odds_of_a_prediction_with_odds():
     assert with_odds["scores"] == without_odds["scores"]
 
 
+def test_score_prediction_without_train_has_no_odds_scores():
+    prediction = _with_odds(_prediction(2026, 1, ["a", "b", "c", "d"], QUALI))
+
+    scored = score_prediction(prediction, _result(2026, 1, ["a", "b", "c", "d"]))
+
+    assert "odds_scores" not in scored
+
+
 def test_score_prediction_scores_only_classified_finishers():
     # Predicted a, c, b, d (qualifying a, b, c, d); a retired and is last in the
     # result ("R"). The position score counts only b, c and d: result b, c, d.
@@ -201,6 +216,213 @@ def test_score_prediction_with_mostly_retirements_has_no_position_score():
     assert scored["scores"]["prediction"]["position_score"] is None
     assert scored["scores"]["qualifying_position"]["position_score"] is None
     assert scored["not_classified"] == ["b", "c"]
+
+
+def _quali_result(season: int, round_: int, order: list[str]) -> pd.DataFrame:
+    """A result with the `quali_position` column of `QUALI`, as the lookup needs in `train`."""
+    result = _result(season, round_, order)
+    return result.assign(quali_position=result["driver_id"].map(QUALI))
+
+
+def _with_odds(prediction: dict) -> dict:
+    """Add the four probabilities to every driver, falling with the predicted position."""
+    for row in prediction["predictions"]:
+        place = row["predicted_position"]
+        row.update(
+            win_probability=round(0.5 / place, 3),
+            podium_probability=round(min(1.0, 1.2 / place), 3),
+            top10_probability=1.0,
+            not_classified_probability=0.1,
+        )
+    return prediction
+
+
+def _history(tmp_path, results: list[pd.DataFrame], predictions: list[dict]) -> dict:
+    predictions_dir = tmp_path / "predictions"
+    for prediction in predictions:
+        save_prediction(predictions_dir, prediction)
+    return evaluate_predictions(predictions_dir, _raw_dir(tmp_path, results), run=RUN)
+
+
+def _direct_odds_scores(prediction: dict, result: pd.DataFrame, train: pd.DataFrame) -> dict:
+    """The odds scores computed straight from the pieces, with the original positions."""
+    drivers = pd.DataFrame(prediction["predictions"]).merge(
+        result[["driver_id", "finish_position"]], on="driver_id"
+    )
+    drivers = drivers.sort_values("predicted_position").reset_index(drop=True)
+    outcomes = event_outcomes(drivers)
+    return {
+        "prediction": odds_race_scores(drivers[list(PROBABILITY.values())], outcomes),
+        "qualifying_lookup": odds_race_scores(qualifying_lookup_odds(train, drivers), outcomes),
+    }
+
+
+TRAIN = [_quali_result(2026, 1, ["a", "b", "c", "d"]), _quali_result(2026, 2, ["b", "a", "c", "d"])]
+
+
+def test_odds_scores_equal_direct_scores_of_prediction_and_lookup(tmp_path):
+    prediction = _with_odds(_prediction(2026, 3, ["a", "b", "c", "d"], QUALI))
+    result = _quali_result(2026, 3, ["b", "a", "d", "c"])
+
+    payload = _history(tmp_path, [*TRAIN, result], [prediction])
+
+    expected = _direct_odds_scores(prediction, result, pd.concat(TRAIN, ignore_index=True))
+    odds_scores = payload["races"][0]["odds_scores"]
+    assert list(odds_scores) == ["prediction", "qualifying_lookup"]
+    for forecast, scores in expected.items():
+        assert odds_scores[forecast] == pytest.approx(scores)
+    # The race entry keeps the order: scores, then odds_scores, then drivers.
+    assert list(payload["races"][0])[-3:] == ["scores", "odds_scores", "drivers"]
+
+
+def test_odds_scores_are_absent_without_odds(tmp_path):
+    prediction = _prediction(2026, 3, ["a", "b", "c", "d"], QUALI)
+
+    payload = _history(
+        tmp_path, [*TRAIN, _quali_result(2026, 3, ["a", "b", "c", "d"])], [prediction]
+    )
+
+    assert "odds_scores" not in payload["races"][0]
+    assert payload["odds_summary"] == []
+
+
+def test_odds_are_not_scored_without_earlier_races(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    prediction = _with_odds(_prediction(2026, 1, ["a", "b", "c", "d"], QUALI))
+
+    payload = _history(tmp_path, [_quali_result(2026, 1, ["a", "b", "c", "d"])], [prediction])
+
+    assert "odds_scores" not in payload["races"][0]
+    assert payload["odds_summary"] == []
+    assert "no earlier races" in caplog.text
+
+
+def test_odds_are_not_scored_when_the_winner_is_not_in_the_prediction(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    # b won but was not in the prediction. With the renumbered positions a would be the winner
+    # and the odds would be scored against the wrong event.
+    prediction = _with_odds(_prediction(2026, 3, ["a", "c", "d"], QUALI))
+    result = _quali_result(2026, 3, ["b", "a", "c", "d"])
+
+    payload = _history(tmp_path, [*TRAIN, result], [prediction])
+
+    entry = payload["races"][0]
+    assert entry["not_in_prediction"] == ["b"]
+    assert entry["scores"]["prediction"]["winner_hit"] == 1  # renumbered: a is first
+    assert "odds_scores" not in entry
+    assert payload["odds_summary"] == []
+    assert "2026 round 3: the winner is not in the prediction" in caplog.text
+
+
+def test_odds_outcomes_use_the_official_positions_not_the_renumbered_ones(tmp_path):
+    # c (P3) is missing from the prediction. d finished 4th: not on the podium, although d is
+    # 3rd among the scored drivers.
+    prediction = _with_odds(_prediction(2026, 3, ["a", "b", "d"], QUALI))
+    result = _quali_result(2026, 3, ["a", "b", "c", "d"])
+
+    payload = _history(tmp_path, [*TRAIN, result], [prediction])
+
+    expected = _direct_odds_scores(prediction, result, pd.concat(TRAIN, ignore_index=True))
+    odds_scores = payload["races"][0]["odds_scores"]
+    assert odds_scores["prediction"] == pytest.approx(expected["prediction"])
+    probabilities = [min(1.0, 1.2 / place) for place in (1, 2, 3)]
+    assert probabilities == pytest.approx([1.0, 0.6, 0.4])
+    # Brier podium with y = (1, 1, 0); renumbered it would be y = (1, 1, 1).
+    assert odds_scores["prediction"]["brier_podium"] == pytest.approx(
+        ((1 - 1.0) ** 2 + (1 - 0.6) ** 2 + (0 - 0.4) ** 2) / 3
+    )
+
+
+def test_lookup_reference_uses_only_races_strictly_before(tmp_path):
+    prediction = _with_odds(_prediction(2026, 3, ["a", "b", "c", "d"], QUALI))
+    result = _quali_result(2026, 3, ["b", "a", "d", "c"])
+    later = _quali_result(2026, 4, ["d", "c", "b", "a"])
+
+    base = _history(tmp_path / "one", [*TRAIN, result], [prediction])
+    with_later = _history(tmp_path / "two", [*TRAIN, result, later], [prediction])
+
+    assert with_later["races"][0]["odds_scores"] == base["races"][0]["odds_scores"]
+    # The race's own row is not in train either: a lookup that had seen it would differ.
+    with_own_row = qualifying_lookup_odds(pd.concat([*TRAIN, result], ignore_index=True), result)
+    outcomes = event_outcomes(result)
+    own_scores = odds_race_scores(with_own_row, outcomes)
+    assert own_scores["brier_mean"] != pytest.approx(
+        base["races"][0]["odds_scores"]["qualifying_lookup"]["brier_mean"]
+    )
+
+
+def _two_race_history(tmp_path) -> dict:
+    results = [
+        *TRAIN,
+        _quali_result(2026, 3, ["b", "a", "d", "c"]),
+        _quali_result(2026, 4, ["a", "c", "b", "d"]),
+    ]
+    predictions = [
+        _with_odds(_prediction(2026, 3, ["a", "b", "c", "d"], QUALI)),
+        _with_odds(_prediction(2026, 4, ["c", "a", "b", "d"], QUALI)),
+    ]
+    return _history(tmp_path, results, predictions)
+
+
+def test_odds_summary_averages_the_races_and_pairs_the_brier_difference(tmp_path):
+    payload = _two_race_history(tmp_path)
+
+    races = [entry["odds_scores"] for entry in payload["races"]]
+    assert len(races) == 2
+    summary = {row["forecast"]: row for row in payload["odds_summary"]}
+    assert [row["forecast"] for row in payload["odds_summary"]] == [
+        "prediction",
+        "qualifying_lookup",
+    ]
+    for forecast, row in summary.items():
+        assert row["races"] == 2
+        for column in RACE_SCORE_COLUMNS:
+            mean = sum(race[forecast][column] for race in races) / 2
+            assert row[column] == pytest.approx(mean)
+    deltas = pd.Series(
+        [
+            race["prediction"]["brier_mean"] - race["qualifying_lookup"]["brier_mean"]
+            for race in races
+        ]
+    )
+    assert summary["prediction"]["delta_brier_mean"] == pytest.approx(deltas.mean())
+    assert summary["prediction"]["delta_brier_mean_se"] == pytest.approx(deltas.std() / 2**0.5)
+    assert summary["qualifying_lookup"]["delta_brier_mean"] == 0.0
+    assert summary["qualifying_lookup"]["delta_brier_mean_se"] == 0.0
+
+
+def test_odds_summary_with_one_race_has_no_standard_error(tmp_path):
+    prediction = _with_odds(_prediction(2026, 3, ["a", "b", "c", "d"], QUALI))
+
+    payload = _history(
+        tmp_path, [*TRAIN, _quali_result(2026, 3, ["b", "a", "d", "c"])], [prediction]
+    )
+
+    row = payload["odds_summary"][0]
+    assert row["races"] == 1
+    assert row["delta_brier_mean_se"] is None
+    assert payload["odds_summary"][1]["delta_brier_mean_se"] is None
+
+
+def test_format_history_adds_an_odds_line_only_with_odds(tmp_path):
+    payload = _two_race_history(tmp_path / "with")
+    plain = _history(
+        tmp_path / "without",
+        [*TRAIN, _quali_result(2026, 3, ["b", "a", "d", "c"])],
+        [_prediction(2026, 3, ["a", "b", "c", "d"], QUALI)],
+    )
+
+    lines = format_history(payload).splitlines()
+    summary = {row["forecast"]: row for row in payload["odds_summary"]}
+
+    assert lines[-2].startswith("Average: position score")
+    assert lines[-1] == (
+        f"Odds over 2 races: mean Brier {summary['prediction']['brier_mean']:.4f} "
+        f"(qualifying_lookup {summary['qualifying_lookup']['brier_mean']:.4f}), "
+        f"winner log loss {summary['prediction']['log_loss_win']:.2f} "
+        f"({summary['qualifying_lookup']['log_loss_win']:.2f})"
+    )
+    assert "Odds over" not in format_history(plain)
 
 
 def test_score_prediction_without_common_drivers_returns_none(caplog):
