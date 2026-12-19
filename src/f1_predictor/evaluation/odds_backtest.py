@@ -5,7 +5,7 @@ simulations per fold and writes the CSVs. Both runs iterate over `walk_forward_f
 folds as `run_backtest`, so they score the same races as every other backtest.
 
 - `run_odds_tuning` (`f1 tune`): the final model of the selection rules, on the validation races
-  only, for every candidate temperature with and without a retirement chance.
+  only, for every candidate temperature with each of the three retirement options.
 - `run_odds_backtest` (`f1 backtest`): the odds of the configured final model and the
   `qualifying_lookup` reference on all test races, with the summary and reliability tables.
 """
@@ -16,11 +16,21 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from f1_predictor.data.load import load_all_results
 from f1_predictor.features.build import FeatureConfig, build_features
-from f1_predictor.models.odds import RETIREMENTS, SEED, SIMULATIONS, OddsConfig, race_odds
+from f1_predictor.models.common import classified_mask
+from f1_predictor.models.odds import (
+    RETIREMENTS,
+    SEED,
+    SIMULATIONS,
+    OddsConfig,
+    not_classified_rates,
+    odds_from_rates,
+    race_odds,
+)
 from f1_predictor.models.train import ModelSpec
 from f1_predictor.paths import BACKTESTS_DIR, RAW_DIR
 
@@ -56,10 +66,12 @@ TUNING_COLUMNS = [
     "score_spread",
     "races",
     *RACE_SCORE_COLUMNS,
+    "brier_not_classified",
 ]
 RACE_COLUMNS = ["forecast", "season", "round", "race_name", "drivers", *RACE_SCORE_COLUMNS]
-# The columns of `train` that the retirement chance needs (`recent_not_classified_rate`).
-_RETIREMENT_COLUMNS = ["season", "round", "position_text", "status"]
+# The columns of `race` that the scores and the not-classified Brier score read: the outcomes of
+# the events (`event_outcomes`) and `classified_mask`.
+_RACE_COLUMNS = ["season", "round", "driver_id", "finish_position", "position_text", "status"]
 # The probability column per event, in the order of the events.
 _EVENT_PROBABILITIES = list(PROBABILITY.values())
 # The outcomes, in the order of the events.
@@ -71,6 +83,17 @@ def _final_spec(summary: pd.DataFrame, half_life_summary: pd.DataFrame) -> Model
     tuned, final = select_configured_models(summary, half_life_summary)
     specs = {spec.name: spec for spec in half_life_candidates(stage_one_winners(summary))}
     return specs[tuned[final]]
+
+
+def brier_not_classified_race(rates: pd.Series, race: pd.DataFrame) -> float:
+    """Mean over the drivers of the squared error of the not-classified chance.
+
+    `rates` is the chance per driver (index of `race`); the outcome is 1 for a driver who was not
+    classified (`classified_mask` false: a retirement, non-starter or disqualification) and 0
+    otherwise. Diagnostic of the retirement options; it is not part of the selection rule.
+    """
+    outcome = (~classified_mask(race)).to_numpy(dtype=float)
+    return float(np.mean((rates.to_numpy(dtype=float) - outcome) ** 2))
 
 
 def run_odds_tuning(
@@ -90,11 +113,15 @@ def run_odds_tuning(
     used, filtered before the features are built, so the holdout stays outside the choice. The
     model is fitted once per fold and gives a score per driver; σ is the mean within-race spread
     of those scores and the candidates are `temperature_candidates(σ)`. Every candidate is
-    simulated with `retirement="recent"` and with `"none"` (`race_odds`, the same call as the
-    backtest and a prediction) and scored with the Brier scores of `odds_race_scores`.
+    simulated with each of the three `RETIREMENTS` and scored with the Brier scores of
+    `odds_race_scores`. The odds are those of `race_odds` for that option, with the rates computed
+    once per race and option (they do not depend on the temperature) and passed to
+    `odds_from_rates`.
 
-    Returns and writes one row per candidate and retirement option (`TUNING_COLUMNS`); the rule
-    that picks one is `select_odds`.
+    Returns and writes one row per candidate and retirement option (`TUNING_COLUMNS`, 21 x 3
+    rows); the rule that picks one is `select_odds`. The extra column `brier_not_classified` is
+    the Brier score of the chance of not being classified itself, a diagnostic for comparing the
+    options that the rule does not read.
     """
     config = config or FeatureConfig()
     spec = _final_spec(summary, half_life_summary)
@@ -105,27 +132,38 @@ def run_odds_tuning(
     for _, _, train, race in walk_forward_folds(data, min_train_races):
         predictor = spec.predictor(config, threads).fit(train.copy())
         scores = predictor.score(race.copy())
-        folds.append(
-            (
-                scores,
-                train[_RETIREMENT_COLUMNS],  # all that the retirement chance reads of `train`
-                race[["season", "round", "driver_id", "finish_position"]],
-            )
-        )
+        # The rates do not depend on the temperature: once per fold and option.
+        rates = {
+            retirement: not_classified_rates(train, race, retirement) for retirement in RETIREMENTS
+        }
+        folds.append((scores, rates, race[_RACE_COLUMNS]))
     spread = score_spread(scores for scores, _, _ in folds)
     log.info("Odds tuning for %s: %d races, score spread %.4f", spec.name, len(folds), spread)
+
+    # The Brier score of the chance of not being classified itself (a diagnostic, not the rule):
+    # per race the mean over the drivers of (p - y)^2, with y = 1 for a driver not classified.
+    brier_not_classified = {
+        retirement: float(
+            np.mean(
+                [brier_not_classified_race(rates[retirement], race) for _, rates, race in folds]
+            )
+        )
+        for retirement in RETIREMENTS
+    }
 
     rows = []
     for multiplier, temperature in temperature_candidates(spread):
         for retirement in RETIREMENTS:
-            odds = OddsConfig(temperature, retirement)
+            # Same odds as `race_odds` with this option: the rates and the simulation, split.
             scored = pd.DataFrame(
                 [
                     odds_race_scores(
-                        race_odds(scores, train, race, odds)[_EVENT_PROBABILITIES],
+                        odds_from_rates(scores, race, rates[retirement], temperature)[
+                            _EVENT_PROBABILITIES
+                        ],
                         event_outcomes(race),
                     )
-                    for scores, train, race in folds
+                    for scores, rates, race in folds
                 ]
             )
             rows.append(
@@ -137,6 +175,7 @@ def run_odds_tuning(
                     "score_spread": spread,
                     "races": len(scored),
                     **scored[RACE_SCORE_COLUMNS].astype("float64").mean().to_dict(),
+                    "brier_not_classified": brier_not_classified[retirement],
                 }
             )
     tuning = pd.DataFrame.from_records(rows, columns=TUNING_COLUMNS)

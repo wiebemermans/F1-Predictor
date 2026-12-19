@@ -261,15 +261,18 @@ def simulate_odds(
     )
 
 
-def not_classified_rates(train: pd.DataFrame, race: pd.DataFrame, odds: OddsConfig) -> pd.Series:
-    """The chance of not being classified per driver of `race` for the retirement option.
+def not_classified_rates(train: pd.DataFrame, race: pd.DataFrame, retirement: str) -> pd.Series:
+    """The chance of not being classified per driver of `race` for a retirement option.
 
     `recent`: `recent_not_classified_rate(train)` for every driver; `none`: 0; `position`:
-    `position_not_classified_rates(train, race)`. Floats with the index of `race`.
+    `position_not_classified_rates(train, race)`. Floats with the index of `race`. The rates do
+    not depend on the temperature, so the tuning computes them once per race and option.
     """
-    if odds.retirement == "position":
+    if retirement not in RETIREMENTS:
+        raise ValueError(f"retirement must be one of {list(RETIREMENTS)}, got {retirement!r}")
+    if retirement == "position":
         return position_not_classified_rates(train, race)
-    rate = recent_not_classified_rate(train) if odds.retirement == "recent" else 0.0
+    rate = recent_not_classified_rate(train) if retirement == "recent" else 0.0
     return pd.Series(rate, index=race.index, dtype="float64")
 
 
@@ -319,4 +322,6 @@ def race_odds(
     """
     if not scores.index.equals(race.index):
         raise ValueError("scores must have the same index as race")
-    return odds_from_rates(scores, race, not_classified_rates(train, race, odds), odds.temperature)
+    return odds_from_rates(
+        scores, race, not_classified_rates(train, race, odds.retirement), odds.temperature
+    )

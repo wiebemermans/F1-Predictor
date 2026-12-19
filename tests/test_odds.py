@@ -709,7 +709,7 @@ def test_the_existing_options_are_the_simulation_with_one_rate_for_all():
 
     for retirement, rate in (("recent", recent_not_classified_rate(train)), ("none", 0.0)):
         config = OddsConfig(0.5, retirement)
-        rates = not_classified_rates(train, race, config)
+        rates = not_classified_rates(train, race, retirement)
         assert (rates == rate).all()
         assert rates.index.equals(race.index)
         odds = race_odds(scores, train, race, config)
@@ -718,11 +718,16 @@ def test_the_existing_options_are_the_simulation_with_one_rate_for_all():
         assert (odds["not_classified_probability"] == rate).all()
 
 
+def test_not_classified_rates_rejects_an_unknown_option():
+    with pytest.raises(ValueError, match="retirement"):
+        not_classified_rates(_position_train(), _position_race(), "all")
+
+
 def test_odds_from_rates_is_race_odds_after_the_rates():
     race = _position_race()
     scores = pd.Series(np.linspace(2, 0, 12), index=race.index)
     config = OddsConfig(0.5, "position")
-    rates = not_classified_rates(_position_train(), race, config)
+    rates = not_classified_rates(_position_train(), race, config.retirement)
 
     pd.testing.assert_frame_equal(
         odds_from_rates(scores, race, rates, 0.5),
