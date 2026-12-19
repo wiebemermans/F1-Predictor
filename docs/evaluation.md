@@ -142,6 +142,9 @@ counts at its official position.
 - `brier_win`, `brier_podium`, `brier_top10`: per event the mean over the race's drivers of
   (p − y)², with y = 1 if the event happened to the driver and 0 otherwise; lower is better.
 - `brier_mean`: the mean of the three. This is the number the temperature is chosen on.
+  (`odds_tuning.csv` also has the diagnostic `brier_not_classified`, the Brier score of the
+  not-classified chance itself against who was not classified; it helps to compare the
+  retirement options but is not part of the rule.)
 - `winner_probability`: the probability the forecast gave the actual winner.
 - `log_loss_win`: `−ln max(winner_probability, 1e-4)`, so a winner given 0 costs about 9.2.
 
@@ -160,6 +163,20 @@ pooled into the bins `[0, .02, .05, .1, .2, .3, …, .9, 1]` of predicted probab
 the number of forecasts, the mean predicted probability and the observed frequency are given.
 Calibrated odds have the last two close together. Every bin is a row; an empty bin has 0 forecasts
 and empty means. The same tables are in `output/model_comparison.json` ([usage.md](usage.md#model-comparison-outputmodel_comparisonjson)).
+
+### Live odds in the prediction history
+
+`f1 evaluate` also scores the odds saved in each pre-race prediction
+([`history.py`](../src/f1_predictor/evaluation/history.py)). A race whose prediction has odds gets
+`odds_scores` in `output/prediction_history.json`: the same per-race scores as above for the
+saved probabilities (`prediction`) and for the `qualifying_lookup` reference. The reference is
+fitted on the races strictly before that race, with the `quali_position` of the prediction. The
+outcomes use the official finish positions, so a retirement counts at its official position. A
+race is skipped (with a log line) when the winner is not among the scored drivers or there are no
+earlier races for the lookup. `odds_summary` averages the scores per forecast over the scored
+races, with `delta_brier_mean` and its standard error against the lookup. The saved 2026
+predictions have no odds, so the summary fills from the 2027 season. This is the live, out-of-sample
+counterpart of the backtest; the fields are in [usage.md](usage.md#history-outputprediction_historyjson).
 
 ### The reference: `qualifying_lookup`
 

@@ -5,7 +5,9 @@ made and saved before the race (`output/predictions/`, `result_known: false`), a
 result is in the local data. Retrospective predictions do not count: they are already in the
 backtest. Besides the backtest metrics, every race gets a position score (classified finishers
 only, see `metrics.position_score`) and, per driver, the rank and the difference within that
-group. The JSON format is described in `docs/usage.md`.
+group. A prediction with odds also gets its odds scored per race (Brier score, winner log loss)
+next to the `qualifying_lookup` reference forecast, so the live odds can be checked for
+calibration. The JSON format is described in `docs/usage.md`.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from f1_predictor.data.load import load_all_results
@@ -28,6 +31,14 @@ from f1_predictor.runinfo import utc_now
 
 from .metrics import classified_ranks, score_race
 from .model_selection import summarize_backtest
+from .odds import (
+    PROBABILITY,
+    RACE_SCORE_COLUMNS,
+    event_outcomes,
+    odds_race_scores,
+    qualifying_lookup_odds,
+)
+from .odds import REFERENCE as ODDS_REFERENCE
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +64,11 @@ DRIVER_COLUMNS = [
 ODDS_COLUMNS = PROBABILITY_COLUMNS
 
 
-def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[str, Any] | None:
+def score_prediction(
+    prediction: Mapping[str, Any],
+    race: pd.DataFrame,
+    train: pd.DataFrame | None = None,
+) -> dict[str, Any] | None:
     """Score one pre-race prediction against the result of that race.
 
     The field of the prediction (qualifying) and that of the result (including non-starters)
@@ -67,6 +82,15 @@ def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[
     `classified_error` = result − predicted (positive: further back than predicted); for
     unclassified drivers those three are empty. A prediction with odds keeps the four
     probabilities per driver (`ODDS_COLUMNS`), so the odds can be set against the result.
+
+    With odds and `train` (the results of the races before this one), the race also gets
+    `odds_scores`: the odds of the prediction and the `qualifying_lookup` reference, each scored
+    by `odds_race_scores`. The outcomes use the official `finish_position` of the result, not
+    the renumbered 1..k of the order scores: renumbering would make someone else the winner if
+    the real winner is missing from the prediction. In that case, or without earlier races in
+    `train`, there are no `odds_scores`. The reference is fitted on `train` only and gets the
+    scored drivers with the `quali_position` of the prediction, so it uses exactly the
+    information of the prediction moment (nothing of this race's result).
     """
     predicted = pd.DataFrame(prediction["predictions"])
     result = race[["driver_id", "finish_position", "position_text", "status"]]
@@ -95,13 +119,42 @@ def score_prediction(prediction: Mapping[str, Any], race: pd.DataFrame) -> dict[
     )
     with_odds = all(column in drivers for column in ODDS_COLUMNS)
     columns = [*DRIVER_COLUMNS, *(ODDS_COLUMNS if with_odds else [])]
-    return {
+    entry: dict[str, Any] = {
         "drivers_scored": len(merged),
         "not_in_result": not_in_result,
         "not_in_prediction": not_in_prediction,
         "not_classified": sorted(merged.loc[~classified_mask(scored), "driver_id"]),
         "scores": scores,
-        "drivers": drivers[columns].to_dict(orient="records"),
+    }
+    if with_odds and train is not None:
+        odds_scores = _odds_scores(merged, train, prediction["race"])
+        if odds_scores is not None:
+            entry["odds_scores"] = odds_scores
+    entry["drivers"] = drivers[columns].to_dict(orient="records")
+    return entry
+
+
+def _odds_scores(
+    merged: pd.DataFrame, train: pd.DataFrame, race: Mapping[str, Any]
+) -> dict[str, dict[str, float | int]] | None:
+    """The odds of the prediction and the lookup reference, scored on the official positions.
+
+    `merged` holds the scored drivers with the odds and the official `finish_position`. `None`
+    if the winner is not among them or `train` is empty.
+    """
+    label = f"{race['season']} round {race['round']}"
+    if not (merged["finish_position"] == 1).any():
+        log.info("%s: the winner is not in the prediction, odds not scored", label)
+        return None
+    if train.empty:
+        log.info("%s: no earlier races for the lookup reference, odds not scored", label)
+        return None
+    outcomes = event_outcomes(merged)
+    probabilities = merged[list(PROBABILITY.values())].astype("float64")
+    lookup = qualifying_lookup_odds(train, merged[["quali_position"]])
+    return {
+        PREDICTION_LABEL: odds_race_scores(probabilities, outcomes),
+        ODDS_REFERENCE: odds_race_scores(lookup, outcomes),
     }
 
 
@@ -116,6 +169,12 @@ def evaluate_predictions(
     Per race the model name and the time from the prediction file are kept: a later change of
     the configuration does not rewrite the history. The summary is `summarize_backtest` with the
     qualifying baseline as reference.
+
+    A race whose prediction has odds also keeps `odds_scores` (see `score_prediction`). The
+    `qualifying_lookup` reference of a race is fitted on the results strictly before that race
+    in (season, round) order, so a prediction is never judged against a reference that has seen
+    its own result. `odds_summary` averages these scores per forecast over the races that have
+    them, with the paired difference in mean Brier against the reference and its standard error.
     """
     results = load_all_results(data_dir)
     races: list[dict[str, Any]] = []
@@ -131,7 +190,10 @@ def evaluate_predictions(
         if race.empty:
             log.info("%d round %d: no result in the local data yet", season, round_number)
             continue
-        scored = score_prediction(prediction, race)
+        earlier = (results["season"] < season) | (
+            (results["season"] == season) & (results["round"] < round_number)
+        )
+        scored = score_prediction(prediction, race, results.loc[earlier])
         if scored is None:
             continue
         races.append(
@@ -156,10 +218,41 @@ def evaluate_predictions(
             "generated_at": utc_now(),
             "reference": REFERENCE,
             "summary": summary,
+            "odds_summary": summarize_odds_history(races),
             "races": races,
             "run": dict(run),
         }
     )
+
+
+def summarize_odds_history(races: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Mean odds scores per forecast over the races that have `odds_scores`.
+
+    The prediction comes first, then the `qualifying_lookup` reference. Next to the means of
+    `RACE_SCORE_COLUMNS` each record has `delta_brier_mean`, the mean over the races of the
+    forecast's `brier_mean` minus the reference's (0 for the reference), and its standard error
+    `std(ddof=1) / sqrt(races)` (`None` with one race). Empty without such races.
+    """
+    scored = [entry["odds_scores"] for entry in races if "odds_scores" in entry]
+    if not scored:
+        return []
+    reference_brier = np.array([item[ODDS_REFERENCE]["brier_mean"] for item in scored])
+    summary = []
+    for forecast in (PREDICTION_LABEL, ODDS_REFERENCE):
+        frame = pd.DataFrame([item[forecast] for item in scored])
+        delta = frame["brier_mean"].to_numpy(dtype="float64") - reference_brier
+        summary.append(
+            {
+                "forecast": forecast,
+                "races": len(scored),
+                **{column: float(frame[column].mean()) for column in RACE_SCORE_COLUMNS},
+                "delta_brier_mean": float(delta.mean()),
+                "delta_brier_mean_se": (
+                    float(delta.std(ddof=1) / np.sqrt(len(delta))) if len(delta) > 1 else None
+                ),
+            }
+        )
+    return summary
 
 
 def write_prediction_history(payload: Mapping[str, Any], output_path: Path = HISTORY_PATH) -> Path:
@@ -232,6 +325,14 @@ def format_history(payload: Mapping[str, Any]) -> str:
         f"{format_position_score(reference_score)} for the qualifying order "
         f"({_races_label(count)} with a score)"
     )
+    odds = {row["forecast"]: row for row in payload.get("odds_summary") or []}
+    if odds:
+        live, lookup = odds[PREDICTION_LABEL], odds[ODDS_REFERENCE]
+        lines.append(
+            f"Odds over {_races_label(live['races'])}: mean Brier {live['brier_mean']:.4f} "
+            f"({ODDS_REFERENCE} {lookup['brier_mean']:.4f}), winner log loss "
+            f"{live['log_loss_win']:.2f} ({lookup['log_loss_win']:.2f})"
+        )
     return "\n".join(lines)
 
 

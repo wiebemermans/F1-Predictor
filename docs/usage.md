@@ -47,7 +47,7 @@ means no odds.
 | `model.tuned.<family>.params` | `{}` | Ridge: `alpha`. XGBoost: every XGBoost parameter except `objective`, `subsample` and `n_jobs`. Every family: `half_life` (finite number of races above 0) and `label` (only value `classified`) | hyperparameters; missing XGBoost parameters get the defaults from `DEFAULT_XGB_PARAMS`. `half_life` gives recent training races more weight ([model.md](model.md#hyperparameters)); without it all races weigh the same. `label: classified` trains only on classified finishers, with their rank within the race as the target; prediction and evaluation are unchanged ([model.md](model.md#hyperparameters)); without it models train on the official finish position |
 | `backtest.min_train_races` | `20` | integer ≥ 0 | the first races that only serve as training history; also the minimum number of earlier races for `f1 predict` |
 | `odds.temperature` | (none; required if `odds` is present) | finite number above 0 | the noise scale `T` of the Monte Carlo odds of the final model: larger is flatter ([model.md](model.md#odds-monte-carlo)) |
-| `odds.retirement` | `recent` | `recent`, `none` | the chance that a driver is not classified: `recent` is the share of not-classified drivers in the 40 races before the race, the same for every driver; `none` is 0 |
+| `odds.retirement` | `recent` | `recent`, `none`, `position` | the chance that a driver is not classified: `recent` is the share of not-classified drivers in the 40 races before the race, the same for every driver; `none` is 0; `position` is the `recent` level times the relative risk of the driver's qualifying band (P1–3, P4–10, P11+, or no qualifying position), estimated from the earlier races ([model.md](model.md#odds-monte-carlo)) |
 
 The feature groups are described in [features.md](features.md), the model families and the tuning in
 [model.md](model.md). `subsample` is forbidden because row sampling in XGBoost depends on the number
@@ -91,7 +91,7 @@ error (exit code 0).
 | `f1 features` | builds `data/processed/features.parquet` |
 | `f1 backtest [--suite models\|features\|baselines]` | walk-forward backtest; by default the baselines and the models from `model.tuned`. The default suite also scores the odds of the final model against the `qualifying_lookup` reference (with an `odds` section): `backtest_odds.csv`, `odds_comparison.csv`, `odds_reliability.csv` and the `odds` block of `model_comparison.json` ([evaluation.md](evaluation.md#odds-metrics)) |
 | `f1 tune --elo-only` | only the Elo stage: scores the 225 Elo parameter sets as the Elo baseline on the validation races 2015–2021 and writes `elo_tuning.csv`; reports whether the `elo_*` values in `features` follow the rule (about 10 minutes, one process). Not part of a plain `f1 tune`; cannot be combined with `--half-life-only` or `--odds-only` (exit code 2) |
-| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only\|--odds-only]` | tuning grid on the validation races 2015–2021, then the second stage (recency weights, `half_life`), then the third stage (temperature and retirement option of the odds for the final model, `odds_tuning.csv`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). `--half-life-only` runs the second and third stage on the recorded `model_tuning.csv`; `--odds-only` only the third stage on the recorded `model_tuning.csv` and `model_tuning_half_life.csv` (both fail if a file is missing; the two options cannot be combined, exit code 2). Durations: [model.md](model.md#reproducing) |
+| `f1 tune [--power low\|high] [--workers N] [--threads M] [--resume] [--half-life-only\|--odds-only]` | tuning grid on the validation races 2015–2021, then the second stage (recency weights, `half_life`), then the third stage (temperature and retirement option, `recent`, `none` or `position`, of the odds for the final model, `odds_tuning.csv`); reports whether the rules give a different choice than the configuration, but does not change it. Runs several configurations at the same time ([Parallel tuning](#parallel-tuning-f1-tune)). `--half-life-only` runs the second and third stage on the recorded `model_tuning.csv`; `--odds-only` only the third stage on the recorded `model_tuning.csv` and `model_tuning_half_life.csv` (both fail if a file is missing; the two options cannot be combined, exit code 2). Durations: [model.md](model.md#reproducing) |
 | `f1 train` | trains the final model on all races and writes the model, metadata and feature importance |
 | `f1 predict --season Y --round R` | predicts one race after qualifying |
 | `f1 predict --next` | predicts the next race according to the calendar, as soon as the qualifying is in Jolpica; otherwise nothing |
@@ -194,8 +194,9 @@ Limitations:
   prediction; in the historical data the field is the race result, including non-starters.
 - Grid penalties that become known after qualifying are not included (`quali_position`, see
   [evaluation.md](evaluation.md)).
-- The odds assume the same retirement chance for every driver and know nothing about weather or
-  safety cars; the limits are in [model.md](model.md#limitations-of-the-odds).
+- The odds know nothing about weather or safety cars. The retirement chance is per qualifying band
+  with `retirement: position` (the configured choice); with `recent` it is the same for every driver. The
+  limits are in [model.md](model.md#limitations-of-the-odds).
 - With `--season` and `--round`, a round after the end of the season is reported as missing rounds
   or missing qualifying; `--next` uses the calendar.
 - For round 1 of a new season, `f1 predict` cannot check whether the previous season is complete
@@ -209,7 +210,9 @@ averages, then a table per driver (predicted and actual place among the classifi
 difference = result − predicted) for **only the last scored race**; the other races are in the
 JSON. A positive difference means the driver finished further back than predicted; not-classified
 drivers are listed below the table. The places are those of the position score
-([evaluation.md](evaluation.md#position-score)). A race without a score shows `-`.
+([evaluation.md](evaluation.md#position-score)). A race without a score shows `-`. If at least one
+race has odds scores, one more line shows the odds summary: the mean Brier score of the prediction's
+odds against the qualifying lookup, over the races with odds (see [History](#history-outputprediction_historyjson)).
 
 ### README blocks (`f1 readme`)
 
@@ -312,7 +315,7 @@ and `elo_ratings.json`.
 | `output/model_comparison.json` | `backtest` | yes | the same summary as JSON for a website, plus the `odds` block (summary and reliability) |
 | `output/backtests/model_tuning.csv` | `tune` | yes | summary per configuration on the validation races, with family, feature set and parameters |
 | `output/backtests/model_tuning_half_life.csv` | `tune` | yes | the same columns for the second stage: the winner per family with and without `half_life` ([model.md](model.md#second-stage-recency-weights)) |
-| `output/backtests/odds_tuning.csv` | `tune` | yes | the third stage: one row per candidate temperature and retirement option (42) for the final model on the validation races: `model`, `retirement`, `multiplier`, `temperature`, `score_spread`, `races`, the Brier scores, `log_loss_win` and `winner_probability` ([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)) |
+| `output/backtests/odds_tuning.csv` | `tune` | yes | the third stage: one row per candidate temperature and retirement option (63 = 21 temperatures × `recent`, `none`, `position`) for the final model on the validation races: `model`, `retirement`, `multiplier`, `temperature`, `score_spread`, `races`, the Brier scores, `log_loss_win`, `winner_probability` and `brier_not_classified` (the Brier score of the not-classified chance itself, per driver; a diagnostic, not part of the choice) ([model.md](model.md#choosing-the-temperature-and-the-retirement-chance)) |
 | `output/backtests/elo_tuning.csv` | `tune --elo-only` | yes | the Elo stage: one row per Elo parameter set (225) on the validation races: `model` (e.g. `elo_kd32_kt16_rd0.25_rt0`), `k_driver`, `k_team`, `reversion_driver`, `reversion_team`, `races`, the mean metrics and `delta_mae`, `delta_mae_se` against the qualifying order ([model.md](model.md#elo-rating)) |
 | `output/elo_ratings.json` | `elo` | yes | driver and team Elo ratings after the latest race, with the course over the latest season |
 | `output/models/<model>.joblib` and `.json` | `train` | no | trained final model and metadata (can be rebuilt) |
@@ -366,10 +369,10 @@ XGBoost scores and therefore the odds differ slightly from a run on Linux):
     "params": {"max_depth": 2, "n_estimators": 50, "learning_rate": 0.05, "colsample_bytree": 0.8, "tree_method": "hist", "random_state": 0, "label": "classified"},
     "training": {"first_race": {"season": 2014, "round": 1}, "last_race": {"season": 2026, "round": 20}, "races": 272, "rows": 5545}
   },
-  "odds": {"temperature": 0.1507, "retirement": "recent", "simulations": 20000, "seed": 0},
+  "odds": {"temperature": 0.1691, "retirement": "position", "simulations": 20000, "seed": 0},
   "predictions": [
-    {"predicted_position": 1, "driver_id": "antonelli", "driver_code": "ANT", "constructor_id": "mercedes", "quali_position": 1, "win_probability": 0.44, "podium_probability": 0.826, "top10_probability": 0.854, "not_classified_probability": 0.148},
-    {"predicted_position": 2, "driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 2, "win_probability": 0.358, "podium_probability": 0.809, "top10_probability": 0.854, "not_classified_probability": 0.148}
+    {"predicted_position": 1, "driver_id": "antonelli", "driver_code": "ANT", "constructor_id": "mercedes", "quali_position": 1, "win_probability": 0.44, "podium_probability": 0.826, "top10_probability": 0.854, "not_classified_probability": 0.090},
+    {"predicted_position": 2, "driver_id": "max_verstappen", "driver_code": "VER", "constructor_id": "red_bull", "quali_position": 2, "win_probability": 0.358, "podium_probability": 0.809, "top10_probability": 0.854, "not_classified_probability": 0.090}
   ],
   "run": {"git_commit": "951eebb…", "git_dirty": true, "package_version": "0.1.0", "versions": {"python": "3.13.14", "xgboost": "3.4.1", "scikit-learn": "1.9.1", "pandas": "3.0.6"}, "config": {}}
 }
@@ -385,7 +388,7 @@ XGBoost scores and therefore the odds differ slightly from a run on Linux):
 | `odds` | only if the configuration has an `odds` section: the settings of the simulation. `temperature` and `retirement` are the `odds` section of the configuration, `simulations` (20,000) and `seed` (0) are fixed in code. Without the section the block and the four driver fields below are absent |
 | `predictions` | one row per driver, sorted by `predicted_position` (unique, 1..n); `driver_code` and `quali_position` can be `null` |
 | `predictions[].win_probability`, `podium_probability`, `top10_probability` | only with `odds`: the chance (0–1, 3 decimals) that the driver finishes first, in the top 3 and in the top 10. Per race they add up to 1, 3 and `min(10, drivers)` (up to the rounding). Per driver win ≤ podium ≤ top 10. They follow the predicted order only up to the Monte Carlo error (at most about 0.007), so two drivers with nearly equal scores can have probabilities that differ by 0.001 in the other direction |
-| `predictions[].not_classified_probability` | only with `odds`: the chance that the driver is not classified (retirement, non-start, disqualification) used in the simulation; the same for every driver of the race, 0 with `retirement: none` |
+| `predictions[].not_classified_probability` | only with `odds`: the chance that the driver is not classified (retirement, non-start, disqualification) used in the simulation. With `retirement: position` it depends on the driver's qualifying band, so it can differ between drivers; with `recent` it is the same for every driver; 0 with `retirement: none`. The field name and meaning are unchanged, so `schema_version` stays 1 |
 | `run` | provenance: commit, whether there were uncommitted changes, versions and the full configuration |
 
 ### Model comparison: `output/model_comparison.json`
@@ -421,8 +424,8 @@ the field is absent). It is a new field, so `schema_version` stays 1.
 "odds": {
   "model": "xgb_ranker_d2_n50_classified_all",
   "reference": "qualifying_lookup",
-  "temperature": 0.1507,
-  "retirement": "recent",
+  "temperature": 0.1691,
+  "retirement": "position",
   "simulations": 20000,
   "seed": 0,
   "periods": {
@@ -490,6 +493,7 @@ example (the figures are invented):
 |---|---|
 | `reference` | the baseline the predictions are compared with: the qualifying order |
 | `summary` | `summarize_backtest` over all races in `races`: `prediction` (all saved predictions, also if the final model ever changes) and the reference, with the same columns as `model_comparison.json`; empty without races |
+| `odds_summary` | one record per odds forecast (`prediction` first, then `qualifying_lookup`): `forecast`, `races`, the means of the six odds score columns, `delta_brier_mean` (paired difference in `brier_mean` against the lookup; 0 for the lookup) and `delta_brier_mean_se` (`null` with one race). An empty list while no race has odds scores; the 2026 predictions have no odds, so it stays empty until 2027 |
 | `races` | chronological, one element per scored race |
 | `race` | the race info from the prediction file |
 | `prediction_generated_at` | `generated_at` of the prediction: when it was made, before the race |
@@ -498,6 +502,7 @@ example (the figures are invented):
 | `not_in_result` / `not_in_prediction` | drivers that were predicted but are not in the result (e.g. a non-start after a replacement), and vice versa (e.g. a reserve without qualifying) |
 | `not_classified` | `driver_id`s of the scored drivers that are not classified (retirement, non-starter, disqualification) and therefore do not count in the position score |
 | `scores` | the metrics from [evaluation.md](evaluation.md) for the prediction and for the qualifying order, including `position_score` (`null` with fewer than two classified drivers) |
+| `odds_scores` | only for a prediction that had odds and whose winner is among the scored drivers: `{"prediction": {...}, "qualifying_lookup": {...}}`, the odds scores of the prediction and of the lookup forecast: `drivers`, `brier_win`, `brier_podium`, `brier_top10`, `brier_mean`, `log_loss_win` and `winner_probability`. Outcomes are the official finish positions; the lookup is fitted only on races before this race and uses the prediction's `quali_position`. Absent otherwise |
 | `drivers` | per scored driver, in predicted order: the predicted and the official position, `position_text` and `status` from the result |
 | `classified_predicted_rank` / `classified_finish_rank` | predicted and actual place among the classified drivers (1..k); `null` if the driver is not classified |
 | `classified_error` | `classified_finish_rank − classified_predicted_rank`: positive means further back than predicted; the average of the absolute values is the MAE behind `position_score` |
@@ -513,9 +518,9 @@ that group; those are the `classified_*` fields. Without scored races, the file 
 an empty `summary` and `races`.
 
 The history stayed `schema_version` 1: `position_score`, `not_classified`, `status`, the
-`classified_*` fields and the odds fields were added, nothing was renamed. A history that was
-written before the position score does not have those fields yet; the next `f1 evaluate` rewrites
-it completely.
+`classified_*` fields and the odds fields (`odds_scores`, `odds_summary`) were added, nothing was
+renamed. A history that was written before the position score does not have those fields yet; the
+next `f1 evaluate` rewrites it completely.
 
 ### Elo ratings: `output/elo_ratings.json`
 

@@ -14,6 +14,7 @@ from f1_predictor.evaluation.odds import (
     PROBABILITY,
     REFERENCE,
     RELIABILITY_BINS,
+    RETIREMENT_ORDER,
     SUMMARY_COLUMNS,
     TEMPERATURE_MULTIPLIERS,
     calibration_error,
@@ -481,6 +482,33 @@ def test_select_odds_breaks_a_tie_by_larger_temperature_then_simpler_retirement(
     same_temperature = _tuning([("recent", 0.5, 0.2, 0.085), ("none", 0.5, 0.2, 0.085)])
     assert select_odds(same_temperature) == (0.2, "none")
     assert select_odds(same_temperature.iloc[::-1]) == (0.2, "none")
+
+
+def test_select_odds_prefers_none_then_recent_then_position_on_a_tie():
+    rows = [
+        ("position", 0.5, 0.2, 0.085),
+        ("recent", 0.5, 0.2, 0.085),
+        ("none", 0.5, 0.2, 0.085),
+    ]
+    assert select_odds(_tuning(rows)) == (0.2, "none")
+    assert select_odds(_tuning(rows[:2])) == (0.2, "recent")
+    assert select_odds(_tuning(rows[:2][::-1])) == (0.2, "recent")
+    assert RETIREMENT_ORDER == ("none", "recent", "position")
+
+
+def test_select_odds_accepts_position_rows_and_picks_them_when_they_are_best():
+    summary = _tuning(
+        [
+            ("none", 0.5, 0.2, 0.0900),
+            ("recent", 0.5, 0.2, 0.0880),
+            ("position", 0.5, 0.2, 0.0870),
+            ("position", 0.4, 0.15, 0.0890),
+        ]
+    )
+    assert select_odds(summary) == (0.2, "position")
+    # A larger temperature still wins a tie before the simpler option does.
+    tie = _tuning([("position", 0.5, 0.25, 0.085), ("none", 0.4, 0.2, 0.085)])
+    assert select_odds(tie) == (0.25, "position")
 
 
 def test_select_odds_does_not_call_a_real_difference_a_tie():

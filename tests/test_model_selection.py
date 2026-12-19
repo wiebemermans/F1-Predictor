@@ -77,7 +77,7 @@ def _odds_tuning_summary(
             "brier_mean": 0.08 if (temperature, retirement) == best else 0.09 + 0.001 * multiplier,
         }
         for multiplier, temperature in ((0.5, 0.1), (0.75, 0.15), (1.0, 0.2))
-        for retirement in ("recent", "none")
+        for retirement in ("recent", "none", "position")
     ]
     return pd.DataFrame(rows)
 
@@ -620,6 +620,17 @@ def test_the_configured_odds_check_accepts_what_follows_from_the_rule_and_reject
         check_configured_odds(tuning, dataclasses.replace(config, odds=None))
     with pytest.raises(AssertionError, match="another model"):
         check_configured_odds(_odds_tuning_summary("another_model", (0.15, "none")), follows)
+
+
+def test_the_configured_odds_check_accepts_the_position_retirement():
+    config = load_config()
+    tuning = _odds_tuning_summary(config.final_spec.name, best=(0.2, "position"))
+    follows = dataclasses.replace(config, odds=OddsConfig(0.2, "position"))
+
+    check_configured_odds(tuning, follows)
+
+    with pytest.raises(AssertionError):
+        check_configured_odds(tuning, dataclasses.replace(config, odds=OddsConfig(0.2, "recent")))
 
 
 def test_select_configured_models_without_second_stage_follows_the_grid():

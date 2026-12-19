@@ -42,13 +42,13 @@ One file per module area; read the file for the details.
 | `test_features.py` | every feature group, team lineage, `retirement_mask`, leakage tests, the feature table and `f1 features` |
 | `test_elo.py` | the Elo rating (`features/elo.py`), the `elo` feature group and `EloPredictor` |
 | `test_models.py` | the `RacePredictor` contract and `score(race)` for every baseline and family (both labels, with `half_life`), XGBoost models, recency weights, the classified label, thread counts, feature importance |
-| `test_odds.py` | the Monte Carlo simulation (identities, determinism, retirement rate), `race_odds`, `OddsConfig` |
-| `test_odds_evaluation.py` | the odds metrics (Brier, log loss, reliability, `qualifying_lookup`, summary, `select_odds`) |
-| `test_odds_backtest.py` | `walk_forward_folds`, `run_odds_tuning`, `run_odds_backtest`, `odds_payload` |
+| `test_odds.py` | the Monte Carlo simulation (identities, determinism, retirement rate), `race_odds`, `OddsConfig`; the `position` retirement rates (bands, shrinkage, missing-qualifying bucket, no leakage, clip), `not_classified_rates`, `odds_from_rates` |
+| `test_odds_evaluation.py` | the odds metrics (Brier, log loss, reliability, `qualifying_lookup`, summary, `select_odds`), tie order `none` < `recent` < `position` in `select_odds` |
+| `test_odds_backtest.py` | `walk_forward_folds`, `run_odds_tuning`, `run_odds_backtest`, `odds_payload`; three retirement options per temperature, tuning rows equal `race_odds`, `brier_not_classified` |
 | `test_elo_tuning.py` | the Elo tuning stage: the 225 candidates, `EloBacktest` against `run_backtest`, `run_elo_tuning`, `select_elo`, `f1 tune --elo-only` |
 | `test_model_selection.py` | `summarize_backtest`, `ModelSpec`, the tuning grid and selection rules, the tuning stages, parallel tuning and resume, the three `config.yaml` guard tests, `model_comparison.json`, the CLI of `backtest`, `tune`, `train` |
 | `test_predict.py` | `predict_race` (equals the backtest fold), the JSON contract, `latest.json`, write rules, odds in the prediction, `f1 predict` |
-| `test_history.py` | `f1 evaluate`: scores against the result, the position score, the history file |
+| `test_history.py` | `f1 evaluate`: scores against the result, the position score, the history file; the odds scores per race (`odds_scores`) and `odds_summary` |
 | `test_elo_ratings.py` | `f1 elo`: the ratings after the latest race, the JSON written to `output/elo_ratings.json`, the terminal table |
 | `test_readme.py` | `f1 readme`: both blocks, the `Result` and `Win chance` columns, line endings, marker errors |
 | `test_workflows.py` | the workflows in `.github/workflows/`: existing commands and options, schedules, concurrency, guards of `tune.yml` |

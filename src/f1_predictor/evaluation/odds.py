@@ -40,7 +40,7 @@ RELIABILITY_COLUMNS = [
 # Candidate temperatures are the score spread times these, 21 steps of about 12%.
 TEMPERATURE_MULTIPLIERS = tuple(float(m) for m in np.geomspace(0.1, 1.0, 21))
 # The simplest first: it wins a tie in `select_odds`.
-RETIREMENT_ORDER = ("none", "recent")
+RETIREMENT_ORDER = ("none", "recent", "position")
 
 RACE_SCORE_COLUMNS = [
     "brier_win",

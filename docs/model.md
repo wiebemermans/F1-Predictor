@@ -30,7 +30,9 @@ holdout of 2022 and later.
   as extra history gave no clear gain. The best tree models are small (depth 2–3, 50–100 trees).
 - **Odds:** a prediction can carry each driver's chance of a win, podium and top 10
   ([Odds](#odds-monte-carlo)); on the holdout they beat a qualifying-position lookup on mean Brier
-  score (0.0805 against 0.0861) and do not change the predicted order.
+  score (0.0805 against 0.0861) and do not change the predicted order. The chance that a driver
+  is not classified follows the qualifying band (P1–3, P4–10, P11+); on the holdout that gave no
+  gain in mean Brier over one shared rate (phase 16).
 - **Elo:** a combined driver + team Elo rating is a third baseline and a feature group
   ([Elo rating](#elo-rating)). On its own it is worse than the qualifying order. As a feature it
   helped every family a little in a re-tune, but not the final model, so by the rule fixed in
@@ -359,8 +361,8 @@ metrics are defined in [evaluation.md](evaluation.md#odds-metrics).
 this driver would win about 35 of 100 times. Per race the win chances add up to 100%, the podium
 chances to 300% and the top-10 chances to 10 places (`min(10, n)` with fewer than 10 drivers);
 this holds exactly. Per driver win ≤ podium ≤ top 10, because all three come from the same
-simulations. A driver can also not be classified (`not_classified_probability` in the JSON, the
-same for every driver).
+simulations. A driver can also not be classified (`not_classified_probability` in the JSON, per
+driver with `retirement: position`, otherwise the same for every driver).
 
 ### Method
 
@@ -368,9 +370,21 @@ Per race, `race_odds` in [odds.py](../src/f1_predictor/models/odds.py) does this
 
 1. The model that predicts the race (trained on all earlier races) gives each driver a score
    `s` (`score(race)`).
-2. Each driver is *not classified* with probability `p`: a retirement, non-starter or
-   disqualification (`classified_mask` false). `p` is the share of such drivers in the 40 races
-   before this race, the same for every driver (`retirement: recent`), or 0 (`retirement: none`).
+2. Each driver is *not classified* with probability `p_i`: a retirement, non-starter or
+   disqualification (`classified_mask` false). Three options (`retirement`):
+   - `none`: `p_i = 0`.
+   - `recent`: `p_i` is the share of such drivers in the 40 races before this race, the same for
+     every driver.
+   - `position`: `p_i = clip(level × RR(bucket_i), 0, 1)`
+     (`position_not_classified_rates`). `level` is the `recent` share. The bucket is the
+     qualifying band of the driver on `quali_position` (never `grid`): P1–3, P4–10, P11 and
+     lower, or a bucket of its own when the qualifying position is missing (`QUALI_BANDS`).
+     `RR = band_rate / overall` is the relative risk of the bucket over **all** earlier races,
+     with `band_rate = (k + 20 · overall) / (n + 20)` for `k` not-classified rows out of `n` in
+     the bucket (`RETIREMENT_PRIOR = 20`, about one race field, shrinks small buckets towards
+     the overall rate). So the shape (who is at risk) uses much data, while the level follows the
+     current era. The bands and the prior are fixed in code and not tuned. Nothing leaks: only
+     the labels of earlier races and the `quali_position` of this race are read.
 3. Per simulation, the other drivers finish in the order of `s / T + Gumbel(0, 1)`, highest first.
    Not-classified drivers come after all classified ones (the order of the same key among
    themselves; sorted with `lexsort`, so this is exact at any scale of the scores).
@@ -386,7 +400,7 @@ flatter the odds. It is chosen on the validation races ([below](#choosing-the-te
   `rank:pairwise` objective of the final model trains, so `T` only calibrates what the model
   already is. It is also the roadmap's "perturb the model scores with noise".
 - *Retirements are a separate event.* The final model is trained on classified finishers only
-  and orders those; whether a driver finishes at all is modelled by `p`. Not-classified drivers
+  and orders those; whether a driver finishes at all is modelled by `p_i`. Not-classified drivers
   are not `retirement_mask` drivers: the rate counts exactly the rows the model does not see.
 - *One simulation gives coherent odds.* The identities above hold and win ≤ podium ≤ top 10 per
   driver, which separate models per event would not guarantee.
@@ -408,10 +422,13 @@ rules give. On the validation races (2015 round 2 to 2021, 140 races; the data i
 - It computes the walk-forward scores of the final model and their scale σ, the mean within-race
   standard deviation.
 - The candidates are `T = σ × m`, with m on a geometric grid from 0.1 to 1.0 in 21 steps (about
-  12% apart), `T` rounded to 4 significant digits, each with `retirement: recent` and `none`: 42
-  rows in `output/backtests/odds_tuning.csv`.
+  12% apart), `T` rounded to 4 significant digits, each with `retirement: none`, `recent` and
+  `position`: 63 rows in `output/backtests/odds_tuning.csv`. The rows also carry the diagnostic
+  `brier_not_classified`, the Brier score of the not-classified chance itself against who was
+  actually not classified; it is not part of the rule.
 - **The rule, fixed in advance:** the lowest validation mean Brier score (the mean of the Brier
-  scores for win, podium and top 10). On a tie the larger `T`, then `none`. One `T` serves all
+  scores for win, podium and top 10). On a tie the larger `T`, then the simpler option (order
+  `none`, `recent`, `position`). One `T` serves all
   three events, because separate temperatures would break the coherence above. A warning is
   logged if the chosen `m` is at an edge of the grid.
 - The choice is copied by hand into the `odds` section of `config/config.yaml`.
@@ -422,28 +439,44 @@ rules give. On the validation races (2015 round 2 to 2021, 140 races; the data i
   after a re-tune that changes the final model, copy the temperature together with the model
   choice; `f1 tune --odds-only` (or the Tuning workflow with `odds_only`) reruns only this stage.
 
-**Result (Linux, run `tune.yml` 48537156883).** Final model `xgb_ranker_d2_n50_classified_all`,
-σ = 0.3785. The rule chose m = 0.398, so **`T = 0.1507` with `retirement: recent`**, not at a
-grid edge. At that `T`, on the validation races:
+**Result (Linux, run `tune.yml` 50500902067).** Final model `xgb_ranker_d2_n50_classified_all`,
+σ = 0.3785, 140 validation races. The rule chose m = 0.447, so **`T = 0.1691` with
+`retirement: position`**, not at a grid edge (phase 13 had chosen `recent` with `T = 0.1507`).
+The best row per option over the whole grid:
 
-| Retirement chance | Brier win | Brier podium | Brier top 10 | Mean Brier | Winner log loss |
-|---|---:|---:|---:|---:|---:|
-| `recent` | 0.0314 | 0.0638 | 0.1585 | 0.0846 | 1.357 |
-| `none` | 0.0312 | 0.0666 | 0.1680 | 0.0886 | 1.354 |
+| Retirement chance | `T` | Brier win | Brier podium | Brier top 10 | Mean Brier | Winner log loss | Winner probability | `brier_not_classified` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `none` | 0.2129 | 0.03220 | 0.06454 | 0.16470 | 0.087148 | 1.410 | 0.301 | 0.1646 |
+| `recent` | 0.1507 | 0.03142 | 0.06379 | 0.15849 | 0.084566 | 1.357 | 0.347 | 0.1372 |
+| `position` | 0.1691 | 0.03146 | 0.06421 | 0.15791 | 0.084528 | 1.357 | 0.342 | 0.1356 |
 
-The best `none` row over the whole grid has `T = 0.2129` and a mean of 0.0871, still behind
-`recent` (0.0846). So the retirement chance adds nothing to the win odds (a slightly worse win
-Brier score and log loss) but clearly improves the podium and especially the top-10 odds, where
-whether a driver finishes decides the outcome. A provisional run on Windows chose the same `m`
-(σ = 0.3744, `T = 0.1491`); the XGBoost scores differ slightly between platforms, so only the
-Linux value is configured. The odds stage took about 3.5 min on the runner.
+At the chosen `T = 0.1691` the three options score (win / podium / top 10 / mean / log loss):
+`position` 0.0315 / 0.0642 / 0.1579 / 0.0845 / 1.357, `recent` 0.0317 / 0.0638 / 0.1585 / 0.0847 /
+1.368, `none` 0.0314 / 0.0656 / 0.1665 / 0.0878 / 1.356.
+
+- **The band chance predicts who is not classified better**: `brier_not_classified` falls from
+  0.1372 (`recent`) to 0.1356, with 0.1646 for `none`.
+- **The gain in mean Brier is noise level**: 0.000038 (0.084528 against 0.084566). A provisional
+  Windows run (σ = 0.3744) chose the same `m` (`T = 0.1673`) with the same small margin
+  (0.084385 against 0.084414); the XGBoost scores differ slightly between platforms, so only the
+  Linux value is configured.
+- **The chosen `T` went up** (0.151 to 0.169). A per-driver chance makes the favourites more
+  likely to finish, and the larger `T` flattens the order noise again, so most of the extra
+  confidence is given back. The gain sits in the top 10; the podium is slightly worse.
+- **Why it is adopted anyway:** the rule is fixed in advance and the holdout is only reported
+  ([Results](#results)). As in phase 13, the retirement chance matters most for the top-10 odds,
+  where whether a driver finishes decides the outcome: `none` is 0.0314 / 0.0656 / 0.1665 at this
+  `T`, against 0.0315 / 0.0642 / 0.1579 for `position`.
+
+The odds stage took about 4 min on the runner (21 temperatures × 3 options; about 8.5 min on Windows).
 
 **The likelihood temperature is too flat.** A throwaway check on the validation races (Windows)
 fitted `T` by maximum likelihood of the full classified order: 0.267, too flat (favourites given
 33% won 59% of the time). The Brier-optimal `T` is about 0.5–0.6 times as large, probably because
 the likelihood is dominated by the noisy midfield order, so `T` is chosen on the Brier score of
 the events themselves. The same check found that a retirement rate per team came within 0.0003
-mean Brier of one shared rate (so it was not built) and that Gaussian noise gave the same quality.
+mean Brier of one shared rate (so it stays unbuilt) and that Gaussian noise gave the same quality.
+The rate per qualifying band was built in phase 16 (above): a noise-level gain.
 
 ### Results
 
@@ -457,26 +490,35 @@ the honest test, because the configuration was fixed before its rows were opened
 
 | Period | Forecast | Races | Brier win | Brier podium | Brier top 10 | Mean Brier | Winner log loss | Winner probability | Calibration error win / podium / top 10 | Δ mean Brier (SE) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
-| Validation (in-sample for T) | model odds | 140 | 0.0314 | 0.0638 | 0.1585 | 0.0846 | 1.357 | 0.347 | 0.012 / 0.011 / 0.012 | −0.0048 (0.0009) |
+| Validation (in-sample for T) | model odds, `position` | 140 | 0.0315 | 0.0642 | 0.1579 | 0.0845 | 1.357 | 0.342 | 0.012 / 0.021 / 0.028 | −0.0048 (0.0009) |
+| Validation | model odds, `recent` (phase 13) | 140 | 0.0314 | 0.0638 | 0.1585 | 0.0846 | 1.357 | 0.347 | 0.012 / 0.011 / 0.012 | −0.0048 (0.0009) |
 | Validation | `qualifying_lookup` | 140 | 0.0323 | 0.0662 | 0.1697 | 0.0894 | 1.484 | 0.348 | 0.005 / 0.012 / 0.018 | – |
-| Holdout 2022–2026 | model odds | 115 | 0.0284 | 0.0669 | 0.1461 | 0.0805 | 1.183 | 0.382 | 0.009 / 0.015 / 0.019 | −0.0057 (0.0014) |
+| Holdout 2022–2026 | model odds, `position` | 115 | 0.0286 | 0.0674 | 0.1454 | 0.0805 | 1.204 | 0.369 | 0.010 / 0.020 / 0.025 | −0.0056 (0.0014) |
+| Holdout | model odds, `recent` (phase 13) | 115 | 0.0284 | 0.0669 | 0.1461 | 0.0805 | 1.183 | 0.382 | 0.009 / 0.015 / 0.019 | −0.0057 (0.0014) |
 | Holdout | `qualifying_lookup` | 115 | 0.0301 | 0.0708 | 0.1575 | 0.0861 | 1.379 | 0.369 | 0.005 / 0.019 / 0.024 | – |
-| All 255 | model odds | 255 | 0.0301 | 0.0652 | 0.1529 | 0.0827 | 1.278 | 0.363 | 0.010 / 0.012 / 0.012 | −0.0052 (0.0008) |
+| All 255 | model odds, `position` | 255 | 0.0302 | 0.0657 | 0.1523 | 0.0827 | 1.288 | 0.354 | 0.010 / 0.020 / 0.021 | −0.0052 (0.0008) |
+| All 255 | model odds, `recent` (phase 13) | 255 | 0.0301 | 0.0652 | 0.1529 | 0.0827 | 1.278 | 0.363 | 0.010 / 0.012 / 0.012 | −0.0052 (0.0008) |
 | All 255 | `qualifying_lookup` | 255 | 0.0313 | 0.0683 | 0.1642 | 0.0879 | 1.436 | 0.358 | 0.003 / 0.011 / 0.011 | – |
 
-Source: `output/backtests/odds_comparison.csv` (Linux runner, `post-race.yml` run 48538592904).
-The validation row of the model equals its chosen row in `odds_tuning.csv` exactly, and the
-baseline, feature and model backtest CSVs of that run were byte-identical to those on `main`.
+Source: `output/backtests/odds_comparison.csv` (Linux runner, `post-race.yml` run 50501663985; the
+`recent` rows are those of run 48538592904, no longer in the CSV). The validation row of the model
+matches its chosen row in `odds_tuning.csv`, the lookup rows did not change, and the other
+backtest CSVs of that run were byte-identical to those on `main`.
 
-- **The model odds beat the lookup on every Brier score and on the log loss**, on the validation
-  races and on the holdout. On the holdout the gain is −0.0057 mean Brier, about 4 standard
-  errors. It did not shrink from validation (−0.0048) to holdout, so choosing `T` on the
-  validation races does not seem to have inflated it.
-- **The winner probability** (the chance given to the actual winner) is 0.382 against 0.369 on
-  the holdout; the winner log loss falls from 1.379 to 1.183.
-- **Calibration.** The lookup is better calibrated on the win (calibration error 0.005 against
-  0.009 on the holdout) but much less sharp: it knows only the qualifying position. The model's
-  podium and top-10 calibration errors (0.015 and 0.019) are lower than the lookup's (0.019, 0.024).
+- **The model odds still beat the lookup on every Brier score and on the log loss** on the
+  validation races and the holdout. On the holdout the gain is −0.0056 mean Brier (SE 0.0014),
+  about 4 standard errors, and it did not shrink from validation (−0.0048).
+- **`position` against `recent` on the holdout is a wash, not a gain.** The mean Brier is the same
+  (0.0805). The top 10 is slightly better (0.1461 to 0.1454); win and podium are slightly worse
+  (0.0284 to 0.0286 and 0.0669 to 0.0674), the winner log loss is worse (1.183 to 1.204) and the
+  winner probability is lower (0.382 to 0.369). The validation gain of 0.00004 mean Brier did
+  not carry over. The option was adopted because the rule fixed in advance chose it; the 2027
+  season is the next independent test.
+- **Calibration got worse.** The calibration errors of the podium and the top 10 rose on the
+  holdout (0.015 to 0.020 and 0.019 to 0.025) and on the validation races (0.011 to 0.021 and
+  0.012 to 0.028). On the holdout they are now no better than the lookup's (0.019, 0.024); the
+  lookup is also better calibrated on the win (0.005 against 0.010) but much less sharp, as it
+  knows only the qualifying position.
 
 **Reliability of the win odds on the holdout** (forecasts in each bin of predicted probability,
 mean predicted and observed frequency; the other events and periods are in
@@ -484,34 +526,40 @@ mean predicted and observed frequency; the other events and periods are in
 
 | Predicted win chance | Forecasts | Mean predicted | Observed |
 |---|---:|---:|---:|
-| 0–2% | 1,723 | 0.003 | 0.001 |
-| 2–5% | 187 | 0.033 | 0.011 |
-| 5–10% | 121 | 0.069 | 0.050 |
-| 10–20% | 119 | 0.142 | 0.151 |
-| 20–30% | 59 | 0.247 | 0.271 |
-| 30–40% | 44 | 0.344 | 0.318 |
-| 40–50% | 33 | 0.462 | 0.455 |
-| 50–60% | 39 | 0.552 | 0.641 |
-| 60–70% | 16 | 0.633 | 0.875 |
-| 70–80% | 3 | 0.720 | 1.000 |
+| 0–2% | 1,692 | 0.003 | 0.001 |
+| 2–5% | 202 | 0.033 | 0.015 |
+| 5–10% | 133 | 0.070 | 0.045 |
+| 10–20% | 125 | 0.142 | 0.144 |
+| 20–30% | 65 | 0.250 | 0.277 |
+| 30–40% | 41 | 0.346 | 0.366 |
+| 40–50% | 34 | 0.457 | 0.500 |
+| 50–60% | 41 | 0.545 | 0.659 |
+| 60–70% | 9 | 0.639 | 0.889 |
+| 70–80% | 2 | 0.716 | 1.000 |
 
 - **Well calibrated in the middle** (10–50%), within what the sample sizes allow.
-- **Long shots are slightly too high.** Drivers given 2–10% won less often than that (1.1% against
-  3.3% and 5.0% against 6.9%).
-- **The strongest favourites are under-confident.** The 58 forecasts above 50% won 72% of the
-  time against 58% predicted. That is a small sample, but it is the risk the design
-  anticipated: one retirement rate for everyone, while front-runners retire less, and one `T`
-  for three events.
+- **Long shots are slightly too high.** Drivers given 2–10% won less often than that (1.5% against
+  3.3% and 4.5% against 7.0%).
+- **The strongest favourites are still under-confident.** The 52 forecasts above 50% won about
+  71% of the time (37 of 52) against about 57% predicted; in phase 13 it was 72% against 58% for
+  58 forecasts. The per-driver retirement chance did not fix this: one retirement rate for
+  everyone was therefore not the main cause. The likelier cause is the single `T` for three events
+  (see [below](#limitations-of-the-odds)).
+- **The podium odds are now over-confident at the top.** In the 0.8–0.9 bin of the podium
+  reliability table the 94 forecasts had a mean of 0.858 and an observed frequency of 0.777
+  (`output/backtests/odds_reliability.csv`).
 
 ### Limitations of the odds
 
-- **Retirements are independent**, also between teammates, and one rate applies to every driver.
-  In the data the not-classified share depends on the grid slot: 8.8% from P1–3, 14.8% from
-  P4–10 and 20.7% from P11 and lower (2014–2021). The front-runners probably finish more often
-  than the odds assume, which would fit the under-confident favourites in the reliability table
-  above.
+- **Retirements are independent**, also between teammates, and the chance depends only on the
+  qualifying band (P1–3, P4–10, P11+ or missing). In the data the not-classified share is 8.8%
+  from P1–3, 14.8% from P4–10 and 20.7% from P11 and lower (2014–2021). There is no team factor
+  (a rate per team gave no gain in a phase-13 check), no circuit or weather factor, and a first-lap
+  crash that takes out both teammates is not modelled.
 - **One `T` for three events.** A single temperature keeps the odds coherent but cannot be sharp
-  for the win and calibrated for the top 10 at the same time.
+  for the win and calibrated for the top 10 at the same time. This is the likely reason why the
+  strongest favourites stay under-confident even with a retirement chance per band (a hypothesis;
+  it was not tested with separate temperatures).
 - **No weather, safety cars or late grid penalties.** The odds know the scores of the model, which
   know the qualifying result and the form, nothing else.
 - **Monte Carlo error:** at most ±0.7 percentage points per probability. Two drivers whose
@@ -526,7 +574,7 @@ mean predicted and observed frequency; the other events and periods are in
   the temperature together with the model choice. The check against `odds_tuning.csv` guards
   this; a final model chosen by hand against the rules has no odds stage of its own.
 - **The validation numbers are in-sample** for `T` and the retirement option (two numbers chosen
-  from 42 candidates on 140 races). The holdout does not have that problem, but the strongest
+  from 63 candidates on 140 races). The holdout does not have that problem, but the strongest
   favourites are few in its 115 races. The 2027 season is the next independent test.
 
 ## Elo rating
@@ -654,7 +702,7 @@ that race in the backtest, also for a race that has already been run. See [usage
 uv run f1 fetch      # refreshes the current season
 uv run f1 tune       # 320 configurations, then the half-life stage and the odds stage
 uv run f1 tune --half-life-only   # ~1 min: only the half-life stage, on the recorded grid (plus the odds stage)
-uv run f1 tune --odds-only        # ~2.5 min: only the odds stage, on the recorded grid and half-life stage
+uv run f1 tune --odds-only        # ~4 min (Linux): only the odds stage, on the recorded grid and half-life stage
 uv run f1 backtest   # ~1 min
 uv run f1 train      # seconds
 ```
@@ -725,8 +773,8 @@ it is not used. Measurements and earlier durations:
     the MAE still counts those drivers at their official position.
   - There is no early stopping; the number of trees is fixed by the tuning.
 - **Interpretation.** In-sample, for one model trained on all data.
-- **Odds.** One temperature and one retirement rate for everyone; see
-  [Limitations of the odds](#limitations-of-the-odds).
+- **Odds.** One temperature for three events and a retirement chance that depends only on the
+  qualifying band; see [Limitations of the odds](#limitations-of-the-odds).
 - **Features.** All limitations of the features also apply here
   ([features.md](features.md#limitations)): no weather, strategy or late grid penalties.
 - **Late qualifying times.** Jolpica had no qualifying times for 2025 round 6 and 2026 round 22,
@@ -743,10 +791,12 @@ it is not used. Measurements and earlier durations:
   there: the gap to pole moved the podium of the rankers only slightly
   ([experiment archive](history/feature-experiments.md#gap-to-pole-quali_pace-2026-12-08)). The
   odds do not change the predicted winner.
-- **A retirement chance per starting position or per team**, if the strongest favourites stay
-  under-confident ([Odds](#odds-monte-carlo)): a per-team rate gave no gain on the validation races
-  in the feasibility check, a rate per qualifying position (8.8% from P1–3 against 20.7% from P11)
-  has not been tried. Any such change must be chosen on the validation races and `T` retuned.
+- **Sharper odds at the top**, if the strongest favourites stay under-confident
+  ([Odds](#odds-monte-carlo)). A retirement chance per qualifying band was built in phase 16 and
+  gave a noise-level validation gain and none on the holdout; a rate per team gave nothing in
+  phase 13. What remains is the single `T`: a separate `T` per event (which breaks the coherence
+  win ≤ podium ≤ top 10) or an extra sharpness parameter for the top. Either must be chosen on the
+  validation races only, with a retune of `T`, and judged on the 2027 season.
 - **Recency weights after a reset.** Rerun `uv run f1 tune --half-life-only` after a change to the
   grid or the features; whether weighting helps right after a regulation change can only be
   answered once a later reset falls in the validation period ([second

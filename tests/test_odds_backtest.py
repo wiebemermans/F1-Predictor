@@ -21,19 +21,26 @@ from f1_predictor.evaluation.odds import (
     RELIABILITY_COLUMNS,
     SUMMARY_COLUMNS,
     TEMPERATURE_MULTIPLIERS,
+    event_outcomes,
+    odds_race_scores,
     select_odds,
+)
+from f1_predictor.evaluation.odds_backtest import (
+    _EVENT_PROBABILITIES as _PROBABILITIES,
 )
 from f1_predictor.evaluation.odds_backtest import (
     RACE_COLUMNS,
     TUNING_COLUMNS,
     _log_choice,
+    brier_not_classified_race,
     odds_payload,
     run_odds_backtest,
     run_odds_tuning,
 )
 from f1_predictor.features.build import FeatureConfig, build_features
 from f1_predictor.models.baselines import QualifyingPositionBaseline
-from f1_predictor.models.odds import SEED, SIMULATIONS, OddsConfig, race_odds
+from f1_predictor.models.common import classified_mask
+from f1_predictor.models.odds import RETIREMENTS, SEED, SIMULATIONS, OddsConfig, race_odds
 from f1_predictor.models.train import ModelSpec
 from f1_predictor.output import write_json
 
@@ -145,26 +152,83 @@ def test_run_odds_tuning_scores_every_candidate_on_the_validation_races(tmp_path
     )
 
     assert list(tuning.columns) == TUNING_COLUMNS
-    assert len(tuning) == 2 * len(TEMPERATURE_MULTIPLIERS) == 42
+    assert len(tuning) == 3 * len(TEMPERATURE_MULTIPLIERS) == 63
     assert set(tuning["model"]) == {FINAL.name}  # the final model of the selection rules
-    assert set(tuning["retirement"]) == {"recent", "none"}
+    assert set(tuning["retirement"]) == {"recent", "none", "position"}
+    assert tuning.groupby("temperature").size().eq(3).all()  # three options per candidate
     assert tuning["races"].eq(10).all()  # validation 2019-2021: 15 races, five only train
     assert tuning["score_spread"].nunique() == 1
     assert tuning["score_spread"].iloc[0] > 0
     assert tuning["temperature"].is_monotonic_increasing
-    recent, none = (tuning.loc[tuning["retirement"] == name] for name in ("recent", "none"))
+    recent, none, position = (tuning.loc[tuning["retirement"] == name] for name in RETIREMENTS)
     assert recent["multiplier"].tolist() == none["multiplier"].tolist()
+    assert position["multiplier"].tolist() == none["multiplier"].tolist()
     assert (tuning["brier_mean"] > 0).all()
     # The synthetic data has retirements, so the retirement chance changes the odds.
     by_choice = tuning.set_index(["temperature", "retirement"])["brier_podium"]
     first = tuning["temperature"].iloc[0]
     assert by_choice[(first, "recent")] != by_choice[(first, "none")]
+    assert by_choice[(first, "position")] != by_choice[(first, "recent")]
+    assert tuning["brier_not_classified"].between(0, 1).all()
     pd.testing.assert_frame_equal(pd.read_csv(output), tuning, check_dtype=False)
     assert not output.with_suffix(".csv.tmp").exists()
     temperature, retirement = select_odds(tuning)  # the rule runs on the output
     assert "score spread" in caplog.text
     assert f"temperature {temperature:g}" in caplog.text
     assert f"retirement {retirement}" in caplog.text
+
+
+def test_run_odds_tuning_rows_are_the_scores_of_race_odds(tmp_path):
+    grid, half_life = _tuning_summaries()
+    raw_dir = _raw_dir(tmp_path)
+    tuning = run_odds_tuning(grid, half_life, raw_dir, tmp_path / "t.csv", MIN_TRAIN_RACES)
+    data = load_all_results(raw_dir)
+    data = build_features(data.loc[data["season"] <= 2021], FeatureConfig())
+    multiplier, temperature = tuning["multiplier"].iloc[0], tuning["temperature"].iloc[0]
+    folds = list(walk_forward_folds(data, MIN_TRAIN_RACES))
+    fitted = [
+        FINAL.predictor(FeatureConfig(), None).fit(train.copy()).score(race.copy())
+        for _, _, train, race in folds
+    ]
+
+    for retirement in RETIREMENTS:
+        scored, chances = [], []
+        for (_, _, train, race), scores in zip(folds, fitted, strict=True):
+            odds = race_odds(scores, train, race, OddsConfig(temperature, retirement))
+            scored.append(odds_race_scores(odds[_PROBABILITIES], event_outcomes(race)))
+            chances.append(brier_not_classified_race(odds["not_classified_probability"], race))
+        row = tuning.loc[
+            (tuning["multiplier"] == multiplier) & (tuning["retirement"] == retirement)
+        ].iloc[0]
+        expected = pd.DataFrame(scored).astype("float64").mean()
+        for column in RACE_SCORE_COLUMNS:
+            assert row[column] == pytest.approx(expected[column], abs=1e-12)
+        assert row["brier_not_classified"] == pytest.approx(sum(chances) / len(chances))
+
+    # With a chance of zero the Brier score is the share not classified, whatever the temperature.
+    shares = [(~classified_mask(race)).mean() for _, _, _, race in folds]
+    none = tuning.loc[tuning["retirement"] == "none", "brier_not_classified"]
+    assert none.nunique() == 1
+    assert none.iloc[0] == pytest.approx(sum(shares) / len(shares))
+    assert 0 < none.iloc[0] < 1
+    # Options that know about retirements beat a chance of zero on this data.
+    for retirement in ("recent", "position"):
+        other = tuning.loc[tuning["retirement"] == retirement, "brier_not_classified"]
+        assert other.iloc[0] < none.iloc[0]
+
+
+def test_brier_not_classified_race_by_hand():
+    race = pd.DataFrame(
+        {
+            "position_text": ["1", "R", "W", "D", "4"],
+            "status": ["Finished", "Engine"] * 2 + ["Disqualified"],
+        }
+    )
+    rates = pd.Series([0.5, 0.2, 0.0, 1.0, 0.1])
+
+    # Outcomes 0, 1, 1, 1, 1 (the last has a number but was disqualified).
+    expected = (0.25 + 0.64 + 1.0 + 0.0 + 0.81) / 5
+    assert brier_not_classified_race(rates, race) == pytest.approx(expected)
 
 
 def test_run_odds_tuning_ignores_the_holdout_seasons(tmp_path):
