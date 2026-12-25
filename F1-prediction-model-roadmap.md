@@ -131,7 +131,7 @@ still counts: a removed or renamed field needs a new `schema_version`.
 - [x] Honestly state what the model does not know (weather, retirements, strategy, grid penalties after qualifying)
 - [ ] Release/tag `v1.0.0`
 - [ ] **Finish documentation:** check README and docs for correct installation and usage instructions, current backtest results, methodology, data sources, limitations and links. Remove outdated or duplicate instructions.
-  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. Still open: a full pass over `model.md`, `features.md` and `data_schema.md`, and the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`).
+  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. `model.md`, `features.md` and `data_schema.md` were checked against the code and `output/`. Still open: the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`; the repo does not record where either was measured), and the text on 2026 round 22 having no qualifying times (Jolpica has them now).
 
 ---
 
