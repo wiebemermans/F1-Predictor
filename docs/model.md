@@ -212,7 +212,8 @@ races. It writes `output/backtests/model_tuning_half_life.csv` in the same colum
   would mostly fit noise.
 - **Outcome (Linux, 2026-12-09).** Only Ridge picks a half-life, `h48`, with a validation MAE of
   3.5643 against 3.5655 unweighted (all five Ridge rows lie within 0.0012), so `config.yaml` has
-  `half_life: 48` for Ridge only. For the other families the stronger the weighting, the worse
+  `half_life: 48` for Ridge only. For the other families every half-life is worse than no weights,
+  and for the regression and the pairwise ranker the stronger the weighting, the worse
   (the pairwise ranker: 3.5156 unweighted, 3.5578 at `h12`). Recency is already in the features
   (form, this season's championship, the qualifying itself) and weighting shrinks the effective
   training set.
