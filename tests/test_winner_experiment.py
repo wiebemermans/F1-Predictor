@@ -169,6 +169,67 @@ def test_the_override_rule_follows_the_favourite_only_beyond_the_margin(data, co
         pd.testing.assert_series_equal(drivers.loc[name], expected, check_names=False)
 
 
+def test_the_override_margin_is_the_lead_over_the_pole_sitter(data, config, monkeypatch):
+    # The favourite has 0.35, above every margin, but leads the pole sitter by only 0.15.
+    def close_odds(scores, train, race, odds):
+        quali = race["quali_position"].astype("float64")
+        chance = quali.map({1.0: 0.20, 2.0: 0.35}).fillna(0.45 / (len(race) - 2))
+        return pd.DataFrame({"win_probability": chance})
+
+    monkeypatch.setattr(experiment, "race_odds", close_odds)
+
+    drivers = score_races(data, config).set_index(["candidate", "season", "round"])[
+        "predicted_driver"
+    ]
+    for margin, expected in ((0.10, REFERENCE), (0.20, POLE_SITTER), (0.30, POLE_SITTER)):
+        name = f"pole_unless_margin_{margin:g}"
+        pd.testing.assert_series_equal(drivers.loc[name], drivers.loc[expected], check_names=False)
+
+
+def _races(count: int) -> pd.DataFrame:
+    """Races of four in which the driver on position n finishes n-th."""
+    position = np.tile([1.0, 2.0, 3.0, 4.0], count)
+    return pd.DataFrame({"start_position": position, "finish_position": position})
+
+
+def test_the_label_is_the_win_and_not_a_good_finish():
+    probability = win_probabilities(_races(50), _races(1), ["start_position"], 1.0)
+
+    # With "in the first three" as the label, the first three would get about a third each.
+    assert probability.iloc[0] > 0.5
+
+
+def test_the_scaling_comes_from_the_training_rows_only():
+    train, race = _races(20), _races(1)
+    outlier = race.assign(start_position=[1.0, 2.0, 3.0, 500.0])
+
+    usual = win_probabilities(train, race, ["start_position"], 1.0)
+    changed = win_probabilities(train, outlier, ["start_position"], 1.0)
+
+    # A strange value of one driver leaves the proportions between the others alone.
+    assert changed[0] / changed[1] == pytest.approx(usual[0] / usual[1])
+    # The unit of a feature does not matter either.
+    scaled = [frame.assign(start_position=frame["start_position"] * 100) for frame in (train, race)]
+    pd.testing.assert_series_equal(win_probabilities(*scaled, ["start_position"], 1.0), usual)
+
+
+def test_a_missing_value_gets_the_median_of_the_training_rows():
+    train = _races(20)
+    missing = _races(1).assign(start_position=[1.0, 2.0, 40.0, np.nan])
+    filled = missing.assign(start_position=[1.0, 2.0, 40.0, 2.5])
+
+    pd.testing.assert_series_equal(
+        win_probabilities(train, missing, ["start_position"], 1.0),
+        win_probabilities(train, filled, ["start_position"], 1.0),
+    )
+
+
+def test_equal_chances_go_to_the_first_driver_id():
+    race = pd.DataFrame({"driver_id": ["c", "a", "b"]})
+
+    assert experiment._favourite(race, pd.Series([0.4, 0.4, 0.2])) == 1
+
+
 def test_a_race_without_exactly_one_winner_is_an_error(data, config):
     shared = data.copy()
     last = (shared["season"] == 2021) & (shared["round"] == 6) & (shared["finish_position"] == 2)
@@ -251,7 +312,13 @@ def test_the_run_never_reads_the_holdout_and_is_deterministic(tmp_path, config, 
     assert list(summary.columns) == SUMMARY_COLUMNS
     assert (summary["races"] == 12 - 8).all()
     assert first.read_bytes() == second.read_bytes()
-    assert "adopt" in caplog.text
+    pole_winners = summary.loc[summary["candidate"] == POLE_SITTER, "winners"].iloc[0]
+    best = select_best(summary)
+    verdict = adopt(
+        best["delta_log_loss_win"], best["delta_log_loss_win_se"], best["winners"], pole_winners
+    )
+    conclusion = f"against {pole_winners} for the pole sitter: {'adopt' if verdict else 'do not'}"
+    assert conclusion in caplog.text
 
 
 @pytest.mark.parametrize(("argv", "expected"), [(["x.csv"], {"output_path"}), ([], set())])

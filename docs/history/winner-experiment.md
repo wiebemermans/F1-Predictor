@@ -121,7 +121,7 @@ after the first run. The reference's `log_loss_win` (1.3571) equals the validati
 
 The three override rules get one winner more than the pole sitter. That the margin does not matter
 for the count is a coincidence of small numbers, checked after the run: the odds favourite differs
-from the pole sitter in 22 races (the favourite wins 6 of them, the pole sitter 5).
+from the pole sitter in 22 races (the favourite wins 7 of them, the pole sitter 6).
 
 ### Limitations
 
@@ -129,6 +129,9 @@ from the pole sitter in 22 races (the favourite wins 6 of them, the pole sitter 
   three values. Weaker regularization was not tried, because the candidates were fixed.
 - The model is a normalized logistic regression, not a conditional logit: it does not learn from
   the drivers of a race together.
+- The fits stop at scikit-learn's default tolerance. Checked after the run: fitted to full
+  convergence, `form`, C 1 is 0.0418 worse than the current odds instead of 0.0410 and has 78
+  winners instead of 77; the other eight move by at most 0.0005. The conclusion is the same.
 - `form`, C 0.01 has the most winners (80), but clearly worse chances. It was not the measure
   fixed in advance, the difference was not tested, and it is one of twelve candidates.
 - Everything is in-sample (see above), on 140 races, with one seed for the reference, on one
