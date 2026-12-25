@@ -82,7 +82,7 @@ holdout, so the next independent test is the 2027 season.
   | `all_quali_pace` | `all` plus `quali_pace` (the gap to pole) | 18 |
   | `upto_championship_quali_pace` | `upto_championship` plus `quali_pace` | 14 |
 
-  `all` keeps its meaning of six groups, also now that a seventh exists, so that a model name
+  `all` keeps its meaning of six groups, also now that more groups exist, so that a model name
   such as `xgb_ranker_d2_n50_all` means the same in earlier predictions and the history.
 
 A model is described by a `ModelSpec` (family, feature set and parameters) in
@@ -716,10 +716,10 @@ time by default (`--power high`: 8); the outcome is the same at every setting
 ([usage.md](usage.md#parallel-tuning-f1-tune)). Which command writes which file is in
 [usage.md](usage.md#output-files).
 
-**Durations of `f1 tune`.** 320 configurations plus the half-life and odds stages take about 18 min
-at `--power low` (4 workers × 1 thread) and about 14 min at `--power high` (8 × 1) on the laptop
-(estimates), and about 30 min in the Tuning workflow on GitHub (4 vCPUs; the final run of
-2026-12-09 took 29 min 47 s in total).
+**Durations of `f1 tune`.** 320 configurations plus the half-life stage take about 18 min at
+`--power low` (4 workers × 1 thread) and about 14 min at `--power high` (8 × 1) on the laptop
+(estimates), and about 30 min in the Tuning workflow on GitHub (4 vCPUs; the run of 2026-12-09
+took 29 min 47 s in total). The odds stage comes on top (about 4 min on the runner).
 
 **Why the committed tuning CSVs come from Linux.** XGBoost results differ between Windows and Linux:
 in a comparison run all 144 XGBoost rows of the grid differed, by up to 0.072 MAE, enough to change
@@ -735,7 +735,8 @@ give the same results on both. Because tuning and model rows come from the same 
 validation rows of `output/model_comparison.json` equal their rows in
 `model_tuning_half_life.csv`.
 
-**Threads and GPU.** Every command trains XGBoost with 4 threads (the runtime argument `threads`);
+**Threads and GPU.** Every command except `f1 tune` (above) trains XGBoost with 4 threads (the
+runtime argument `threads`);
 this does not change the predictions and a whole backtest is not faster with all 20 threads. The
 GPU is not faster for data this small, gives other orders and does not exist on GitHub Actions, so
 it is not used. Measurements and earlier durations:
@@ -799,8 +800,8 @@ it is not used. Measurements and earlier durations:
   phase 13. What remains is the single `T`: a separate `T` per event (which breaks the coherence
   win ≤ podium ≤ top 10) or an extra sharpness parameter for the top. Either must be chosen on the
   validation races only, with a retune of `T`, and judged on the 2027 season.
-- **Recency weights after a reset.** Rerun `uv run f1 tune --half-life-only` after a change to the
-  grid or the features; whether weighting helps right after a regulation change can only be
+- **Recency weights after a reset.** Every full `f1 tune` includes the half-life stage, so rerun it
+  after a change to the grid or the features; whether weighting helps right after a regulation change can only be
   answered once a later reset falls in the validation period ([second
   stage](#second-stage-recency-weights)).
 - **Done:** team lineage
