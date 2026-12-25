@@ -13,7 +13,7 @@ One row per driver per race. Key: (`season`, `round`, `driver_id`).
 | driver_code | str | results | Three-letter driver code (may be missing) |
 | constructor_id | str | results | Team ID |
 | grid | int | results | Actual starting position; 0 = pit-lane start |
-| quali_position | Int64 (nullable) | qualifying | Position in qualifying; empty if there is no qualifying time |
+| quali_position | Int64 (nullable) | qualifying | Position in qualifying; empty if the driver has no qualifying result |
 | q1_seconds | float | qualifying | Best lap in Q1 in seconds; empty if the driver set no time or did not take part |
 | q2_seconds | float | qualifying | Best lap in Q2 in seconds; empty if the driver did not reach Q2 or set no time |
 | q3_seconds | float | qualifying | Best lap in Q3 in seconds; empty if the driver did not reach Q3 or set no time |
@@ -28,7 +28,8 @@ One row per driver per race. Key: (`season`, `round`, `driver_id`).
 
 Known before the race (may be used as features): `grid`, `quali_position`, `q1_seconds`,
 `q2_seconds`, `q3_seconds`, `circuit_id`, `date`, `constructor_id`. Outcomes (labels only):
-`finish_position`, `position_text`, `status`, `points`, `laps`, `sprint_points`. The rule behind
+`finish_position`, `position_text`, `status`, `points`, `laps`, `sprint_points`. `grid` can include
+penalties that become known only after qualifying, so the features do not use it. The rule behind
 this is in [features.md](features.md#golden-rule).
 
 Raw data is kept unchanged, including pit-lane starts (grid = 0), disqualifications and
