@@ -28,11 +28,11 @@ Personal project to predict the outcome of F1 races. Check off the tasks (`- [x]
 | 12 | Model quality | 1-2 weekends | done |
 | 13 | Extensions: odds and Elo | 2-3 weekends | done |
 | 16 | Retirement-aware odds | 1 weekend | done |
-| 14 | Website (portable F1 page) | 1-2 weekends | open |
+| 14 | Website (portable F1 page) | – | dropped |
 | 15 | Polish and release | 1 weekend | open |
 | – | Backlog (optional ideas) | – | partly |
 
-**Why this order:** the website comes deliberately late, when there is enough content and the output paths are fixed. Phase 16 was done before phase 14 because the website was postponed; it keeps its number and sits in the table after phase 13.
+**Why this order:** phase 16 was added after phase 13; it keeps its number and sits in the table after it. Phase 14, a website in this repo, was dropped on 25 December 2026 ([why](#phase-14-website-dropped)).
 
 ## Finished phases
 
@@ -82,7 +82,7 @@ Odds (Monte Carlo), position score per race and the README Result column: done (
     scores for the prediction and the qualifying reference, and the result per driver.
   - Added: the odds of a prediction are now copied into the history rows. The 2027 season fills
     the history.
-  - Left for phase 14 (website side):
+  - Ideas for a page that reads this JSON (they were left for phase 14, which was dropped):
     - a list of the saved predictions (a static page cannot list a folder);
     - a flag for whether `latest.json` is still upcoming;
     - display names for drivers and teams;
@@ -112,53 +112,26 @@ compared with the existing model, and the automation delivers both without manua
 
 ---
 
-## Phase 14: Website: portable F1 page (±1-2 weekends)
+## Phase 14: Website (dropped)
 
-**Goal:** a static page that explains the F1 predictor and shows the results, independent of where
-it ultimately runs.
-
-**Where the page can run:** the page is a self-contained component that works under a subpath.
-Possible places, without the page itself changing:
-
-- GitHub Pages of this repo: `<username>.github.io/F1-Predictor/`. A later personal GitHub Pages
-  site (`<username>.github.io`) can simply link from its home page to this subpath, and with a
-  custom domain it automatically gets the same subpath.
-- An own website on a home server, e.g. `firstnamelastname.be/projects/f1`: copy the folder or
-  periodically fetch the JSON; the server does not need to run Python.
-
-**Building**
-
-- [ ] Static page (HTML, CSS, a little JavaScript) in its own folder, e.g. `site/`, without a build step or framework
-- [ ] Portable: only relative paths, the data URL in one variable, nothing that only works on GitHub Pages; the page works under any subpath
-- [ ] Reads only the JSON from `output/` (contract in [`docs/usage.md`](docs/usage.md)), never Python code or CSVs
-- [ ] Show: prediction of the next race (with odds from phase 13), model vs. baselines from the backtest, history of predictions vs. result, Elo ranking
-- [ ] Explanation in plain language: what the model does, the prediction moment, how the backtest works, and what the model does not know
-- [ ] Shows when the data was last updated (`generated_at`) and clearly reports when there is no prediction yet
-- [ ] Charts only if they add something (e.g. Chart.js); no Streamlit or other server app
-
-**Publishing**
-
-- [ ] Choose how the JSON gets to the page (e.g. a workflow that deploys `site/` and the JSON together to Pages, or fetching via a raw URL) and record that choice. Note: a commit by the bot with the default `GITHUB_TOKEN` does not start other workflows via `on: push`; so let a deploy run as a step in `predict.yml` and `post-race.yml`, via `workflow_run`, or on a schedule
-- [ ] Publish via GitHub Pages of this repo as a first, working version
-- [ ] Describe local testing (e.g. `uv run python -m http.server` from the right folder)
-- [ ] **Documentation updated:** which JSON the site reads, local testing, publishing via Pages, moving to another host, and the meaning and currency of what is shown (e.g. in `docs/website.md`).
-
-**Done when:** the page is online, works from another folder or host without
-changes, and is automatically up to date after every race.
+Dropped on 25 December 2026. The plan was a static page in this repo that explains the predictor and
+shows its results. The project owner's personal website, a repo of its own, now has such a page. It
+reads the JSON in `output/`, so the [contract](docs/usage.md#json-format-contract-for-a-website)
+still counts: a removed or renamed field needs a new `schema_version`.
 
 ---
 
 ## Phase 15: Polish and release (±1 weekend)
 
-- [ ] README: what it does, link and screenshot of the site, the backtest results (a short summary with a link to `docs/model.md`, which remains the only place with the figures), installation and usage, project structure (link to `docs/development.md`), methodology, limitations
-  - Done except the link and screenshot of the site, which wait until the site is public. The README also shows a few holdout figures in a table, copied from `docs/model.md`.
+- [x] README: what it does, the backtest results (a short summary with a link to `docs/model.md`, which remains the only place with the figures), installation and usage, project structure (link to `docs/development.md`), methodology, limitations
+  - A link to the page on the personal website can follow once that site is public. The README also shows a few holdout figures in a table, copied from `docs/model.md`.
 - [x] Badges: the CI status is already there; still add Python version and license
 - [ ] Description, website link and topics on GitHub (`formula1`, `machine-learning`, `xgboost`)
 - [x] Section "ideas for extension" (refers to the backlog) or `CONTRIBUTING.md`
 - [x] Honestly state what the model does not know (weather, retirements, strategy, grid penalties after qualifying)
 - [ ] Release/tag `v1.0.0`
 - [ ] **Finish documentation:** check README and docs for correct installation and usage instructions, current backtest results, methodology, data sources, limitations and links. Remove outdated or duplicate instructions.
-  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. Still open: a full pass over `model.md`, `features.md` and `data_schema.md`, the site, and the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`).
+  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. Still open: a full pass over `model.md`, `features.md` and `data_schema.md`, and the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`).
 
 ---
 
