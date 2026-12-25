@@ -494,7 +494,7 @@ the honest test, because the configuration was fixed before its rows were opened
 | Validation (in-sample for T) | model odds, `position` | 140 | 0.0315 | 0.0642 | 0.1579 | 0.0845 | 1.357 | 0.342 | 0.012 / 0.021 / 0.028 | −0.0048 (0.0009) |
 | Validation | model odds, `recent` (phase 13) | 140 | 0.0314 | 0.0638 | 0.1585 | 0.0846 | 1.357 | 0.347 | 0.012 / 0.011 / 0.012 | −0.0048 (0.0009) |
 | Validation | `qualifying_lookup` | 140 | 0.0323 | 0.0662 | 0.1697 | 0.0894 | 1.484 | 0.348 | 0.005 / 0.012 / 0.018 | – |
-| Holdout 2022–2026 | model odds, `position` | 115 | 0.0286 | 0.0674 | 0.1454 | 0.0805 | 1.204 | 0.369 | 0.010 / 0.020 / 0.025 | −0.0056 (0.0014) |
+| Holdout 2022–2026 | model odds, `position` | 115 | 0.0286 | 0.0674 | 0.1454 | 0.0805 | 1.203 | 0.369 | 0.010 / 0.020 / 0.024 | −0.0056 (0.0014) |
 | Holdout | model odds, `recent` (phase 13) | 115 | 0.0284 | 0.0669 | 0.1461 | 0.0805 | 1.183 | 0.382 | 0.009 / 0.015 / 0.019 | −0.0057 (0.0014) |
 | Holdout | `qualifying_lookup` | 115 | 0.0301 | 0.0708 | 0.1575 | 0.0861 | 1.379 | 0.369 | 0.005 / 0.019 / 0.024 | – |
 | All 255 | model odds, `position` | 255 | 0.0302 | 0.0657 | 0.1523 | 0.0827 | 1.288 | 0.354 | 0.010 / 0.020 / 0.021 | −0.0052 (0.0008) |
@@ -511,12 +511,12 @@ backtest CSVs of that run were byte-identical to those on `main`.
   about 4 standard errors, and it did not shrink from validation (−0.0048).
 - **`position` against `recent` on the holdout is a wash, not a gain.** The mean Brier is the same
   (0.0805). The top 10 is slightly better (0.1461 to 0.1454); win and podium are slightly worse
-  (0.0284 to 0.0286 and 0.0669 to 0.0674), the winner log loss is worse (1.183 to 1.204) and the
+  (0.0284 to 0.0286 and 0.0669 to 0.0674), the winner log loss is worse (1.183 to 1.203) and the
   winner probability is lower (0.382 to 0.369). The validation gain of 0.00004 mean Brier did
   not carry over. The option was adopted because the rule fixed in advance chose it; the 2027
   season is the next independent test.
 - **Calibration got worse.** The calibration errors of the podium and the top 10 rose on the
-  holdout (0.015 to 0.020 and 0.019 to 0.025) and on the validation races (0.011 to 0.021 and
+  holdout (0.015 to 0.020 and 0.019 to 0.024) and on the validation races (0.011 to 0.021 and
   0.012 to 0.028). On the holdout they are now no better than the lookup's (0.019, 0.024); the
   lookup is also better calibrated on the win (0.005 against 0.010) but much less sharp, as it
   knows only the qualifying position.
