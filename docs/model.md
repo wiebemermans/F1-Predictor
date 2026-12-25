@@ -279,7 +279,8 @@ preview, holdout and data notes are in
 ## Comparison with the baselines
 
 The scores of the models against the baselines; the other documents link here instead of
-repeating the figures. The tables show the final state of the 2026 season: the run of 2026-12-09
+repeating the figures (only the README repeats a few holdout figures, so update it together with
+these tables). The tables show the final state of the 2026 season: the run of 2026-12-09
 (`post-race.yml`), on data from 2014 through round 23 of 2026 (Abu Dhabi): 275 races, of which 255
 test races and 115 on the holdout. The source is `output/model_comparison.json` (the same figures
 are in `output/backtests/model_comparison.csv`). `post-race.yml` updates those files after every
