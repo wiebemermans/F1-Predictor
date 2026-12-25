@@ -19,6 +19,7 @@ uv run f1 predict --season 2026 --round 22
 current season). `f1 predict` predicts the finishing order of one race. That can only be done
 **after qualifying**: before that, the list of drivers with their qualifying positions is needed.
 The command shows a table and writes the prediction as JSON to `output/predictions/`.
+Round 22 of 2026 has already been run, so the example replays it from the earlier races only.
 `uv run f1 predict --next` looks up the race itself in the calendar and does nothing as long as
 qualifying has not been processed yet; this is also how it runs automatically every race weekend
 ([automation.md](automation.md)).
@@ -431,10 +432,10 @@ the field is absent). It is a new field, so `schema_version` stays 1.
   "periods": {
     "holdout": {
       "forecasts": [
-        {"forecast": "xgb_ranker_d2_n50_classified_all", "races": 115, "brier_win": 0.0284, "brier_podium": 0.0669, "brier_top10": 0.1461, "brier_mean": 0.0805, "log_loss_win": 1.1826, "winner_probability": 0.382, "calibration_error_win": 0.0092, "calibration_error_podium": 0.0152, "calibration_error_top10": 0.0193, "delta_brier_mean": -0.0057, "delta_brier_mean_se": 0.0014}
+        {"forecast": "xgb_ranker_d2_n50_classified_all", "races": 115, "brier_win": 0.0286, "brier_podium": 0.0674, "brier_top10": 0.1454, "brier_mean": 0.0805, "log_loss_win": 1.2035, "winner_probability": 0.3687, "calibration_error_win": 0.01, "calibration_error_podium": 0.0196, "calibration_error_top10": 0.0245, "delta_brier_mean": -0.0056, "delta_brier_mean_se": 0.0014}
       ],
       "reliability": [
-        {"forecast": "xgb_ranker_d2_n50_classified_all", "event": "win", "bin_lower": 0.5, "bin_upper": 0.6, "forecasts": 39, "mean_probability": 0.552, "observed_frequency": 0.641}
+        {"forecast": "xgb_ranker_d2_n50_classified_all", "event": "win", "bin_lower": 0.5, "bin_upper": 0.6, "forecasts": 41, "mean_probability": 0.545, "observed_frequency": 0.659}
       ]
     }
   }
@@ -532,7 +533,7 @@ The driver and team Elo ratings after the latest race with a result, written by 
   "schema_version": 1,
   "generated_at": "2026-12-08T06:12:40+00:00",
   "after_race": {"season": 2026, "round": 23, "race_name": "Abu Dhabi Grand Prix", "date": "2026-12-06"},
-  "params": {"k_driver": 32.0, "k_team": 32.0, "reversion_driver": 0.25, "reversion_team": 0.25, "initial": 1500.0, "scale": 400.0},
+  "params": {"k_driver": 16.0, "k_team": 64.0, "reversion_driver": 0.25, "reversion_team": 0.5, "initial": 1500.0, "scale": 400.0},
   "drivers": [
     {"driver_id": "russell", "driver_code": "RUS", "constructor_id": "mercedes", "driver_rating": 1531.2, "team_rating": 1588.4, "strength": 3119.6, "rank": 1, "change": 4.1, "races": 151}
   ],
