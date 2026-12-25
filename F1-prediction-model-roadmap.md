@@ -151,12 +151,14 @@ changes, and is automatically up to date after every race.
 ## Phase 15: Polish and release (±1 weekend)
 
 - [ ] README: what it does, link and screenshot of the site, the backtest results (a short summary with a link to `docs/model.md`, which remains the only place with the figures), installation and usage, project structure (link to `docs/development.md`), methodology, limitations
-- [ ] Badges: the CI status is already there; still add Python version and license
+  - Done except the link and screenshot of the site, which wait until the site is public. The README also shows a few holdout figures in a table, copied from `docs/model.md`.
+- [x] Badges: the CI status is already there; still add Python version and license
 - [ ] Description, website link and topics on GitHub (`formula1`, `machine-learning`, `xgboost`)
-- [ ] Section "ideas for extension" (refers to the backlog) or `CONTRIBUTING.md`
-- [ ] Honestly state what the model does not know (weather, retirements, strategy, grid penalties after qualifying)
+- [x] Section "ideas for extension" (refers to the backlog) or `CONTRIBUTING.md`
+- [x] Honestly state what the model does not know (weather, retirements, strategy, grid penalties after qualifying)
 - [ ] Release/tag `v1.0.0`
 - [ ] **Finish documentation:** check README and docs for correct installation and usage instructions, current backtest results, methodology, data sources, limitations and links. Remove outdated or duplicate instructions.
+  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. Still open: a full pass over `model.md`, `features.md` and `data_schema.md`, the site, and the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`).
 
 ---
 
