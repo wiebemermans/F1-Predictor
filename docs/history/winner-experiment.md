@@ -1,0 +1,92 @@
+# Winner experiment (archive)
+
+Can a model of its own pick the race winner better than the current model? The question comes from
+[Winner versus pole sitter](../model.md#winner-versus-pole-sitter).
+
+## Rule, fixed before the first run on real data (2026-12-25)
+
+Nothing below changes after the first run. A code error is fixed in a commit of its own and named
+under the result; the candidates and the rule stay as they are.
+
+### Data
+
+- Only the 140 validation races of 2015–2021. Season files after 2021 are not read, so the holdout
+  is neither loaded nor scored.
+- Walk-forward with the folds of `run_backtest` (`walk_forward_folds`) and the configured
+  `backtest.min_train_races` (20): every race is predicted by a model fitted on the earlier races.
+- The winner is the driver with official `finish_position` 1. A race without exactly one such
+  driver stops the run with an error, as in the odds backtest.
+
+### Reference and measure
+
+- **Reference:** the win chance of the current odds, computed in the same run on the same machine:
+  the configured final model, features, temperature, retirement option, seed and number of
+  simulations (`race_odds`).
+- **Main measure:** the mean `log_loss_win` over the races, `−ln max(p_winner, 1e-4)`, as in the
+  odds metrics.
+- **Comparison:** the difference candidate − reference per race, its mean (negative is better) and
+  the standard error `std(ddof=1) / √races`.
+- **Winners correct:** the predicted winner is the driver with the highest win chance, ties by
+  `driver_id`. The pole sitter is the predicted winner of the qualifying baseline
+  (`QualifyingPositionBaseline`).
+
+### Candidates (12, no others)
+
+**Nine models:** a logistic regression (scikit-learn) on one row per driver with the label "won
+the race", with median imputation and standardization fitted on the training rows, L2
+regularization and no class weights. The chances of a race are divided by their sum, so they add
+up to 1. A conditional logit would be the more natural model, but needs an optimizer of our own or
+a direct SciPy dependency; the normalized logistic regression needs neither.
+
+Three feature sets:
+
+| Set | Features |
+|---|---|
+| `grid` | `start_position`, `start_quali_missing` |
+| `pole` | `grid` plus `pole_margin_pct`, `quali_gap_pct` |
+| `form` | `pole` plus `driver_finish_mean_5`, `driver_points_mean_5`, `team_finish_mean_5`, `team_points_mean_5` |
+
+Each with `C` = 0.01, 0.1 and 1.
+
+**Three override rules:** "the pole sitter, unless the current odds give another driver a win
+chance that is more than a margin higher than the pole sitter's", with margins 0.10, 0.20 and 0.30
+(probability, so 10, 20 and 30 percentage points). A rule changes only the predicted winner, not
+the chances. It has no `log_loss_win` of its own, so it cannot be adopted under this rule; only
+its number of correct winners is reported.
+
+### Missing values and ties
+
+- `pole_margin_pct` is the lead of the pole sitter over P2 in the qualifying of the race itself,
+  in percent of the pole time, from the last session (Q3, Q2, Q1) in which both set a time. It is
+  on the pole sitter's row; every other driver has 0.
+- It is also 0 (no measured lead) when the race has not exactly one driver on qualifying position
+  1 and one on position 2 (a shared first place included), or when the two have no session in
+  common (a pole sitter without a time included).
+- `quali_gap_pct` is the existing feature: in a race in which the pole sitter has no time it is
+  empty and gets the training median; a driver without a time in common gets the 7% cap.
+- A missing qualifying position counts as last place in `start_position`, with
+  `start_quali_missing` 1.
+- Two drivers on qualifying position 1: the pole sitter is the first by `driver_id`, as in the
+  baseline.
+
+### Choice and recommendation
+
+- **Best candidate:** the lowest mean `log_loss_win` of the nine models, compared rounded to 9
+  decimals. On a tie the smaller feature set (`grid`, `pole`, `form`), then the smaller `C`.
+- **Adopt** only if the best candidate (1) beats the reference by more than one standard error
+  (mean difference < −SE) **and** (2) has at least as many winners correct as the pole sitter.
+  Otherwise: do not adopt.
+- **What the numbers are worth.** The candidate is chosen out of nine on the same 140 races it is
+  scored on. The reference's temperature and retirement option, like its final model, were also
+  chosen on these races. So both sides are in-sample, not equally so, and a win here is not an
+  out-of-sample confirmation; the 2027 season would be the next independent test.
+- Whether to adopt remains a decision of the project owner: this experiment changes neither the
+  configuration nor the predictions.
+
+### Running it
+
+```powershell
+uv run python -m f1_predictor.evaluation.winner_experiment
+```
+
+It writes `output/backtests/winner_experiment.csv` (another path can be given as argument).
