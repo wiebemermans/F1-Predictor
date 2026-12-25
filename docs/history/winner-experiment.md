@@ -90,3 +90,46 @@ uv run python -m f1_predictor.evaluation.winner_experiment
 ```
 
 It writes `output/backtests/winner_experiment.csv` (another path can be given as argument).
+
+## Result (2026-12-25)
+
+**Do not adopt.** The best candidate, the logistic model on the `form` features with `C` = 1, has a
+mean `log_loss_win` 0.0410 *higher* than the current odds (SE 0.0360, 140 races), so condition (1)
+fails. It does meet condition (2): 77 winners correct against 75 for the pole sitter.
+
+Run on a Linux VM with 4 vCPUs, on the 140 validation races. Two runs gave byte-identical CSVs
+([winner_experiment.csv](../../output/backtests/winner_experiment.csv)). No code error was found
+after the first run. The reference's `log_loss_win` (1.3571) equals the validation value in
+`odds_comparison.csv`.
+
+| Forecast | `log_loss_win` | Difference (SE) | Winners correct (of 140) |
+|---|---:|---:|---:|
+| Current odds (reference) | 1.357 | | 76 |
+| Pole sitter | | | 75 |
+| `grid`, C 0.01 | 2.290 | +0.933 (0.076) | 75 |
+| `grid`, C 0.1 | 1.686 | +0.329 (0.051) | 75 |
+| `grid`, C 1 | 1.490 | +0.133 (0.051) | 75 |
+| `pole`, C 0.01 | 1.970 | +0.613 (0.066) | 75 |
+| `pole`, C 0.1 | 1.552 | +0.195 (0.054) | 75 |
+| `pole`, C 1 | 1.461 | +0.104 (0.058) | 75 |
+| `form`, C 0.01 | 1.605 | +0.248 (0.046) | 80 |
+| `form`, C 0.1 | 1.424 | +0.067 (0.032) | 76 |
+| **`form`, C 1** (best) | 1.398 | +0.041 (0.036) | 77 |
+| Pole sitter unless margin 0.10 | | | 76 |
+| Pole sitter unless margin 0.20 | | | 76 |
+| Pole sitter unless margin 0.30 | | | 76 |
+
+The three override rules get one winner more than the pole sitter. That the margin does not matter
+for the count is a coincidence of small numbers, checked after the run: the odds favourite differs
+from the pole sitter in 22 races (the favourite wins 6 of them, the pole sitter 5).
+
+### Limitations
+
+- `C` = 1, the weakest regularization, is best in every feature set, so it lies at the edge of the
+  three values. Weaker regularization was not tried, because the candidates were fixed.
+- The model is a normalized logistic regression, not a conditional logit: it does not learn from
+  the drivers of a race together.
+- `form`, C 0.01 has the most winners (80), but clearly worse chances. It was not the measure
+  fixed in advance, the difference was not tested, and it is one of twelve candidates.
+- Everything is in-sample (see above), on 140 races, with one seed for the reference, on one
+  platform. The holdout was not used.
