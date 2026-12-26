@@ -351,6 +351,10 @@ ranker, added to investigate this, follows the pole sitter most often (about 84%
 approximate count) and has the smallest gain in MAE. The odds do not change the predicted winner.
 The per-model table is in [the archive](history/model-experiments.md#winner-versus-pole-sitter).
 
+A separate winner model (logistic regression, nine variants) was tried on the validation races in
+December 2026 and not adopted: the best one had a 0.041 higher winner log loss than the odds (SE
+0.036, 140 races) ([winner experiment](history/winner-experiment.md)).
+
 ## Odds (Monte Carlo)
 
 Besides the predicted order, a prediction can say how likely each result is: the chance that a
@@ -787,13 +791,8 @@ it is not used. Measurements and earlier durations:
 
 ## Next steps
 
-- **A separate winner prediction**, if the winner remains important: for example a classifier on
-  "wins this race" with probabilities per driver, or a rule that keeps the pole sitter in P1
-  unless the model picks someone else by a large margin. It must be tuned on the validation races.
-  Features aimed at the front, such as the pole margin (gap P1–P2) or the gap to the car ahead, fit
-  there: the gap to pole moved the podium of the rankers only slightly
-  ([experiment archive](history/feature-experiments.md#gap-to-pole-quali_pace-2026-12-08)). The
-  odds do not change the predicted winner.
+- **A separate winner prediction** was tried and not adopted
+  ([winner experiment](history/winner-experiment.md)). The odds do not change the predicted winner.
 - **Sharper odds at the top**, if the strongest favourites stay under-confident
   ([Odds](#odds-monte-carlo)). A retirement chance per qualifying band was built in phase 16 and
   gave a noise-level validation gain and none on the holdout; a rate per team gave nothing in

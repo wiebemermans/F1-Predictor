@@ -173,6 +173,10 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
 - `history.py`: `f1 evaluate`. Scores the stored pre-race predictions against the result, for the
   drivers that appear in both lists, with the qualifying order as reference; `format_history` and
   `format_race` make the tables for the terminal and `average_position_score` the average.
+- `winner_experiment.py`: the winner experiment
+  (`uv run python -m f1_predictor.evaluation.winner_experiment [output.csv]`): logistic winner
+  models and override rules against the win chance of the odds, on the validation races only; the
+  fixed rule is in [history/winner-experiment.md](history/winner-experiment.md).
 - `explore.py`: the data exploration (`uv run python -m f1_predictor.evaluation.explore`): the
   analyses and the report in [exploration.md](exploration.md).
 
