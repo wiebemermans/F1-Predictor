@@ -52,9 +52,10 @@ and `Q3`.
   `parse.py` converts them to seconds (`91.295`) in `q1_seconds`, `q2_seconds` and `q3_seconds`. A
   session the driver did not reach is missing from the API row, and a session without a time has
   an empty string; both become empty (NaN). Any other text stops the fetch with an error.
-  - About one driver per race has no time at all (`quali_position` is then the back of the
-    field).
-  - Two races have no times for anyone: 2025 round 6 and 2026 round 22.
+  - In 2014–2026, 81 rows have no time at all in a race where others do (`quali_position` is then
+    the back of the field, or empty).
+  - One race has no times for anyone: 2025 round 6. Times can also arrive late: those of 2026
+    round 22 were missing at first, but were there on 25 December 2026.
   - In 2015 round 16 Q3 was not run, so nobody has a Q3 time there.
 - **Pagination.** `limit` counts rows, not races (see Fetching).
 
