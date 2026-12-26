@@ -207,8 +207,8 @@ one season to settle before the first validation race (2015 round 2).
 - Missing qualifying (22 rows in 2014–2026): last place plus a flag in `starting_position`, empty
   in `teammate_quali_gap`, the cap (7) in `quali_gap_pct`.
 - Missing qualifying times: a driver without a time gets the cap in `quali_gap_pct` (81 rows,
-  including the 22 above). In the two races without any times (2025 round 6 and 2026 round 22)
-  `quali_gap_pct` is empty for the whole race (42 rows).
+  including the 22 above). In the one race without any times (2025 round 6) `quali_gap_pct` is
+  empty for the whole race (20 rows).
 - Pit-lane starts (`grid = 0`) play no role, because `grid` is not used.
 - Non-starters (DNS) count as retirements; disqualifications do not.
 - The Elo ratings use the position-score definition of classified instead: retirements,

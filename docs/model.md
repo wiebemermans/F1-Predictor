@@ -784,10 +784,11 @@ it is not used. Measurements and earlier durations:
   qualifying band; see [Limitations of the odds](#limitations-of-the-odds).
 - **Features.** All limitations of the features also apply here
   ([features.md](features.md#limitations)): no weather, strategy or late grid penalties.
-- **Late qualifying times.** Jolpica had no qualifying times for 2025 round 6 and 2026 round 22,
-  so the gap is NaN in those races. No configured model uses the gap, but if times are missing
-  when a model with the gap predicts live and appear later, the prediction and the backtest of
-  that race differ; check this before such a model is configured again.
+- **Late qualifying times.** Jolpica has no qualifying times for 2025 round 6, so the gap is NaN in
+  that race. Those of 2026 round 22 were missing at first and came later. No configured model uses
+  the gap, but if times are missing when a model with the gap predicts live and appear later, the
+  prediction and the backtest of that race differ; check this before such a model is configured
+  again.
 
 ## Next steps
 
