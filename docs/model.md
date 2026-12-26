@@ -82,7 +82,7 @@ holdout, so the next independent test is the 2027 season.
   | `all_quali_pace` | `all` plus `quali_pace` (the gap to pole) | 18 |
   | `upto_championship_quali_pace` | `upto_championship` plus `quali_pace` | 14 |
 
-  `all` keeps its meaning of six groups, also now that a seventh exists, so that a model name
+  `all` keeps its meaning of six groups, also now that more groups exist, so that a model name
   such as `xgb_ranker_d2_n50_all` means the same in earlier predictions and the history.
 
 A model is described by a `ModelSpec` (family, feature set and parameters) in
@@ -212,7 +212,8 @@ races. It writes `output/backtests/model_tuning_half_life.csv` in the same colum
   would mostly fit noise.
 - **Outcome (Linux, 2026-12-09).** Only Ridge picks a half-life, `h48`, with a validation MAE of
   3.5643 against 3.5655 unweighted (all five Ridge rows lie within 0.0012), so `config.yaml` has
-  `half_life: 48` for Ridge only. For the other families the stronger the weighting, the worse
+  `half_life: 48` for Ridge only. For the other families every half-life is worse than no weights,
+  and for the regression and the pairwise ranker the stronger the weighting, the worse
   (the pairwise ranker: 3.5156 unweighted, 3.5578 at `h12`). Recency is already in the features
   (form, this season's championship, the qualifying itself) and weighting shrinks the effective
   training set.
@@ -279,7 +280,8 @@ preview, holdout and data notes are in
 ## Comparison with the baselines
 
 The scores of the models against the baselines; the other documents link here instead of
-repeating the figures. The tables show the final state of the 2026 season: the run of 2026-12-09
+repeating the figures (only the README repeats a few holdout figures, so update it together with
+these tables). The tables show the final state of the 2026 season: the run of 2026-12-09
 (`post-race.yml`), on data from 2014 through round 23 of 2026 (Abu Dhabi): 275 races, of which 255
 test races and 115 on the holdout. The source is `output/model_comparison.json` (the same figures
 are in `output/backtests/model_comparison.csv`). `post-race.yml` updates those files after every
@@ -493,7 +495,7 @@ the honest test, because the configuration was fixed before its rows were opened
 | Validation (in-sample for T) | model odds, `position` | 140 | 0.0315 | 0.0642 | 0.1579 | 0.0845 | 1.357 | 0.342 | 0.012 / 0.021 / 0.028 | −0.0048 (0.0009) |
 | Validation | model odds, `recent` (phase 13) | 140 | 0.0314 | 0.0638 | 0.1585 | 0.0846 | 1.357 | 0.347 | 0.012 / 0.011 / 0.012 | −0.0048 (0.0009) |
 | Validation | `qualifying_lookup` | 140 | 0.0323 | 0.0662 | 0.1697 | 0.0894 | 1.484 | 0.348 | 0.005 / 0.012 / 0.018 | – |
-| Holdout 2022–2026 | model odds, `position` | 115 | 0.0286 | 0.0674 | 0.1454 | 0.0805 | 1.204 | 0.369 | 0.010 / 0.020 / 0.025 | −0.0056 (0.0014) |
+| Holdout 2022–2026 | model odds, `position` | 115 | 0.0286 | 0.0674 | 0.1454 | 0.0805 | 1.203 | 0.369 | 0.010 / 0.020 / 0.024 | −0.0056 (0.0014) |
 | Holdout | model odds, `recent` (phase 13) | 115 | 0.0284 | 0.0669 | 0.1461 | 0.0805 | 1.183 | 0.382 | 0.009 / 0.015 / 0.019 | −0.0057 (0.0014) |
 | Holdout | `qualifying_lookup` | 115 | 0.0301 | 0.0708 | 0.1575 | 0.0861 | 1.379 | 0.369 | 0.005 / 0.019 / 0.024 | – |
 | All 255 | model odds, `position` | 255 | 0.0302 | 0.0657 | 0.1523 | 0.0827 | 1.288 | 0.354 | 0.010 / 0.020 / 0.021 | −0.0052 (0.0008) |
@@ -510,12 +512,12 @@ backtest CSVs of that run were byte-identical to those on `main`.
   about 4 standard errors, and it did not shrink from validation (−0.0048).
 - **`position` against `recent` on the holdout is a wash, not a gain.** The mean Brier is the same
   (0.0805). The top 10 is slightly better (0.1461 to 0.1454); win and podium are slightly worse
-  (0.0284 to 0.0286 and 0.0669 to 0.0674), the winner log loss is worse (1.183 to 1.204) and the
+  (0.0284 to 0.0286 and 0.0669 to 0.0674), the winner log loss is worse (1.183 to 1.203) and the
   winner probability is lower (0.382 to 0.369). The validation gain of 0.00004 mean Brier did
   not carry over. The option was adopted because the rule fixed in advance chose it; the 2027
   season is the next independent test.
 - **Calibration got worse.** The calibration errors of the podium and the top 10 rose on the
-  holdout (0.015 to 0.020 and 0.019 to 0.025) and on the validation races (0.011 to 0.021 and
+  holdout (0.015 to 0.020 and 0.019 to 0.024) and on the validation races (0.011 to 0.021 and
   0.012 to 0.028). On the holdout they are now no better than the lookup's (0.019, 0.024); the
   lookup is also better calibrated on the win (0.005 against 0.010) but much less sharp, as it
   knows only the qualifying position.
@@ -714,10 +716,10 @@ time by default (`--power high`: 8); the outcome is the same at every setting
 ([usage.md](usage.md#parallel-tuning-f1-tune)). Which command writes which file is in
 [usage.md](usage.md#output-files).
 
-**Durations of `f1 tune`.** 320 configurations plus the half-life and odds stages take about 18 min
-at `--power low` (4 workers × 1 thread) and about 14 min at `--power high` (8 × 1) on the laptop
-(estimates), and about 30 min in the Tuning workflow on GitHub (4 vCPUs; the final run of
-2026-12-09 took 29 min 47 s in total).
+**Durations of `f1 tune`.** 320 configurations plus the half-life stage take about 18 min at
+`--power low` (4 workers × 1 thread) and about 14 min at `--power high` (8 × 1) on the laptop
+(estimates), and about 30 min in the Tuning workflow on GitHub (4 vCPUs; the run of 2026-12-09
+took 29 min 47 s in total). The odds stage comes on top (about 4 min on the runner).
 
 **Why the committed tuning CSVs come from Linux.** XGBoost results differ between Windows and Linux:
 in a comparison run all 144 XGBoost rows of the grid differed, by up to 0.072 MAE, enough to change
@@ -733,7 +735,8 @@ give the same results on both. Because tuning and model rows come from the same 
 validation rows of `output/model_comparison.json` equal their rows in
 `model_tuning_half_life.csv`.
 
-**Threads and GPU.** Every command trains XGBoost with 4 threads (the runtime argument `threads`);
+**Threads and GPU.** Every command except `f1 tune` (above) trains XGBoost with 4 threads (the
+runtime argument `threads`);
 this does not change the predictions and a whole backtest is not faster with all 20 threads. The
 GPU is not faster for data this small, gives other orders and does not exist on GitHub Actions, so
 it is not used. Measurements and earlier durations:
@@ -797,8 +800,8 @@ it is not used. Measurements and earlier durations:
   phase 13. What remains is the single `T`: a separate `T` per event (which breaks the coherence
   win ≤ podium ≤ top 10) or an extra sharpness parameter for the top. Either must be chosen on the
   validation races only, with a retune of `T`, and judged on the 2027 season.
-- **Recency weights after a reset.** Rerun `uv run f1 tune --half-life-only` after a change to the
-  grid or the features; whether weighting helps right after a regulation change can only be
+- **Recency weights after a reset.** Every full `f1 tune` includes the half-life stage, so rerun it
+  after a change to the grid or the features; whether weighting helps right after a regulation change can only be
   answered once a later reset falls in the validation period ([second
   stage](#second-stage-recency-weights)).
 - **Done:** team lineage
