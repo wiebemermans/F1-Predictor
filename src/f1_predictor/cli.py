@@ -213,9 +213,10 @@ def tune(
         typer.Option(
             "--elo-only",
             help="Only the Elo stage: scores the 225 Elo parameter sets on the validation races "
-            "and rewrites output/backtests/elo_tuning.csv (about 10 minutes; run it before the "
-            "grid, whose feature table uses the configured Elo values). Not part of a plain "
-            "`f1 tune`; ignores --power, --workers, --threads and --resume",
+            "and rewrites output/backtests/elo_tuning.csv (about 2.5 minutes on a Linux VM with "
+            "4 vCPUs; run it before the grid, whose feature table uses the configured Elo "
+            "values). Not part of a plain `f1 tune`; ignores --power, --workers, --threads and "
+            "--resume",
         ),
     ] = False,
     power: Annotated[
