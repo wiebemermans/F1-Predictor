@@ -124,14 +124,14 @@ still counts: a removed or renamed field needs a new `schema_version`.
 ## Phase 15: Polish and release (±1 weekend)
 
 - [x] README: what it does, the backtest results (a short summary with a link to `docs/model.md`, which remains the only place with the figures), installation and usage, project structure (link to `docs/development.md`), methodology, limitations
-  - A link to the page on the personal website can follow once that site is public. The README also shows a few holdout figures in a table, copied from `docs/model.md`.
+  - It links to the project page on the personal website. It also shows a few holdout figures in a table, copied from `docs/model.md`.
 - [x] Badges: the CI status is already there; still add Python version and license
 - [ ] Description, website link and topics on GitHub (`formula1`, `machine-learning`, `xgboost`)
 - [x] Section "ideas for extension" (refers to the backlog) or `CONTRIBUTING.md`
 - [x] Honestly state what the model does not know (weather, retirements, strategy, grid penalties after qualifying)
 - [ ] Release/tag `v1.0.0`
-- [ ] **Finish documentation:** check README and docs for correct installation and usage instructions, current backtest results, methodology, data sources, limitations and links. Remove outdated or duplicate instructions.
-  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. `model.md`, `features.md` and `data_schema.md` were checked against the code and `output/`. Still open: the duration of `f1 tune --elo-only` (about 10 minutes in `usage.md` and the CLI help, about 4 in `model.md`; the repo does not record where either was measured).
+- [x] **Finish documentation:** check README and docs for correct installation and usage instructions, current backtest results, methodology, data sources, limitations and links. Remove outdated or duplicate instructions.
+  - Checked for v1.0.0: the README and `usage`, `development`, `automation`, `testing` and `evaluation`. `model.md`, `features.md` and `data_schema.md` were checked against the code and `output/`. The duration of `f1 tune --elo-only` was measured: about 2.5 minutes on a Linux VM with 4 vCPUs. Every command in the README and `usage.md` exists with the options shown there, and the relative links work.
 
 ---
 
