@@ -12,6 +12,9 @@ compared with simple rules such as "everyone finishes where they qualified".
 In short: on races it was not tuned on, the model orders the field a little better than the
 qualifying order, but it picks the winner less often than "the driver who starts first wins".
 
+The [project page on my website](https://wiebemermans.be/projects/f1-predictor/) shows the latest
+prediction, the Elo ranking of the drivers and all scored races.
+
 ## Latest prediction
 
 <!-- prediction:start -->
@@ -124,9 +127,12 @@ commands, the settings in [`config/config.yaml`](config/config.yaml) and the out
 
 ## Ideas for later
 
-A separate model for the winner, weather data, data from the practice sessions and other model
-types are on the [backlog](F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order). The
-items that need practice data are blocked, because that data now requires a login.
+Weather data, data from the practice sessions and other model types are on the
+[backlog](F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order). The items that need
+practice data are blocked, because that data now requires a login.
+
+A separate model for the winner has been tried and was not adopted: its chances were no better than
+the current odds ([winner experiment](docs/history/winner-experiment.md)).
 
 ## Project structure and documentation
 
@@ -149,5 +155,3 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) API. The code is relea
 This project was largely developed with the help of a large language model (LLM). The code and
 results are checked with tests, linting and reproducible analyses where possible; LLM use does not
 replace those checks or human review.
-
-> 🚧 Work in progress

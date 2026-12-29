@@ -10,7 +10,7 @@ The `elo` baseline is a ranking by `elo_driver + elo_team` of the race itself, a
 gives exactly those pre-race ratings for every race in one chronological pass. A candidate is
 therefore scored from one pass over all data instead of one `EloPredictor` fit per fold: the rows
 equal those of `run_backtest` with that predictor (`tests/test_elo_tuning.py`), but 225 candidates
-take about a minute instead of hours.
+take a few minutes instead of hours.
 """
 
 from __future__ import annotations

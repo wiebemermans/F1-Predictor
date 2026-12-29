@@ -1,6 +1,6 @@
 [project]
 name = "f1-predictor"
-version = "0.1.0"
+version = "1.0.0"
 description = "Predicts F1 race results after qualifying, with a walk-forward backtest against baselines."
 readme = "README.md"
 authors = [

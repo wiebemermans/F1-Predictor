@@ -604,8 +604,8 @@ validation races, as the Elo baseline:
   `features`, and `test_configured_elo_follows_from_the_selection_rules` checks it.
 
 The stage has no XGBoost, so the Linux run gave a byte-identical CSV to the local run. It takes
-about 4 minutes. It is not part of a plain `f1 tune`: run it before the grid, whose feature
-table uses the configured values.
+about 2.5 minutes on a Linux VM with 4 vCPUs (one process). It is not part of a plain `f1 tune`:
+run it before the grid, whose feature table uses the configured values.
 
 **Result.** `k_driver` 16, `k_team` 64, `reversion_driver` 0.25, `reversion_team` 0.5. The team
 reversion is at the edge of the grid. The surface is flat there (the best MAE is 3.781, 3.772 and
