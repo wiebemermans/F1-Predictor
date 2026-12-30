@@ -47,6 +47,7 @@ One file per module area; read the file for the details.
 | `test_odds_backtest.py` | `walk_forward_folds`, `run_odds_tuning`, `run_odds_backtest`, `odds_payload`; three retirement options per temperature, tuning rows equal `race_odds`, `brier_not_classified` |
 | `test_elo_tuning.py` | the Elo tuning stage: the 225 candidates, `EloBacktest` against `run_backtest`, `run_elo_tuning`, `select_elo`, `f1 tune --elo-only` |
 | `test_winner_experiment.py` | the winner experiment: pole margin, no leakage, chances per race, the holdout filter, the adoption rule, determinism |
+| `test_rain_experiment.py` | the rain experiment: the recorded labels, the reference equals `race_odds`, no leakage, leave one out, the holdout filter, the decision rule, determinism |
 | `test_model_selection.py` | `summarize_backtest`, `ModelSpec`, the tuning grid and selection rules, the tuning stages, parallel tuning and resume, the three `config.yaml` guard tests, `model_comparison.json`, the CLI of `backtest`, `tune`, `train` |
 | `test_predict.py` | `predict_race` (equals the backtest fold), the JSON contract, `latest.json`, write rules, odds in the prediction, `f1 predict` |
 | `test_history.py` | `f1 evaluate`: scores against the result, the position score, the history file; the odds scores per race (`odds_scores`) and `odds_summary` |

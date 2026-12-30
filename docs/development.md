@@ -177,6 +177,11 @@ which files it writes is in [usage.md](usage.md); here you find where the code l
   (`uv run python -m f1_predictor.evaluation.winner_experiment [output.csv]`): logistic winner
   models and override rules against the win chance of the odds, on the validation races only; the
   fixed rule is in [history/winner-experiment.md](history/winner-experiment.md).
+- `rain_experiment.py`: the rain experiment
+  (`uv run python -m f1_predictor.evaluation.rain_experiment [output folder]`): the current odds in
+  wet and dry races and a temperature of its own for wet races, on the validation races only. The
+  labels per race are in `docs/history/rain-labels.csv` (`RAIN_LABELS_PATH`); the fixed rule is in
+  [history/rain-experiment.md](history/rain-experiment.md).
 - `explore.py`: the data exploration (`uv run python -m f1_predictor.evaluation.explore`): the
   analyses and the report in [exploration.md](exploration.md).
 
