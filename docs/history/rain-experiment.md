@@ -81,3 +81,52 @@ uv run python -m f1_predictor.evaluation.rain_experiment
 
 It writes `rain_experiment.csv` (one row per race) and `rain_experiment_summary.csv` (one row per
 label) to `output/backtests/` (another folder can be given as argument).
+
+## Result (2026-12-30)
+
+**Stop.** With a temperature of their own, the wet races get a mean `brier_mean` that is 0.00005
+lower than with the current odds (SE 0.00142, 17 races). The rule asked for more than two standard
+errors.
+
+Run on Windows. Two runs gave byte-identical CSVs
+([per race](../../output/backtests/rain_experiment.csv),
+[summary](../../output/backtests/rain_experiment_summary.csv)). No code error was found after the
+first run. The mean `brier_mean` of the reference over all 140 races is 0.08438, against 0.08453 in
+`odds_comparison.csv`, which was made on Linux; XGBoost gives slightly different models on the two
+platforms.
+
+### Part 1: wet against dry
+
+| Current odds | Wet (17) | Dry (122) | Gap (SE) |
+|---|---:|---:|---:|
+| `mae_positions` | 4.09 | 3.44 | +0.64 (0.43) |
+| `brier_mean` | 0.1025 | 0.0819 | +0.0206 (0.0119) |
+| `log_loss_win` | 1.642 | 1.327 | +0.315 (0.329) |
+| Not classified | 21.3% | 15.9% | +5.4 points (3.3) |
+
+Wet races look harder to predict on all four measures, but every gap is smaller than two standard
+errors.
+
+### Part 2: a temperature of its own
+
+| Label | Races | Leave one out (SE) | Upper bound: chosen and scored on the same races |
+|---|---:|---:|---:|
+| **`wet`** (decides) | 17 | −0.00005 (0.00142) | −0.00118, at temperature 0.2363 |
+| `rain_tyres` (side check) | 15 | −0.00109 (0.00187) | −0.00262, at temperature 0.2651 |
+
+The best wet temperature is higher than the configured 0.1691, so the odds do become flatter, as
+expected. It hardly pays: the score improves in 8 of the 17 races and gets worse in 9. Looked at
+after the run: flatter odds help in the wet races that became chaotic (Germany 2019, Hungary 2021)
+and cost about as much in those that did not (Portugal 2020, Styria 2021). That a race is wet does
+not tell which of the two it will be.
+
+### Limitations
+
+- 17 races are few. A gain of about 3% of the wet Brier score (two standard errors) would have
+  been noticed; a smaller one cannot be ruled out. The leave-one-out choices share most of their
+  races, so the standard error is an approximation.
+- Only the temperature was tested. Not tested: a higher retirement chance in the rain, and drivers
+  or teams that are better in the rain. For both, 17 races are very little to learn from.
+- The labels come from Wikipedia articles, which can leave out light rain (Monaco 2019 is dry
+  here), and were read by one reader (Claude).
+- Everything is in-sample, on one platform. The holdout was not used.
