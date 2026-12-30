@@ -127,12 +127,14 @@ commands, the settings in [`config/config.yaml`](config/config.yaml) and the out
 
 ## Ideas for later
 
-Weather data, data from the practice sessions and other model types are on the
+Data from the practice sessions and other model types are on the
 [backlog](F1-prediction-model-roadmap.md#backlog-optional-no-fixed-order). The items that need
 practice data are blocked, because that data now requires a login.
 
 A separate model for the winner has been tried and was not adopted: its chances were no better than
-the current odds ([winner experiment](docs/history/winner-experiment.md)).
+the current odds ([winner experiment](docs/history/winner-experiment.md)). Flatter odds for wet races
+have been tried too: even knowing afterwards which races were wet, they gave no measurable gain
+([rain experiment](docs/history/rain-experiment.md)).
 
 ## Project structure and documentation
 

@@ -17,3 +17,5 @@ EXPLORATION_DIR = OUTPUT_DIR / "exploration"
 PREDICTIONS_DIR = OUTPUT_DIR / "predictions"
 HISTORY_PATH = OUTPUT_DIR / "prediction_history.json"
 ELO_PATH = OUTPUT_DIR / "elo_ratings.json"
+# Wet and dry validation races, read by hand; only for the rain experiment, never a feature.
+RAIN_LABELS_PATH = ROOT / "docs" / "history" / "rain-labels.csv"

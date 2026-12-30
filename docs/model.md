@@ -794,6 +794,9 @@ it is not used. Measurements and earlier durations:
 
 - **A separate winner prediction** was tried and not adopted
   ([winner experiment](history/winner-experiment.md)). The odds do not change the predicted winner.
+- **Rain in the odds** was tried and not pursued: even with perfect knowledge of which races were
+  wet, a temperature of their own did not improve the odds of the 17 wet validation races
+  ([rain experiment](history/rain-experiment.md)).
 - **Sharper odds at the top**, if the strongest favourites stay under-confident
   ([Odds](#odds-monte-carlo)). A retirement chance per qualifying band was built in phase 16 and
   gave a noise-level validation gain and none on the holdout; a rate per team gave nothing in
